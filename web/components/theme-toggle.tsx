@@ -1,0 +1,61 @@
+"use client";
+
+import { Monitor, Moon, Sun } from "lucide-react";
+import { useId, useSyncExternalStore } from "react";
+import { THEME_KEY } from "./theme-script";
+
+type Pref = "light" | "dark" | "system";
+
+const listeners = new Set<() => void>();
+function read(): Pref {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === "light" || v === "dark" ? v : "system";
+  } catch {
+    return "system";
+  }
+}
+function apply(pref: Pref) {
+  try {
+    if (pref === "system") localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, pref);
+  } catch {
+    // Storage blocked: still switch the theme for this page view.
+  }
+  const dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+const OPTIONS: { value: Pref; label: string; Icon: typeof Sun }[] = [
+  { value: "light", label: "Terang", Icon: Sun },
+  { value: "dark", label: "Gelap", Icon: Moon },
+  { value: "system", label: "Sistem", Icon: Monitor },
+];
+
+/** Three-way theme switch (Terang / Gelap / Sistem), a native radio group so arrow keys work. */
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
+  const name = useId();
+  return (
+    <fieldset className={`flex rounded-md border border-border bg-surface-2 p-0.5 ${className}`}>
+      <legend className="sr-only">Tema tampilan</legend>
+      {OPTIONS.map(({ value, label, Icon }) => (
+        <label
+          key={value}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-2 text-xs font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
+            pref === value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+          }`}
+        >
+          <input type="radio" name={name} value={value} checked={pref === value} onChange={() => apply(value)} className="sr-only" />
+          <Icon aria-hidden className="size-3.5" />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

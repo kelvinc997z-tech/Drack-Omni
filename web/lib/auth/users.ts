@@ -1,0 +1,82 @@
+import "server-only";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * User accounts in a small JSON file (data/users.json, or USERS_FILE).
+ * Passwords are hashed with scrypt. Add users with: npm run user:add -- <email> <password> [name]
+ */
+export type User = { id: string; email: string; name: string; passwordHash: string; createdAt: string };
+export type PublicUser = Omit<User, "passwordHash">;
+
+const USERS_FILE = process.env.USERS_FILE ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "users.json");
+
+export const DEMO_USER = { email: "demo@drack.site", password: "demo12345" };
+
+export function hashPassword(password: string) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
+export function verifyPassword(password: string, stored: string) {
+  const [alg, saltHex, hashHex] = stored.split("$");
+  if (alg !== "scrypt" || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = crypto.scryptSync(password, Buffer.from(saltHex, "hex"), expected.length);
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function load(): User[] {
+  try {
+    return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ USERS_FILE, "utf8")) as User[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Admin account from env (ADMIN_EMAIL + ADMIN_PASSWORD), for hosts without a shell or a
+ * persistent disk (Cloud Run / Google AI Studio deploys). Takes part in normal login and
+ * disables the demo account.
+ */
+function envAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return null;
+  if (password.length < 10) throw new Error("ADMIN_PASSWORD minimal 10 karakter");
+  return { email, password, name: process.env.ADMIN_NAME?.trim() || "Admin" };
+}
+
+function safeEqualText(a: string, b: string) {
+  const ha = crypto.createHash("sha256").update(a).digest();
+  const hb = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+/** The demo account works only while no real or env admin account exists, and never in production unless ALLOW_DEMO_LOGIN=1. */
+export function demoLoginEnabled() {
+  return load().length === 0 && !envAdmin() && (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_LOGIN === "1");
+}
+
+// Unknown emails still pay the scrypt cost, so response time doesn't reveal which emails exist.
+const DUMMY_HASH = hashPassword(crypto.randomBytes(8).toString("hex"));
+
+export function authenticate(email: string, password: string): PublicUser | null {
+  const e = email.trim().toLowerCase();
+  if (demoLoginEnabled()) {
+    if (e === DEMO_USER.email && password === DEMO_USER.password) {
+      return { id: "demo", email: DEMO_USER.email, name: "Akun Demo", createdAt: new Date(0).toISOString() };
+    }
+    return null;
+  }
+  const admin = envAdmin();
+  if (admin && e === admin.email) {
+    return safeEqualText(password, admin.password) ? { id: "env-admin", email: admin.email, name: admin.name, createdAt: new Date(0).toISOString() } : null;
+  }
+  const user = load().find((u) => u.email === e);
+  const ok = verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !ok) return null;
+  return { id: user.id, email: user.email, name: user.name, createdAt: user.createdAt };
+}

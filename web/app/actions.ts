@@ -1,0 +1,174 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { assertSession } from "@/lib/auth/session";
+import { resetDB } from "@/lib/db";
+import * as erp from "@/lib/erp";
+import type { Channel, OrderStatus } from "@/lib/types";
+
+// Every action goes through run(), which verifies the session first:
+// server actions are public POST endpoints, so the proxy redirect alone is not enough.
+
+export type ActionResult = { ok: boolean; message: string } | null;
+
+async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
+  try {
+    await assertSession();
+    const message = await fn();
+    revalidatePath("/", "layout");
+    return { ok: true, message };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+function int(f: FormData, k: string, { min = 0 } = {}) {
+  const n = Number(f.get(k));
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < min) throw new Error(`Nilai "${k}" tidak valid`);
+  return n;
+}
+
+// ---- Orders ---------------------------------------------------------------
+
+export async function pullOrdersAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const n = await erp.pullOrders(str(f, "storeId") || undefined);
+    return `${n} pesanan ditarik dari marketplace`;
+  });
+}
+
+export async function bulkOrderAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const ids = f.getAll("ids").map(String);
+    if (!ids.length) throw new Error("Pilih minimal satu pesanan");
+    const op = str(f, "op");
+    if (op === "process") {
+      const r = await erp.processOrders(ids);
+      const failed = r.filter((x) => x.error);
+      if (!r.length) throw new Error("Tidak ada pesanan berstatus \"Perlu Diproses\" yang dipilih");
+      return `${r.length - failed.length} pesanan siap kirim${failed.length ? `, ${failed.length} gagal: ${failed[0].error}` : ""}`;
+    }
+    const map: Record<string, OrderStatus> = { paid: "to_process", ship: "shipped", complete: "completed", cancel: "cancelled" };
+    if (!map[op]) throw new Error("Aksi tidak dikenal");
+    await erp.changeOrderStatus(ids, map[op]);
+    return "Status pesanan diperbarui";
+  });
+}
+
+export async function setOrderWarehouseAction(_: ActionResult, f: FormData) {
+  return run(() => {
+    erp.setOrderWarehouse(str(f, "id"), str(f, "warehouseId"));
+    return "Gudang pesanan diubah";
+  });
+}
+
+// ---- Inventory ------------------------------------------------------------
+
+export async function adjustStockAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const mode = str(f, "mode") as "in" | "out" | "set";
+    if (!["in", "out", "set"].includes(mode)) throw new Error("Mode tidak valid");
+    await erp.adjustStock({ sku: str(f, "sku"), warehouseId: str(f, "warehouseId"), mode, qty: int(f, "qty"), note: str(f, "note") });
+    return "Stok diperbarui & disinkronkan";
+  });
+}
+
+export async function transferStockAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const from = str(f, "from"), to = str(f, "to");
+    if (from === to) throw new Error("Gudang asal dan tujuan harus berbeda");
+    await erp.transferStock({ sku: str(f, "sku"), from, to, qty: int(f, "qty", { min: 1 }) });
+    return "Transfer stok berhasil";
+  });
+}
+
+export async function syncAllStockAction() {
+  return run(async () => {
+    const r = await erp.syncStock(undefined, { force: true });
+    const failed = r.filter((x) => !x.ok).length;
+    return `${r.length - failed} listing disinkronkan${failed ? `, ${failed} gagal` : ""}`;
+  });
+}
+
+// ---- Products & listings ----------------------------------------------------
+
+export async function saveProductAction(_: ActionResult, f: FormData) {
+  return run(() => {
+    const sku = str(f, "sku").toUpperCase();
+    if (!/^[A-Z0-9-]{3,40}$/.test(sku)) throw new Error("SKU hanya boleh huruf, angka, dan tanda minus (3–40 karakter)");
+    const name = str(f, "name");
+    if (!name) throw new Error("Nama produk wajib diisi");
+    const isNew = str(f, "isNew") === "1";
+    erp.upsertProduct(
+      { sku, name, category: str(f, "category") || "Lainnya", cost: int(f, "cost"), price: int(f, "price"), weightGram: int(f, "weightGram"), emoji: str(f, "emoji") || "📦" },
+      isNew,
+    );
+    return isNew ? `Produk ${sku} dibuat` : `Produk ${sku} disimpan`;
+  });
+}
+
+export async function mapListingAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    await erp.mapListing(str(f, "listingId"), str(f, "sku") || null);
+    return "Mapping disimpan";
+  });
+}
+
+export async function copyListingAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    await erp.copyListing(str(f, "listingId"), str(f, "targetStoreId"));
+    return "Listing disalin";
+  });
+}
+
+export async function toggleListingAction(_: ActionResult, f: FormData) {
+  return run(() => {
+    erp.setListingStatus(str(f, "listingId"), str(f, "status") === "active" ? "active" : "inactive");
+    return "Status listing diubah";
+  });
+}
+
+// ---- Stores & settings ------------------------------------------------------
+
+export async function addStoreAction(_: ActionResult, f: FormData) {
+  return run(() => {
+    const channel = str(f, "channel") as Channel;
+    if (!["shopee", "tiktok", "tokopedia"].includes(channel)) throw new Error("Channel tidak valid");
+    const name = str(f, "name");
+    if (!name) throw new Error("Nama toko wajib diisi");
+    erp.addDemoStore({ channel, name });
+    return `Toko "${name}" terhubung`;
+  });
+}
+
+export async function toggleAutoSyncAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const on = str(f, "on") === "1";
+    await erp.setAutoSync(str(f, "storeId"), on);
+    return on ? "Auto-sync diaktifkan" : "Auto-sync dimatikan";
+  });
+}
+
+export async function removeStoreAction(_: ActionResult, f: FormData) {
+  return run(() => {
+    erp.removeStore(str(f, "storeId"));
+    return "Toko diputus";
+  });
+}
+
+export async function saveSettingsAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const pct = int(f, "stockPushPercent");
+    if (pct > 100) throw new Error("Persentase maksimal 100");
+    await erp.updateSettings({ stockPushPercent: pct, lowStockThreshold: int(f, "lowStockThreshold"), defaultWarehouseId: str(f, "defaultWarehouseId") });
+    return "Pengaturan disimpan";
+  });
+}
+
+export async function resetDemoAction() {
+  return run(() => {
+    resetDB();
+    return "Data demo direset";
+  });
+}

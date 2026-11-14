@@ -1,0 +1,301 @@
+@import "tailwindcss";
+
+/*
+ * Drack Omni design tokens. Full rationale and usage rules: components/DESIGN.md.
+ * Use the semantic tokens below (bg-surface, text-muted, border-border, bg-primary, ...)
+ * in all app UI. Tailwind's default palette stays compiled only so older markup keeps
+ * rendering; do not use slate/amber/rose/etc. in new code (they ignore dark mode).
+ * Dark values live under [data-theme="dark"]; the inline script in app/layout.tsx
+ * resolves the user's choice (Terang / Gelap / Sistem) before first paint.
+ */
+@theme {
+  /* Neutrals: cool grey with a hint of the indigo primary */
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef0f4;
+  --color-surface-3: #e6e9ef;
+  --color-fg: #151a23;
+  --color-muted: #515b6b;
+  --color-neutral-strong: #3a4352;
+  --color-border: #dce0e6;
+  --color-border-strong: #868fa0;
+  --color-ring: #2b44a8;
+  --color-overlay: rgb(15 19 26 / 0.45);
+
+  /* Primary: indigo "nila" */
+  --color-primary: #2b44a8;
+  --color-primary-hover: #22388c;
+  --color-primary-soft: #e8ecfa;
+  --color-on-primary: #ffffff;
+  /* Legacy aliases: pre-redesign markup used brand-*; they now resolve to the primary. */
+  --color-brand-50: var(--color-primary-soft);
+  --color-brand-100: var(--color-primary-soft);
+  --color-brand-500: var(--color-primary);
+  --color-brand-600: var(--color-primary);
+  --color-brand-700: var(--color-primary-hover);
+
+  /* Semantic states (text color on surface and on its -soft tint both pass AA) */
+  --color-success: #12784a;
+  --color-success-soft: #e2f3e9;
+  --color-warning: #8a5300;
+  --color-warning-soft: #fcefd8;
+  --color-danger: #b42318;
+  --color-danger-soft: #fcebe9;
+  --color-on-danger: #ffffff;
+  --color-info: #0d6a8a;
+  --color-info-soft: #e1f1f7;
+
+  /* Channel marks: brand hues, only for small marks, bars and legends (>= 3:1 on surface) */
+  --color-ch-shopee: #ee4d2d;
+  --color-ch-tiktok: #111827;
+  --color-ch-tokopedia: #06a015;
+
+  /* Type */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Radius: small for chips, medium for controls, large for cards and sheets */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  /* Elevation: cards sit flat on a hairline; only overlays float */
+  --shadow-xs: 0 1px 0 rgb(21 26 35 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(21 26 35 / 0.06), 0 1px 1px rgb(21 26 35 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(21 26 35 / 0.22), 0 4px 8px -4px rgb(21 26 35 / 0.12);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f131a;
+  --color-surface: #161b24;
+  --color-surface-2: #1c2230;
+  --color-surface-3: #252c3b;
+  --color-fg: #e6e9ef;
+  --color-muted: #a0a9b8;
+  --color-neutral-strong: #c9cfd9;
+  --color-border: #2a3242;
+  --color-border-strong: #5f6a7e;
+  --color-ring: #8ea1f0;
+  --color-overlay: rgb(0 0 0 / 0.6);
+
+  --color-primary: #8ea1f0;
+  --color-primary-hover: #abbaf5;
+  --color-primary-soft: #1f2a52;
+  --color-on-primary: #0f131a;
+
+  --color-success: #4cc587;
+  --color-success-soft: #10301f;
+  --color-warning: #edb052;
+  --color-warning-soft: #382a0f;
+  --color-danger: #f28b80;
+  --color-danger-soft: #3d1815;
+  --color-on-danger: #0f131a;
+  --color-info: #5bc0e3;
+  --color-info-soft: #0e2c38;
+
+  --color-ch-shopee: #ff6a4a;
+  --color-ch-tiktok: #e6e8ec;
+  --color-ch-tokopedia: #2ec23d;
+
+  --shadow-xs: 0 0 0 transparent;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 8px -4px rgb(0 0 0 / 0.4);
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-fg antialiased;
+  }
+  ::selection {
+    @apply bg-primary-soft text-fg;
+  }
+  /* One focus treatment everywhere; never removed, only replaced. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--color-primary);
+    width: 1rem;
+    height: 1rem;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .card {
+    @apply min-w-0 rounded-lg border border-border bg-surface shadow-xs;
+  }
+
+  /* Buttons: 44px tall on touch layouts, 36px from md up */
+  .btn,
+  .btn-primary,
+  .btn-danger,
+  .btn-ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 select-none md:min-h-9 md:px-3;
+  }
+  .btn {
+    @apply border-border-strong/60 bg-surface text-fg hover:border-border-strong hover:bg-surface-2 active:bg-surface-3;
+  }
+  .btn-primary {
+    @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover active:translate-y-px;
+  }
+  .btn-danger {
+    @apply border-danger/50 bg-surface text-danger hover:border-danger hover:bg-danger-soft active:bg-danger-soft;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3;
+  }
+  .btn-sm {
+    @apply min-h-11 px-3 text-sm md:min-h-8 md:px-2.5 md:text-xs;
+  }
+  .btn-icon {
+    @apply min-w-11 px-0 md:min-w-9;
+  }
+  .btn:disabled,
+  .btn-primary:disabled,
+  .btn-danger:disabled,
+  .btn-ghost:disabled,
+  .btn[aria-disabled="true"] {
+    @apply pointer-events-none opacity-55;
+  }
+
+  /* Inputs: 16px text on phones so iOS does not zoom, 14px from md */
+  .input {
+    @apply min-h-11 rounded-md border border-border-strong/70 bg-surface px-3 text-base text-fg transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-ring/35 md:min-h-9 md:px-2.5 md:text-sm;
+  }
+  select.input {
+    @apply pr-8;
+  }
+  .input[readonly] {
+    @apply bg-surface-2 text-muted;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-fg;
+  }
+  .hint {
+    @apply mt-1.5 text-xs text-muted;
+  }
+
+  /* Data tables: compact rows, tabular figures, quiet header */
+  .table {
+    @apply w-full border-separate border-spacing-0 text-left text-sm;
+    font-variant-numeric: tabular-nums;
+  }
+  .table th {
+    @apply border-b border-border bg-surface-2 px-3 py-2 text-xs font-semibold whitespace-nowrap text-muted;
+  }
+  .table td {
+    @apply border-b border-border px-3 py-2.5 align-top;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .table tbody tr {
+    @apply transition-colors duration-100;
+  }
+  .table-hover tbody tr:hover td {
+    @apply bg-surface-2/60;
+  }
+  .num {
+    @apply text-right whitespace-nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Marketplace identifiers (order no., SKU, resi, shop ID) always read as code */
+  .code {
+    @apply font-mono text-[12.5px] tracking-tight;
+  }
+
+  .sr-only-focusable:not(:focus) {
+    @apply sr-only;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-2: #f2f2f2;
+    --color-fg: #000000;
+    --color-muted: #444444;
+    --color-border: #999999;
+    --color-border-strong: #666666;
+  }
+  body {
+    background: white;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@keyframes bar-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}

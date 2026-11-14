@@ -1,0 +1,218 @@
+"use client";
+
+import { Ban, CircleCheck, ClipboardList, Inbox, PackageCheck, Printer, TriangleAlert, Truck, User, X } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { bulkOrderAction, setOrderWarehouseAction } from "@/app/actions";
+import { dateTime, rupiah } from "@/lib/format";
+import type { Channel, Order, Warehouse } from "@/lib/types";
+import { ActionForm, SubmitButton } from "./action-form";
+import { ChannelBadge, Empty, StatusBadge } from "./ui-client";
+
+export type OrderRow = Order & { storeName: string; channel: Channel; warehouseName: string };
+
+const ic = "size-4 shrink-0";
+
+// Below md each <tr> becomes a card laid out with grid areas, so phones keep status,
+// total and the next action in view without a horizontal scroll and without duplicate markup.
+const CELL = "max-md:border-0 max-md:p-0";
+
+export function OrdersTable({
+  rows,
+  warehouses,
+  emptyTitle,
+  emptyHint,
+  resetHref,
+}: {
+  rows: OrderRow[];
+  warehouses: Warehouse[];
+  emptyTitle: string;
+  emptyHint: string;
+  resetHref?: string;
+}) {
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const ids = [...sel].filter((id) => rows.some((r) => r.id === id));
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allOn = rows.length > 0 && ids.length === rows.length;
+  const someOn = ids.length > 0 && !allOn;
+  const printHref = (type: string) => `/orders/print?type=${type}&ids=${ids.join(",")}`;
+
+  return (
+    <>
+    <div className="card">
+      <div className="no-print flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-t-lg border-b border-border px-3 py-1.5">
+        <label className={`flex min-h-11 items-center gap-2.5 pr-2 text-sm md:min-h-9 ${rows.length ? "" : "pointer-events-none opacity-55"}`}>
+          <input
+            type="checkbox"
+            aria-label="Pilih semua"
+            disabled={rows.length === 0}
+            checked={allOn}
+            ref={(el) => {
+              if (el) el.indeterminate = someOn;
+            }}
+            onChange={() => setSel(allOn ? new Set() : new Set(rows.map((r) => r.id)))}
+          />
+          <span aria-hidden className="font-medium">{ids.length ? `${ids.length} dipilih` : "Pilih semua"}</span>
+        </label>
+        <span className="text-xs text-muted">{ids.length ? "Tindakan massal ada di bilah bawah layar." : "Centang pesanan untuk memproses beberapa sekaligus."}</span>
+      </div>
+
+      {rows.length === 0 ? (
+        <Empty
+          icon={<Inbox aria-hidden />}
+          title={emptyTitle}
+          action={
+            resetHref ? (
+              <Link href={resetHref} className="btn">
+                Hapus filter
+              </Link>
+            ) : undefined
+          }
+        >
+          {emptyHint}
+        </Empty>
+      ) : (
+        <div className="relative max-lg:overflow-x-auto">
+          <table className="table max-md:block">
+            <thead className="max-md:hidden">
+              <tr>
+                <th className="w-10 lg:sticky lg:top-0 lg:z-10"><span className="sr-only">Pilih</span></th>
+                <th className="lg:sticky lg:top-0 lg:z-10">Pesanan</th>
+                <th className="lg:sticky lg:top-0 lg:z-10">Produk & pembeli</th>
+                <th className="num lg:sticky lg:top-0 lg:z-10">Total</th>
+                <th className="lg:sticky lg:top-0 lg:z-10">Status</th>
+                <th className="lg:sticky lg:top-0 lg:z-10">Pengiriman</th>
+                <th className="lg:sticky lg:top-0 lg:z-10">Gudang</th>
+              </tr>
+            </thead>
+            <tbody className="max-md:block">
+              {rows.map((o) => {
+                const on = sel.has(o.id);
+                return (
+                  <tr
+                    key={o.id}
+                    className={`max-md:grid max-md:grid-cols-[2.75rem_minmax(0,1fr)_auto] max-md:gap-x-2 max-md:gap-y-2.5 max-md:border-b max-md:border-border max-md:py-3 max-md:pr-3 max-md:pl-1 max-md:[grid-template-areas:'cb_ord_st'_'cb_items_items'_'cb_ship_tot'_'cb_wh_wh'] max-md:last:border-b-0 ${
+                      on ? "bg-primary-soft/60 [&>td]:bg-transparent" : ""
+                    }`}
+                  >
+                    <td className={`${CELL} max-md:[grid-area:cb]`}>
+                      <label className="-m-2 flex size-11 items-start justify-center pt-2.5 md:size-auto md:p-2">
+                        <input type="checkbox" aria-label={`Pilih ${o.externalOrderId}`} checked={on} onChange={() => toggle(o.id)} />
+                      </label>
+                    </td>
+                    <td className={`${CELL} min-w-0 md:whitespace-nowrap max-md:[grid-area:ord]`}>
+                      <ChannelBadge channel={o.channel} />
+                      <div className="code mt-1 font-medium text-fg">{o.externalOrderId}</div>
+                      <div className="text-xs text-muted">{o.storeName} · {dateTime(o.createdAt)}</div>
+                    </td>
+                    <td className={`${CELL} min-w-56 max-md:min-w-0 max-md:[grid-area:items]`}>
+                      <ul className="space-y-1">
+                        {o.items.map((i, k) => (
+                          <li key={k}>
+                            <span>{i.name}</span> <span className="whitespace-nowrap text-muted">× {i.qty}</span>
+                            {i.sku ? (
+                              <div className="code text-muted">{i.sku}</div>
+                            ) : (
+                              <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-danger">
+                                <TriangleAlert aria-hidden className="size-3.5" />
+                                SKU belum di-mapping
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted">
+                        <User aria-hidden className="size-3.5" />
+                        <span className="sr-only">Pembeli:</span>
+                        {o.buyerName} · {o.buyerCity}
+                      </div>
+                    </td>
+                    <td className={`${CELL} num max-md:[grid-area:tot] max-md:self-end`}>
+                      <div className="font-semibold">{rupiah(o.total)}</div>
+                      <div className="text-xs text-muted">ongkir {rupiah(o.shippingFee)}</div>
+                    </td>
+                    <td className={`${CELL} max-md:[grid-area:st] max-md:text-right`}>
+                      <StatusBadge status={o.status} />
+                    </td>
+                    <td className={`${CELL} min-w-0 text-xs md:whitespace-nowrap max-md:[grid-area:ship]`}>
+                      <div className="font-medium text-fg">{o.courier}</div>
+                      <div className="code text-muted">{o.trackingNo ?? <span className="font-sans">Resi belum ada</span>}</div>
+                    </td>
+                    <td className={`${CELL} min-w-0 text-xs max-md:[grid-area:wh]`}>
+                      {o.stockDeducted ? (
+                        <span className="text-neutral-strong">
+                          <span className="text-muted md:sr-only">Gudang: </span>
+                          {o.warehouseName}
+                        </span>
+                      ) : (
+                        <ActionForm action={setOrderWarehouseAction} className="flex items-center gap-2">
+                          <input type="hidden" name="id" value={o.id} />
+                          <label htmlFor={`wh-${o.id}`} className="text-muted md:sr-only">
+                            Gudang<span className="sr-only"> untuk {o.externalOrderId}</span>
+                          </label>
+                          <select
+                            id={`wh-${o.id}`}
+                            name="warehouseId"
+                            defaultValue={o.warehouseId}
+                            className="input min-w-0 max-md:flex-1 md:min-h-8 md:w-36 md:text-xs"
+                            onChange={(e) => e.currentTarget.form?.requestSubmit()}
+                          >
+                            {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                          </select>
+                        </ActionForm>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+    </div>
+      {/* Spacer so the floating bar never covers the last rows. */}
+      {ids.length > 0 && <div aria-hidden className="h-20 md:h-16" />}
+      {ids.length > 0 && (
+        <div
+          role="region"
+          aria-label="Tindakan massal"
+          className="no-print fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-[calc(50%+8rem)] md:w-max md:max-w-[calc(100vw-18rem)] md:-translate-x-1/2"
+        >
+          <ActionForm action={bulkOrderAction} id="bulk" className="rounded-xl border border-border bg-surface p-2 shadow-lg">
+            {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 pr-1 max-md:w-full max-md:justify-between">
+                <span className="pl-2 text-sm font-semibold tabular-nums" aria-live="polite">{ids.length} dipilih</span>
+                <button type="button" onClick={() => setSel(new Set())} className="btn-ghost btn-icon" aria-label="Hapus pilihan">
+                  <X aria-hidden className={ic} />
+                </button>
+              </div>
+              <div className="flex gap-2 max-md:-mx-2 max-md:w-[calc(100%+1rem)] max-md:overflow-x-auto max-md:px-2 max-md:pb-0.5">
+                <SubmitButton name="op" value="process" className="btn-primary" icon={<Truck aria-hidden className={ic} />}>Atur pengiriman</SubmitButton>
+                <SubmitButton name="op" value="ship" className="btn" icon={<PackageCheck aria-hidden className={ic} />}>Sudah diserahkan ke kurir</SubmitButton>
+                <SubmitButton name="op" value="complete" className="btn" icon={<CircleCheck aria-hidden className={ic} />}>Tandai selesai</SubmitButton>
+                <a className="btn" href={printHref("label")} target="_blank" rel="noopener">
+                  <Printer aria-hidden className={ic} />
+                  Cetak label
+                </a>
+                <a className="btn" href={printHref("picking")} target="_blank" rel="noopener">
+                  <ClipboardList aria-hidden className={ic} />
+                  Picking list
+                </a>
+                <span aria-hidden className="mx-0.5 w-px self-stretch bg-border" />
+                <SubmitButton name="op" value="cancel" className="btn-danger" icon={<Ban aria-hidden className={ic} />}>Batalkan</SubmitButton>
+              </div>
+            </div>
+          </ActionForm>
+        </div>
+      )}
+    </>
+  );
+}

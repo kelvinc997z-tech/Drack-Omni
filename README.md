@@ -4,6 +4,14 @@ Aplikasi Android **Drack Omni**, ERP omnichannel untuk seller Shopee, TikTok Sho
 
 Aplikasi berisi data demo bawaan, jadi langsung bisa dicoba tanpa server.
 
+## Isi repo
+
+| Folder | Isi |
+| --- | --- |
+| `/` (root) | Aplikasi Android, di-sync dengan Google AI Studio |
+| [`web/`](web/) | Website Drack Omni (Next.js 16): landing page, login, dashboard, pesanan, stok, laporan. Lihat [web/README.md](web/README.md) |
+| `.claude/` | Skill & agent untuk Claude Code |
+
 ## Fitur
 
 - **Login** (akun demo `demo@drack.site` / `demo12345`).
