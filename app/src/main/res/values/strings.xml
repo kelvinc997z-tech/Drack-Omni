@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Drack Omni</string>
+    <string name="hero_banner_cd">Geometric obsidian and luminous cyan-gold Drack Omni banner</string>
+    <string name="badge_repository">kelvinc997z-tech/Drack-Omni</string>
+    <string name="headline_title">Built with AI Studio</string>
+    <string name="headline_subtitle">The fastest path from prompt to production with Gemini.</string>
+    <string name="status_card_title">Repository Rewrite Status</string>
+    <string name="status_chip_ready">Starter Ready</string>
+    <string name="status_card_body">The imported GitHub repository contained only the starter README.md file and no existing source code. A native Kotlin &amp; Jetpack Compose Android project has been initialized and is ready for your feature instructions.</string>
+    <string name="readme_section_title">Imported README Content</string>
+    <string name="readme_raw_title">README.md</string>
+    <string name="readme_raw_heading">Built with AI Studio</string>
+    <string name="readme_raw_body">The fastest path from prompt to production with Gemini.</string>
+    <string name="readme_raw_link_label">Start building</string>
+    <string name="readme_raw_url">https://aistudio.google.com/apps</string>
+    <string name="specs_section_title">Android Environment</string>
+    <string name="spec_runtime_label">UI Framework</string>
+    <string name="spec_runtime_value">Kotlin + Jetpack Compose (Material 3)</string>
+    <string name="spec_sdk_label">Target SDK</string>
+    <string name="spec_sdk_value">Android 16 (API 36)</string>
+    <string name="spec_package_label">Application ID</string>
+    <string name="spec_package_value">com.aistudio.drackomni.vqxkpm</string>
+    <string name="action_open_starter_link">Open Starter Link</string>
+    <string name="action_copy_repo">Copy Repo Slug</string>
+    <string name="action_toggle_readme_source">Toggle Source View</string>
+    <string name="snackbar_copied_repo">Copied kelvinc997z-tech/Drack-Omni to clipboard</string>
+    <string name="snackbar_link_unavailable">No browser available to open link</string>
+    <string name="tab_overview">Overview</string>
+    <string name="tab_readme">README</string>
+    <string name="icon_open_cd">Open external link</string>
+    <string name="icon_copy_cd">Copy repository name</string>
+    <string name="icon_code_cd">Toggle raw markdown preview</string>
+    <string name="icon_info_cd">Repository information</string>
+    <string name="icon_android_cd">Android platform details</string>
+</resources>

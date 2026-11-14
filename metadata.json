@@ -1,0 +1,8 @@
+{
+  "name": "Drack Omni",
+  "description": "Android Jetpack Compose project initialized from kelvinc997z-tech/Drack-Omni.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
