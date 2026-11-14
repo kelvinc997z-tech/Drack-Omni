@@ -9,47 +9,37 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = CyanPrimaryDark,
-    onPrimary = OnCyanPrimaryDark,
-    primaryContainer = CyanContainerDark,
-    onPrimaryContainer = OnCyanContainerDark,
-    secondary = AmberSecondaryDark,
-    onSecondary = OnAmberSecondaryDark,
-    secondaryContainer = AmberContainerDark,
-    onSecondaryContainer = OnAmberContainerDark,
-    background = SlateBackgroundDark,
-    onBackground = SlateOnSurfaceDark,
-    surface = SlateSurfaceDark,
-    onSurface = SlateOnSurfaceDark,
-    surfaceVariant = SlateSurfaceVariantDark,
-    surfaceContainerHigh = SlateSurfaceHighDark,
-    onSurfaceVariant = SlateOnSurfaceVariantDark,
-    outline = SlateOutlineDark
+// Drack Omni palette (indigo primary), same as the web app. Colors live in DrackColors.kt.
+private val LightColorScheme = lightColorScheme(
+    primary = Primary,
+    onPrimary = White,
+    primaryContainer = PrimarySoft,
+    onPrimaryContainer = Primary,
+    background = BgLight,
+    onBackground = FgLight,
+    surface = SurfaceLight,
+    onSurface = FgLight,
+    onSurfaceVariant = MutedLight,
+    outline = BorderLight
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = CyanPrimaryLight,
-    onPrimary = OnCyanPrimaryLight,
-    primaryContainer = CyanContainerLight,
-    onPrimaryContainer = OnCyanContainerLight,
-    secondary = AmberSecondaryLight,
-    onSecondary = OnAmberSecondaryLight,
-    secondaryContainer = AmberContainerLight,
-    onSecondaryContainer = OnAmberContainerLight,
-    background = SlateBackgroundLight,
-    onBackground = SlateOnSurfaceLight,
-    surface = SlateSurfaceLight,
-    onSurface = SlateOnSurfaceLight,
-    surfaceVariant = SlateSurfaceVariantLight,
-    onSurfaceVariant = SlateOnSurfaceVariantLight,
-    outline = SlateOutlineLight
+private val DarkColorScheme = darkColorScheme(
+    primary = PrimaryDark,
+    onPrimary = OnPrimaryDark,
+    primaryContainer = PrimarySoftDark,
+    onPrimaryContainer = PrimaryDark,
+    background = BgDark,
+    onBackground = FgDark,
+    surface = SurfaceDark,
+    onSurface = FgDark,
+    onSurfaceVariant = MutedDark,
+    outline = BorderDark
 )
 
 val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(14.dp)
 )
 
 @Composable
@@ -57,10 +47,8 @@ fun DrackOmniTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = AppTypography,
         shapes = AppShapes,
         content = content

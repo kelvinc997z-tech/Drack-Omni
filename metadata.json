@@ -1,6 +1,6 @@
 {
   "name": "Drack Omni",
-  "description": "Android Jetpack Compose project initialized from kelvinc997z-tech/Drack-Omni.",
+  "description": "Drack Omni: ERP omnichannel Shopee, TikTok Shop dan Tokopedia. Pesanan, stok multi-gudang dengan sinkron otomatis, produk & listing, dan laporan, dengan data demo bawaan.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

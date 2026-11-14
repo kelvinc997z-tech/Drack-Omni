@@ -4,20 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import com.example.ui.DrackOmniApp
+import com.example.ui.AppRoot
 import com.example.ui.theme.DrackOmniTheme
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val windowSizeClass = calculateWindowSizeClass(this)
             DrackOmniTheme {
-                DrackOmniApp(widthSizeClass = windowSizeClass.widthSizeClass)
+                // Native Drack Omni app with built-in demo data; the web version opens from "Lainnya".
+                AppRoot(webUrl = getString(R.string.base_url))
             }
         }
     }

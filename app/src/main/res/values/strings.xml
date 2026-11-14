@@ -33,4 +33,12 @@
     <string name="icon_code_cd">Toggle raw markdown preview</string>
     <string name="icon_info_cd">Repository information</string>
     <string name="icon_android_cd">Android platform details</string>
+    <!-- Drack Omni app -->
+    <!-- Web version opened from Lainnya > Buka versi web. For an emulator dev server use http://10.0.2.2:3000 -->
+    <string name="base_url" translatable="false">https://seller.drack.site</string>
+    <string name="offline_title">Tidak bisa terhubung</string>
+    <string name="offline_body">Periksa koneksi internet Anda, lalu coba lagi.</string>
+    <string name="offline_retry">Coba lagi</string>
+    <string name="download_started">Mengunduh %1$s</string>
+    <string name="error_open_link">Tidak bisa membuka tautan.</string>
 </resources>
