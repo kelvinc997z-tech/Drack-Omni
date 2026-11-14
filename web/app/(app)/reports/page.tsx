@@ -89,7 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <td className="num">{rupiah(p.revenue)}</td>
                       <td className="num">
                         <span className="inline-flex items-center justify-end gap-2">
-                          <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden rounded-sm bg-surface-2 sm:block">
+                          <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-surface-2 sm:block">
                             <span className="block h-full bg-primary" style={{ width: `${share}%` }} />
                           </span>
                           <span className="w-12">{share.toFixed(1)}%</span>

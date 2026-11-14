@@ -42,12 +42,12 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
   const name = useId();
   return (
-    <fieldset className={`flex rounded-md border border-border bg-surface-2 p-0.5 ${className}`}>
+    <fieldset className={`flex rounded-full border border-border bg-surface-2 p-1 ${className}`}>
       <legend className="sr-only">Tema tampilan</legend>
       {OPTIONS.map(({ value, label, Icon }) => (
         <label
           key={value}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-2 text-xs font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
             pref === value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
           }`}
         >
@@ -57,5 +57,20 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         </label>
       ))}
     </fieldset>
+  );
+}
+
+const NEXT: Record<Pref, Pref> = { light: "dark", dark: "system", system: "light" };
+
+/** Compact icon button for the navigation rail: cycles Terang, Gelap, Sistem. */
+export function ThemeCycleButton({ className = "", children }: { className?: string; children?: React.ReactNode }) {
+  const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
+  const current = OPTIONS.find((o) => o.value === pref)!;
+  const next = OPTIONS.find((o) => o.value === NEXT[pref])!;
+  return (
+    <button type="button" onClick={() => apply(next.value)} aria-label={`Tema: ${current.label}. Ganti ke ${next.label}`} className={className}>
+      <current.Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+      {children}
+    </button>
   );
 }

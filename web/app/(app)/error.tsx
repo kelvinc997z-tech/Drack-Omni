@@ -11,7 +11,7 @@ export default function Error({ error, unstable_retry }: { error: Error & { dige
 
   return (
     <div role="alert" className="card mx-auto mt-8 max-w-lg p-6 text-center">
-      <div className="mx-auto mb-3 grid size-11 place-items-center rounded-lg bg-danger-soft text-danger">
+      <div className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-danger-soft text-danger">
         <TriangleAlert aria-hidden className="size-5" />
       </div>
       <h1 className="text-lg font-semibold">Halaman ini gagal dimuat</h1>

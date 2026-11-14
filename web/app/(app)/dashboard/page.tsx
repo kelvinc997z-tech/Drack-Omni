@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { ChartColumn, ChevronRight, CircleCheck, RefreshCw, ShoppingBag, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -63,21 +63,26 @@ export default async function Dashboard() {
         }
       />
 
-      <section aria-labelledby="antrian" className="card overflow-hidden">
-        <h2 id="antrian" className="border-b border-border px-4 py-3 text-sm font-semibold">
+      <section aria-labelledby="antrian">
+        <h2 id="antrian" className="mb-3 text-[15px] font-semibold">
           Perlu tindakan
         </h2>
-        <ul className="grid grid-cols-2 gap-px bg-border lg:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5">
           {queue.map((q) => (
-            <li key={q.href + q.label} className={`bg-surface ${q.lead ? "max-lg:col-span-2" : ""}`}>
-              <Link href={q.href} className="group flex h-full min-h-24 flex-col justify-between gap-2 px-4 py-3.5 transition-colors duration-150 hover:bg-surface-2">
-                <span className="flex items-start justify-between gap-2 text-[13px] font-medium text-neutral-strong">
+            <li key={q.href + q.label} className={q.lead ? "max-lg:col-span-2" : ""}>
+              <Link
+                href={q.href}
+                className={`card card-lift group flex h-full min-h-28 flex-col justify-between gap-3 px-4 py-4 md:px-5 ${q.lead && q.n ? "border-primary/20 bg-primary text-on-primary" : ""}`}
+              >
+                <span className={`flex items-start justify-between gap-2 text-[13px] font-medium ${q.lead && q.n ? "text-on-primary" : "text-neutral-strong"}`}>
                   {q.label}
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" />
+                  <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5 ${q.lead && q.n ? "bg-on-primary/15" : "bg-surface-2 text-muted"}`}>
+                    <ChevronRight className="size-4" />
+                  </span>
                 </span>
                 <span>
-                  <span className={`block font-semibold tracking-tight tabular-nums ${q.lead ? "text-3xl" : "text-2xl"} ${q.n ? toneText[q.tone] : "text-muted"}`}>{number(q.n)}</span>
-                  <span className="mt-0.5 block text-xs text-muted">{q.n ? q.note : "Tidak ada, aman"}</span>
+                  <span className={`block font-semibold tracking-tight tabular-nums ${q.lead ? "text-[34px] leading-none" : "text-[28px] leading-none"} ${q.lead && q.n ? "text-on-primary" : q.n ? toneText[q.tone] : "text-muted"}`}>{number(q.n)}</span>
+                  <span className={`mt-1.5 block text-xs ${q.lead && q.n ? "text-on-primary/85" : "text-muted"}`}>{q.n ? q.note : "Tidak ada, aman"}</span>
                 </span>
               </Link>
             </li>
@@ -85,11 +90,13 @@ export default async function Dashboard() {
         </ul>
       </section>
 
-      <h2 className="mt-7 mb-3 text-sm font-semibold">Penjualan</h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Omzet hari ini" value={rupiah(sToday.revenue)} hint={`${number(sToday.orders)} pesanan`} />
+      <h2 className="mt-8 mb-3 text-[15px] font-semibold">Penjualan</h2>
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        <Stat label="Omzet hari ini" icon={<Wallet />} href="/reports" value={rupiah(sToday.revenue)} hint={`${number(sToday.orders)} pesanan`} />
         <Stat
           label="Omzet 30 hari"
+          icon={<ChartColumn />}
+          href="/reports"
           value={rupiah(s30.revenue)}
           hint={
             growth === null ? (
@@ -102,19 +109,19 @@ export default async function Dashboard() {
             )
           }
         />
-        <Stat label="Estimasi laba kotor 30 hari" value={rupiah(s30.profit)} hint="Omzet − HPP − biaya platform" tone="good" />
-        <Stat label="Rata-rata nilai pesanan" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
+        <Stat label="Estimasi laba kotor 30 hari" icon={<TrendingUp />} href="/reports" value={rupiah(s30.profit)} hint="Omzet − HPP − biaya platform" tone="good" />
+        <Stat label="Rata-rata nilai pesanan" icon={<ShoppingBag />} href="/reports" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid gap-4 md:mt-5 md:gap-5 xl:grid-cols-3">
         <Card title="Omzet harian per channel" description="30 hari terakhir. Arahkan kursor ke batang untuk rincian." className="xl:col-span-2">
-          <div className="p-4">
+          <div className="p-4 md:p-5">
             <RevenueChart rows={dailyByChannel(db, 30, now)} />
           </div>
         </Card>
         <Card title="Kontribusi per channel" description="30 hari terakhir">
-          <div className="px-4 pt-4">
-            <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm bg-surface-2" role="img" aria-label={byChannel.map((r) => `${r.c} ${Math.round(r.share)}%`).join(", ")}>
+          <div className="px-4 pt-5 md:px-5">
+            <div className="flex h-3 gap-1 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={byChannel.map((r) => `${r.c} ${Math.round(r.share)}%`).join(", ")}>
               {byChannel.map((r) => r.share > 0 && <div key={r.c} className={CHANNEL_BAR[r.c]} style={{ width: `${r.share}%` }} />)}
             </div>
           </div>
@@ -141,7 +148,7 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid gap-4 md:mt-5 md:gap-5 xl:grid-cols-2">
         <Card title="Produk terlaris" description="30 hari terakhir, urut omzet" actions={<CardLink href="/reports">Lihat laporan</CardLink>}>
           {top.length === 0 ? (
             <Empty title="Belum ada penjualan">Produk terlaris muncul setelah ada pesanan dibayar dalam 30 hari terakhir.</Empty>

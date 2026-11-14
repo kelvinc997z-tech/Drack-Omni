@@ -7,7 +7,7 @@ export function ProductForm({ product }: { product?: Product }) {
   const isNew = !product;
   const id = (f: string) => `${isNew ? "new" : "edit"}-${f}`;
   return (
-    <ActionForm action={saveProductAction} className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 md:grid-cols-4">
+    <ActionForm action={saveProductAction} className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 md:p-5 md:grid-cols-4">
       <input type="hidden" name="isNew" value={isNew ? "1" : "0"} />
       <div className="col-span-2 md:col-span-1">
         <label htmlFor={id("sku")} className="label">SKU</label>

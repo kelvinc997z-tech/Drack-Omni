@@ -62,7 +62,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
             </div>
           )}
           {listings.length > 0 && storesWithout.length > 0 && (
-            <ActionForm action={copyListingAction} className="flex flex-wrap items-end gap-2 border-t border-border p-4">
+            <ActionForm action={copyListingAction} className="flex flex-wrap items-end gap-2 border-t border-border p-4 md:p-5">
               <input type="hidden" name="listingId" value={listings[0].id} />
               <div className="min-w-0 flex-1 sm:flex-none">
                 <label htmlFor="copy-target" className="label">Salin listing ke toko lain</label>

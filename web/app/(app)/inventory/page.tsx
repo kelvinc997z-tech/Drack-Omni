@@ -74,7 +74,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                         })}
                         <td className="num">
                           {s.available === 0 ? (
-                            <span className="rounded-sm bg-danger-soft px-1.5 py-0.5 text-xs font-semibold text-danger">Habis</span>
+                            <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">Habis</span>
                           ) : (
                             <span className={`font-semibold ${s.available <= threshold ? "text-warning" : ""}`}>{number(s.available)}</span>
                           )}
@@ -91,7 +91,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
         <div className="min-w-0 space-y-4">
           <Card title={<span className="inline-flex items-center gap-2"><SlidersHorizontal aria-hidden className="size-4 text-muted" />Penyesuaian stok</span>} description="Barang masuk, keluar, atau hasil stock opname">
-            <ActionForm action={adjustStockAction} className="space-y-3 p-4">
+            <ActionForm action={adjustStockAction} className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="adj-sku" className="label">Produk</label>
                 <select id="adj-sku" name="sku" defaultValue={focus} required className="input w-full">
@@ -126,7 +126,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             </ActionForm>
           </Card>
           <Card title={<span className="inline-flex items-center gap-2"><ArrowLeftRight aria-hidden className="size-4 text-muted" />Transfer antar gudang</span>}>
-            <ActionForm action={transferStockAction} className="space-y-3 p-4">
+            <ActionForm action={transferStockAction} className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="tr-sku" className="label">Produk</label>
                 <select id="tr-sku" name="sku" defaultValue={focus} className="input w-full">{db.products.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}</select>

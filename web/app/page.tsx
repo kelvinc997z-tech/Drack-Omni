@@ -56,7 +56,7 @@ function FeatureText({ icon, title, children }: { icon: ReactNode; title: string
   return (
     <div>
       <h3 className="flex items-start gap-2.5 text-lg leading-8 font-semibold tracking-tight">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-primary-soft text-primary [&>svg]:size-4">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary [&>svg]:size-4">
           {icon}
         </span>
         {title}

@@ -31,14 +31,14 @@ export const STATUS_TONE: Record<OrderStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
-  return <span className={`inline-block rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
 /** Empty state: says why it is empty and, when possible, the one action that fills it. */
 export function Empty({ children, title, icon, action }: { children?: ReactNode; title?: string; icon?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
-      {icon && <div className="mb-3 grid size-10 place-items-center rounded-lg bg-surface-2 text-muted [&>svg]:size-5">{icon}</div>}
+      {icon && <div className="mb-3 grid size-12 place-items-center rounded-full bg-primary-soft text-primary [&>svg]:size-5">{icon}</div>}
       {title && <p className="text-sm font-semibold text-fg">{title}</p>}
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}

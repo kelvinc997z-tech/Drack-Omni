@@ -18,10 +18,37 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Listing Marketplace" subtitle="Hubungkan setiap listing ke master SKU agar stok ikut tersinkron otomatis." />
+      <PageHeader
+        title="Listing Marketplace"
+        subtitle="Hubungkan setiap listing ke master SKU agar stok ikut tersinkron otomatis."
+        actions={
+          <nav aria-label="Kondisi listing" className="max-w-full overflow-x-auto py-0.5">
+            <ul className="seg">
+              {[
+                { v: "", label: "Semua" },
+                { v: "unmapped", label: "Belum di-mapping", n: unmapped },
+                { v: "outofsync", label: "Stok belum sinkron" },
+              ].map(({ v, label, n }) => {
+                const p = new URLSearchParams();
+                if (store) p.set("store", store);
+                if (q) p.set("q", q);
+                if (v) p.set("filter", v);
+                return (
+                  <li key={v || "all"}>
+                    <Link href={`/listings${p.size ? `?${p}` : ""}`} aria-current={filter === v ? "page" : undefined} className="seg-item">
+                      {label}
+                      {n !== undefined && <span className={`seg-count ${n > 0 && filter !== v ? "bg-danger-soft! text-danger!" : ""}`}>{number(n)}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        }
+      />
 
       {unmapped > 0 && filter !== "unmapped" && (
-        <div role="note" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm">
+        <div role="note" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm md:px-5">
           <TriangleAlert aria-hidden className="size-4 shrink-0 text-danger" />
           <p className="flex-1 text-fg">
             <b className="font-semibold">{number(unmapped)} listing belum di-mapping.</b> Stoknya tidak ikut sinkron dan pesanannya tidak memotong stok.
@@ -30,7 +57,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <form action="/listings" className="mb-3 flex flex-wrap items-end gap-2" role="search" aria-label="Filter listing">
+      <form action="/listings" className="mb-4 flex flex-wrap items-center gap-2" role="search" aria-label="Filter listing">
         <div className="relative min-w-0 flex-1 basis-full sm:basis-64 md:max-w-sm">
           <label htmlFor="ls-q" className="sr-only">Cari listing</label>
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
@@ -43,15 +70,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             {db.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
-        <div className="min-w-0 max-md:flex-1">
-          <label htmlFor="ls-filter" className="sr-only">Kondisi</label>
-          <select id="ls-filter" name="filter" defaultValue={filter} className="input w-full">
-            <option value="">Semua listing</option>
-            <option value="unmapped">Belum di-mapping ({unmapped})</option>
-            <option value="outofsync">Stok belum sinkron</option>
-          </select>
-        </div>
-        <button className="btn">Filter</button>
+        <input type="hidden" name="filter" value={filter} />
+        <button className="btn-soft">Filter</button>
         {hasFilters && <Link href="/listings" className="btn-ghost">Reset</Link>}
       </form>
 

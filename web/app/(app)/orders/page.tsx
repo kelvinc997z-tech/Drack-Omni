@@ -66,62 +66,53 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         }
       />
 
-      <nav aria-label="Status pesanan" className="-mx-4 mb-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <ul className="flex min-w-max gap-1 border-b border-border">
-          {TABS.map((t) => {
-            const active = status === t;
-            const n = count(t);
-            return (
-              <li key={t}>
-                <Link
-                  href={link({ status: t, page: undefined })}
-                  aria-current={active ? "page" : undefined}
-                  className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm transition-colors duration-150 ${
-                    active ? "border-primary font-semibold text-fg" : "border-transparent text-muted hover:border-border-strong hover:text-fg"
-                  }`}
-                >
-                  {t === "all" ? "Semua" : STATUS_LABEL[t]}
-                  <span
-                    className={`min-w-6 rounded-sm px-1.5 py-px text-center text-xs font-medium tabular-nums ${
-                      t === "to_process" && n > 0 ? "bg-warning-soft text-warning" : active ? "bg-primary-soft text-primary" : "bg-surface-2 text-muted"
-                    }`}
-                  >
-                    {number(n)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      <form className="mb-3 flex flex-wrap items-end gap-2" action="/orders" role="search" aria-label="Filter pesanan">
-        <input type="hidden" name="status" value={status} />
-        <div className="relative min-w-0 flex-1 basis-full sm:basis-64 md:max-w-sm">
-          <label htmlFor="orders-q" className="sr-only">Cari pesanan</label>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-          <input id="orders-q" name="q" type="search" defaultValue={sp.q} placeholder="Cari no. pesanan, pembeli, SKU, resi…" className="input w-full pl-9" />
-        </div>
-        <div className="min-w-0 max-md:flex-1 md:w-56">
-          <label htmlFor="orders-store" className="sr-only">Toko</label>
-          <select id="orders-store" name="store" defaultValue={storeId} className="input w-full">
-            <option value="">Semua toko</option>
-            {db.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </div>
-        <button className="btn">Filter</button>
-        {hasFilters && (
-          <Link href={link({ store: undefined, q: undefined, page: undefined })} className="btn-ghost">
-            Reset
-          </Link>
-        )}
-        <p className="w-full text-xs text-muted md:ml-auto md:w-auto md:self-center" aria-live="polite">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted" aria-live="polite">
           {filtered.length ? `${number(first)}–${number(last)} dari ${number(filtered.length)} pesanan` : "0 pesanan"}
           {hasFilters ? " (difilter)" : ""}
         </p>
-      </form>
+        <nav aria-label="Status pesanan" className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 py-0.5 md:mx-0 md:max-w-full md:px-0">
+          <ul className="seg">
+            {TABS.map((t) => {
+              const active = status === t;
+              const n = count(t);
+              return (
+                <li key={t}>
+                  <Link href={link({ status: t, page: undefined })} aria-current={active ? "page" : undefined} className="seg-item">
+                    {t === "all" ? "Semua" : STATUS_LABEL[t]}
+                    <span className={`seg-count ${t === "to_process" && n > 0 && !active ? "bg-warning-soft! text-warning!" : ""}`}>{number(n)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </div>
 
       <OrdersTable
+        toolbar={
+          <form className="flex flex-wrap items-center gap-2" action="/orders" role="search" aria-label="Filter pesanan">
+            <input type="hidden" name="status" value={status} />
+            <div className="relative min-w-0 flex-1 basis-full sm:basis-64 md:max-w-sm">
+              <label htmlFor="orders-q" className="sr-only">Cari pesanan</label>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+              <input id="orders-q" name="q" type="search" defaultValue={sp.q} placeholder="Cari no. pesanan, pembeli, SKU, resi…" className="input w-full rounded-full pl-10" />
+            </div>
+            <div className="min-w-0 max-md:flex-1 md:w-56">
+              <label htmlFor="orders-store" className="sr-only">Toko</label>
+              <select id="orders-store" name="store" defaultValue={storeId} className="input w-full rounded-full">
+                <option value="">Semua toko</option>
+                {db.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <button className="btn-soft">Filter</button>
+            {hasFilters && (
+              <Link href={link({ store: undefined, q: undefined, page: undefined })} className="btn-ghost">
+                Reset
+              </Link>
+            )}
+          </form>
+        }
         rows={rows}
         warehouses={db.warehouses}
         emptyTitle={hasFilters ? "Tidak ada pesanan yang cocok" : `Tidak ada pesanan "${statusName}"`}

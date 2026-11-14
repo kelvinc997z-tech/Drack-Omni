@@ -17,7 +17,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Produk (Master SKU)" subtitle="Satu SKU induk untuk banyak listing di banyak toko. Stok dihitung per SKU." />
 
       <details className="card group mb-4">
-        <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
           <Plus aria-hidden className="size-4 transition-transform duration-150 group-open:rotate-45" />
           Tambah produk baru
         </summary>
@@ -36,7 +36,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
               <input id="p-q" name="q" type="search" defaultValue={q} placeholder="Cari SKU / nama…" className="input w-full pl-9 sm:w-60" />
             </div>
-            <button className="btn">Cari</button>
+            <button className="btn-soft">Cari</button>
           </form>
         }
       >

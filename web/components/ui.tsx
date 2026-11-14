@@ -18,9 +18,9 @@ export function PageHeader({
   leading?: ReactNode;
 }) {
   return (
-    <header className="mb-5 md:mb-6">
+    <header className="mb-6 md:mb-8">
       {back && (
-        <Link href={back.href} className="no-print mb-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm text-muted hover:text-fg md:min-h-0">
+        <Link href={back.href} className="no-print mb-3 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-full px-1 text-sm text-muted hover:text-fg md:min-h-0">
           <ChevronLeft aria-hidden className="size-4" />
           {back.label}
         </Link>
@@ -29,11 +29,11 @@ export function PageHeader({
         <div className="flex min-w-0 items-center gap-3">
           {leading}
           <div className="min-w-0">
-            <h1 className="text-[22px] leading-tight font-semibold tracking-tight md:text-2xl">{title}</h1>
-            {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted">{subtitle}</p>}
+            <h1 className="text-[28px] leading-[1.15] font-normal tracking-[-0.02em] md:text-[34px]">{title}</h1>
+            {subtitle && <p className="mt-1.5 max-w-3xl text-sm text-muted">{subtitle}</p>}
           </div>
         </div>
-        {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="no-print flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </header>
   );
@@ -42,13 +42,38 @@ export function PageHeader({
 type Tone = "default" | "warn" | "good" | "danger";
 const TONE_TEXT: Record<Tone, string> = { default: "text-fg", warn: "text-warning", good: "text-success", danger: "text-danger" };
 
-export function Stat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
-  return (
-    <div className="card px-4 py-3.5">
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={`mt-1 text-xl font-semibold tracking-tight tabular-nums md:text-[22px] ${TONE_TEXT[tone]}`}>{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}
-    </div>
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = "default",
+  icon,
+  href,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: Tone;
+  icon?: ReactNode;
+  /** When set, the whole tile is a link and lifts on hover. */
+  href?: string;
+}) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[13px] font-medium text-muted">{label}</div>
+        {icon && <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary [&>svg]:size-4">{icon}</span>}
+      </div>
+      <div className={`mt-2 text-xl font-semibold tracking-tight tabular-nums md:text-[26px] ${TONE_TEXT[tone]}`}>{value}</div>
+      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+    </>
+  );
+  return href ? (
+    <Link href={href} className="card card-lift block px-4 py-4 md:px-5">
+      {body}
+    </Link>
+  ) : (
+    <div className="card px-4 py-4 md:px-5">{body}</div>
   );
 }
 
@@ -70,9 +95,9 @@ export function Card({
   return (
     <section id={id} className={`card ${className}`}>
       {title && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3.5 md:px-5 md:py-4">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold">{title}</h2>
+            <h2 className="text-[15px] font-semibold">{title}</h2>
             {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
           </div>
           {actions}
@@ -86,7 +111,7 @@ export function Card({
 /** Text link used in card headers ("Lihat laporan"). */
 export function CardLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center rounded-sm text-xs font-medium text-primary hover:underline md:min-h-0">
+    <Link href={href} className="btn-soft btn-sm">
       {children}
     </Link>
   );
@@ -107,7 +132,7 @@ export function ProductThumb({ name, size = "md" }: { name: string; size?: "sm" 
       .join("") || "?";
   const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-9 text-xs";
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md border border-border bg-surface-2 font-semibold text-neutral-strong ${cls}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-[10px] bg-primary-soft font-semibold text-primary ${cls}`}>
       {initials}
     </span>
   );

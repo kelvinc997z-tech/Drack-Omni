@@ -22,14 +22,14 @@ export default async function StoresPage() {
           {db.stores.map((s) => {
             const ok = s.status === "connected";
             return (
-              <li key={s.id} className="card flex flex-col p-4">
+              <li key={s.id} className="card card-lift flex flex-col p-4 md:p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <ChannelBadge channel={s.channel} />
                     <h2 className="mt-1.5 truncate font-semibold">{s.name}</h2>
                     <div className="code text-muted">Shop ID {s.externalShopId}</div>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium ${ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
+                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
                     {ok ? <CircleCheck aria-hidden className="size-3.5" /> : <CircleX aria-hidden className="size-3.5" />}
                     {ok ? "Terhubung" : "Token kedaluwarsa"}
                   </span>
@@ -67,7 +67,7 @@ export default async function StoresPage() {
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <Card title="Hubungkan toko baru">
           {MARKETPLACE_MODE === "live" ? (
-            <div className="space-y-3 p-4 text-sm">
+            <div className="space-y-3 p-4 md:p-5 text-sm">
               <p className="text-muted">Pilih marketplace untuk membuka halaman otorisasi seller:</p>
               <div className="flex flex-wrap gap-2">
                 <form action="/api/auth/shopee"><button className="btn">Hubungkan Shopee</button></form>
@@ -76,7 +76,7 @@ export default async function StoresPage() {
               </div>
             </div>
           ) : (
-            <ActionForm action={addStoreAction} className="flex flex-wrap items-end gap-3 p-4">
+            <ActionForm action={addStoreAction} className="flex flex-wrap items-end gap-3 p-4 md:p-5">
               <div className="max-sm:w-full">
                 <label htmlFor="st-channel" className="label">Marketplace</label>
                 <select id="st-channel" name="channel" className="input w-full">

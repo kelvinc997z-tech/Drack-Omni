@@ -14,7 +14,7 @@ export default async function SettingsPage() {
       <PageHeader title="Pengaturan" subtitle="Aturan sinkron stok, gudang default, dan integrasi marketplace" />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="Sinkronisasi stok">
-          <ActionForm action={saveSettingsAction} className="space-y-5 p-4">
+          <ActionForm action={saveSettingsAction} className="space-y-5 p-4 md:p-5">
             <div>
               <label htmlFor="set-push" className="label">Persentase stok yang ditampilkan di marketplace (%)</label>
               <input id="set-push" name="stockPushPercent" type="number" inputMode="numeric" min={0} max={100} defaultValue={s.stockPushPercent} className="input w-32 text-right tabular-nums" aria-describedby="set-push-hint" />
@@ -38,12 +38,12 @@ export default async function SettingsPage() {
         </Card>
         <div className="min-w-0 space-y-4">
           <Card title="Tampilan" description="Tersimpan di perangkat ini. Sistem mengikuti pengaturan terang/gelap perangkat.">
-            <div className="p-4">
+            <div className="p-4 md:p-5">
               <ThemeToggle className="max-w-sm" />
             </div>
           </Card>
           <Card title="Integrasi marketplace">
-            <div className="space-y-3 p-4 text-sm">
+            <div className="space-y-3 p-4 md:p-5 text-sm">
               <p>
                 Mode saat ini:{" "}
                 <b className={MARKETPLACE_MODE === "live" ? "text-success" : "text-warning"}>{MARKETPLACE_MODE === "live" ? "LIVE" : "DEMO"}</b>
@@ -67,7 +67,7 @@ CRON_SECRET=...`}</pre>
           </Card>
           {MARKETPLACE_MODE === "demo" && (
             <Card title="Data demo">
-              <ActionForm action={resetDemoAction} confirm="Reset semua data ke data contoh awal?" className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <ActionForm action={resetDemoAction} confirm="Reset semua data ke data contoh awal?" className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5">
                 <p className="max-w-sm text-sm text-muted">Kembalikan semua pesanan, stok, dan listing ke data contoh awal. Perubahan Anda akan hilang.</p>
                 <SubmitButton className="btn-danger" icon={<RotateCcw aria-hidden className="size-4" />}>Reset data demo</SubmitButton>
               </ActionForm>

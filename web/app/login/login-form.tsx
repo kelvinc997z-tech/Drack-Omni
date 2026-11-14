@@ -17,7 +17,7 @@ export function LoginForm({ next }: { next: string }) {
         <input id="password" name="password" type="password" autoComplete="current-password" required className="input w-full" />
       </div>
       {state?.error && (
-        <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">{state.error}</p>
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{state.error}</p>
       )}
       <button type="submit" disabled={pending} className="btn-primary w-full py-2.5 disabled:opacity-60">
         {pending ? "Memproses…" : "Masuk"}

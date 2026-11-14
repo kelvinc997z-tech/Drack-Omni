@@ -14,8 +14,8 @@ import type { Channel, OrderStatus } from "@/lib/types";
 function FakeButton({ children, primary = false }: { children: ReactNode; primary?: boolean }) {
   return (
     <span
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap ${
-        primary ? "border-primary bg-primary text-on-primary" : "border-border-strong/60 bg-surface text-fg"
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap ${
+        primary ? "border-primary bg-primary text-on-primary" : "border-border bg-surface text-fg"
       }`}
     >
       {children}
@@ -125,39 +125,32 @@ export function OrdersMock() {
     <div aria-hidden className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm select-none">
       {/* Address strip: the real domain, so the picture reads as this product. */}
       <div className="flex items-center gap-3 border-b border-border bg-surface-2 px-3 py-2">
-        <span className="code truncate rounded-sm bg-surface px-2 py-0.5 text-muted">seller.drack.site/orders</span>
+        <span className="code truncate rounded-full bg-surface px-3 py-0.5 text-muted">seller.drack.site/orders</span>
       </div>
 
       <div className="flex">
-        <div className="w-52 shrink-0 border-r border-border bg-surface px-2.5 py-3 max-lg:hidden">
-          <div className="mb-4 flex items-center gap-2 px-1.5">
-            <span className="grid size-6 place-items-center rounded-[5px] bg-primary text-[11px] font-bold text-on-primary">D</span>
-            <span className="text-[13px] font-semibold">Drack Omni</span>
-          </div>
-          <ul className="space-y-0.5">
+        <div className="shrink-0 bg-bg py-3 pl-3 max-lg:hidden">
+          <div className="flex h-full w-14 flex-col items-center gap-1.5 rounded-[22px] bg-rail py-3">
+            <span className="mb-2 grid size-9 place-items-center rounded-xl bg-white text-[13px] font-bold text-rail">D</span>
             {RAIL.map(({ label, Icon, active, count }) => (
-              <li
-                key={label}
-                className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] ${active ? "bg-primary-soft font-semibold text-primary" : "text-neutral-strong"}`}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span className="flex-1">{label}</span>
+              <span key={label} className={`relative grid size-9 place-items-center rounded-full ${active ? "bg-rail-active text-white" : "text-rail-fg"}`}>
+                <Icon className="size-4" />
                 {count !== undefined && (
                   <span
-                    className={`rounded-sm px-1.5 text-[11px] font-semibold tabular-nums ${label === "Listing" ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"}`}
+                    className={`absolute -top-0.5 -right-0.5 min-w-4 rounded-full px-1 text-center text-[9px] leading-4 font-bold ring-2 ring-rail ${label === "Listing" ? "bg-danger text-on-danger" : "bg-warning text-on-warning"}`}
                   >
                     {count}
                   </span>
                 )}
-              </li>
+              </span>
             ))}
-          </ul>
+          </div>
         </div>
 
         <div className="min-w-0 flex-1 bg-bg px-3 pt-4 pb-5 sm:px-5 sm:pb-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-lg font-semibold tracking-tight">Pesanan</div>
+              <div className="text-2xl font-normal tracking-tight">Pesanan</div>
               <div className="text-xs text-muted">Semua pesanan Shopee, TikTok Shop & Tokopedia dalam satu tempat</div>
             </div>
             <FakeButton primary>
@@ -166,12 +159,12 @@ export function OrdersMock() {
             </FakeButton>
           </div>
 
-          <div className="mt-4 flex gap-1 overflow-hidden border-b border-border text-[13px]">
+          <div className="mt-4 inline-flex max-w-full gap-1 overflow-hidden rounded-full border border-border bg-surface p-1 text-[12px]">
             {TABS.map((t) => (
               <span
                 key={t}
-                className={`-mb-px border-b-2 px-2.5 py-2 whitespace-nowrap ${
-                  t === "Perlu Diproses" ? "border-primary font-semibold text-fg" : "border-transparent text-muted"
+                className={`rounded-full px-3 py-1.5 font-medium whitespace-nowrap ${
+                  t === "Perlu Diproses" ? "bg-primary text-on-primary" : "text-muted"
                 } ${t === "Semua" || t === "Dalam Pengiriman" ? "max-sm:hidden" : ""}`}
               >
                 {t}
@@ -179,7 +172,7 @@ export function OrdersMock() {
             ))}
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface text-[13px]">
+          <div className="mt-3 overflow-hidden rounded-xl border border-border bg-surface text-[13px] shadow-xs">
             <div className="grid grid-cols-[2rem_1.3fr_1.6fr_0.9fr_0.9fr_1fr] border-b border-border bg-surface-2 px-1 py-2 text-xs font-semibold text-muted max-md:hidden">
               <span />
               <span>Pesanan</span>
@@ -418,7 +411,7 @@ export function MappingMock() {
   return (
     <div aria-hidden className="card overflow-hidden select-none">
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-2 text-[11px] font-semibold text-neutral-strong">HZ</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary-soft text-[11px] font-semibold text-primary">HZ</span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">Hoodie Zipper Abu - XL</span>
           <span className="code block text-muted">HDY-ZIP-ABU-XL</span>
@@ -432,9 +425,9 @@ export function MappingMock() {
               <span className="mt-0.5 block truncate text-xs text-muted">{r.title}</span>
             </span>
             {r.mapped ? (
-              <span className="shrink-0 rounded-sm bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success">Terpetakan</span>
+              <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">Terpetakan</span>
             ) : (
-              <span className="shrink-0 rounded-sm bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger">Belum di-mapping</span>
+              <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Belum di-mapping</span>
             )}
           </li>
         ))}
