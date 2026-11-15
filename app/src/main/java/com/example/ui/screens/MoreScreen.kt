@@ -47,6 +47,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ai.AiModelConfig
+import com.example.ai.AiSpeedProfile
 import com.example.ai.PerformanceAnalyticsUiState
 import com.example.data.ErpStore
 import com.example.data.ReportDatePreset
@@ -292,6 +300,56 @@ fun MoreScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        item {
+            val activeAiProfile by AiModelConfig.profile.collectAsStateWithLifecycle()
+            val scheme = MaterialTheme.colorScheme
+            SectionCard("Model Gemini AI", trailing = { IconBubble(Icons.Rounded.Speed) }) {
+                Text(
+                    "Pilih kecepatan model untuk AI Agent, Insights, SEO & Peramalan. Default menggunakan Flash-Lite agar respons jauh di bawah 60 detik.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                AiSpeedProfile.entries.forEach { prof ->
+                    val selected = prof == activeAiProfile
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) scheme.primaryContainer.copy(alpha = 0.65f) else scheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) scheme.primary else scheme.outlineVariant,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                AiModelConfig.setProfile(prof)
+                                onMessage("Model AI disetel ke ${prof.modelName}")
+                            },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${prof.shortLabel} · ${prof.modelName}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    prof.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

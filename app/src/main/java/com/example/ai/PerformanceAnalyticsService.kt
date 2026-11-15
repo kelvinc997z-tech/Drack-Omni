@@ -86,15 +86,11 @@ object PerformanceAnalyticsService {
         )
     )
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = analyticsSchema
-            }
-        )
-    }
+    private val models = LazyJsonModelPair(
+        schema = analyticsSchema,
+        temperature = 0.25f,
+        maxOutputTokens = 1400,
+    )
 
     suspend fun analyze(store: ErpStore): PerformanceAnalyticsResult {
         val state = store.state
@@ -137,11 +133,11 @@ object PerformanceAnalyticsService {
         val prompt = buildPrompt(store, sales30.size, totalRevenue, grossProfit, skuMetrics)
         val response = try {
             withTimeout(60_000L) {
-                model.generateContent(prompt)
+                models.activeModel().generateContent(prompt)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Performance analytics timed out", e)
-            throw IllegalStateException("Analisis performa Gemini melewati batas waktu 60 detik. Silakan coba lagi.", e)
+            throw IllegalStateException("Analisis performa Gemini melewati batas waktu 60 detik. Pastikan model Flash-Lite aktif & coba lagi.", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

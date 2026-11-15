@@ -102,15 +102,11 @@ object OrderInsightsService {
         )
     )
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = insightsSchema
-            }
-        )
-    }
+    private val models = LazyJsonModelPair(
+        schema = insightsSchema,
+        temperature = 0.25f,
+        maxOutputTokens = 1600,
+    )
 
     suspend fun analyze(store: ErpStore): OrderInsightsResult {
         val state = store.state
@@ -118,16 +114,16 @@ object OrderInsightsService {
         val activeQueue = state.orders
             .filter { it.status == OrderStatus.TO_PROCESS || it.status == OrderStatus.READY_TO_SHIP }
             .sortedBy { it.createdAt }
-            .take(35)
+            .take(25)
 
         val prompt = buildPrompt(store, recentOrders, activeQueue)
         val response = try {
             withTimeout(60_000L) {
-                model.generateContent(prompt)
+                models.activeModel().generateContent(prompt)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Order insights timed out", e)
-            throw IllegalStateException("Analisis Gemini melewati batas waktu 60 detik. Silakan coba lagi.", e)
+            throw IllegalStateException("Analisis Gemini melewati batas waktu 60 detik. Pastikan model Flash-Lite aktif & coba lagi.", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -158,39 +154,27 @@ object OrderInsightsService {
             .mapValues { (_, items) -> items.sumOf { it.qty } }
             .entries
             .sortedByDescending { it.value }
-            .take(10)
-            .joinToString(", ") { "${it.key}=${it.value} unit" }
+            .take(8)
+            .joinToString(", ") { "${it.key}=${it.value}" }
 
-        val timeFmt = SimpleDateFormat("dd MMM HH:mm", Locale.forLanguageTag("id-ID"))
+        val timeFmt = SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("id-ID"))
         val queueLines = activeQueue.joinToString("\n") { o ->
             val whName = state.warehouses.firstOrNull { it.id == o.warehouseId }?.name ?: o.warehouseId
             val itemsDesc = o.items.joinToString("; ") { item ->
-                val notePart = item.note?.let { " [NOTE:$it]" } ?: ""
-                "${item.sku ?: "UNMAPPED"}:${item.name} x${item.qty}$notePart"
+                val notePart = item.note?.let { "[$it]" } ?: ""
+                "${item.sku ?: "UNMAPPED"} x${item.qty}$notePart"
             }
-            "- orderId=${o.id} | ext=${o.externalId} | status=${o.status.label} | wh=$whName | courier=${o.courier} | city=${o.city} | time=${timeFmt.format(Date(o.createdAt))} | items=[$itemsDesc]"
+            "${o.id}|${o.externalId}|${o.status.label}|$whName|${o.courier}|${timeFmt.format(Date(o.createdAt))}|[$itemsDesc]"
         }
 
         return buildString {
-            appendLine("Anda adalah pakar logistik gudang e-commerce Drack Omni. Analisis pola pesanan saat ini dan susun urutan gelombang picking & packing paling optimal untuk hari ini.")
-            appendLine("Gunakan Bahasa Indonesia yang ringkas, operasional, dan actionable.")
-            appendLine()
-            appendLine("Ringkasan pola ${recentOrders.size} pesanan terbaru:")
-            appendLine("- Distribusi channel: $byChannel")
-            appendLine("- Antrean aktif (Perlu Diproses + Siap Kirim): ${activeQueue.size} pesanan")
-            appendLine("- Kurir pada antrean aktif: $byCourier")
-            appendLine("- Gudang pada antrean aktif: $byWarehouse")
-            appendLine("- Top SKU antrean aktif: $topSkus")
-            appendLine()
-            appendLine("Aturan penyusunan pickingWaves:")
-            appendLine("1. Kelompokkan pesanan aktif ke dalam 2-4 gelombang logis (misalnya: pesanan ekspres/GoSend atau cut-off cepat lebih dulu, batch single-SKU bervolume tinggi di satu gudang agar kurangi jalan kaki di rak, serta batch multi-item/catatan khusus seperti bungkus kado/bubble wrap tebal).")
-            appendLine("2. Setiap orderId yang Anda masukkan pada pickingWaves[*].orderIds HARUS menggunakan orderId persis seperti pada daftar di bawah (jangan mengarang orderId).")
-            appendLine("3. Pastikan semua orderId pada antrean aktif tercakup bila antrean tidak kosong.")
-            appendLine()
+            appendLine("Pakar logistik Drack Omni: analisis pola pesanan & susun 2-3 gelombang picking optimal (Bahasa Indonesia singkat).")
+            appendLine("Ringkasan ${recentOrders.size} pesanan: channel=$byChannel | aktif=${activeQueue.size} | kurir=$byCourier | gudang=$byWarehouse | topSKU=$topSkus")
+            appendLine("Aturan: gunakan orderId persis dari daftar di bawah; cakupi semua orderId aktif.")
             if (activeQueue.isEmpty()) {
-                appendLine("Saat ini tidak ada pesanan Perlu Diproses / Siap Kirim di antrean aktif; tetap berikan ringkasan pola historis terbaru dan saran persiapan gelombang picking.")
+                appendLine("Antrean aktif kosong; berikan ringkasan historis & saran persiapan.")
             } else {
-                appendLine("Daftar pesanan antrean aktif:")
+                appendLine("Antrean aktif:")
                 append(queueLines)
             }
         }

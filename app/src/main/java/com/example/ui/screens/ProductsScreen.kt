@@ -30,10 +30,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -75,6 +77,7 @@ import com.example.ui.components.rupiah
 fun ProductsScreen(
     store: ErpStore,
     onSelectProduct: (String) -> Unit,
+    onOpenSkuMappingAgent: () -> Unit = {},
     onMessage: (String) -> Unit = {},
 ) {
     val s = store.state
@@ -118,6 +121,14 @@ fun ProductsScreen(
                     title = "Produk & Listing",
                     subtitle = "Satu SKU induk → banyak listing di banyak toko. Ketuk produk untuk lihat insights atau pilih banyak untuk edit massal.",
                     actions = {
+                        Box(Modifier.testTag("products_sku_agent_icon_button")) {
+                            HeaderIconButton(
+                                Icons.Rounded.Link,
+                                contentDescription = "AI Agent Mapping SKU",
+                                onClick = onOpenSkuMappingAgent,
+                                active = unmapped.isNotEmpty(),
+                            )
+                        }
                         Box(Modifier.testTag("products_toggle_select_mode_button")) {
                             HeaderIconButton(
                                 Icons.Rounded.Checklist,
@@ -184,13 +195,66 @@ fun ProductsScreen(
                     }
                 }
             }
+            item {
+                val scheme = MaterialTheme.colorScheme
+                AppCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = scheme.primaryContainer.copy(alpha = 0.55f),
+                    borderColor = scheme.primary.copy(alpha = 0.28f),
+                    spacing = 10.dp,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .background(scheme.primary, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = scheme.onPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "AI Agent Mapping SKU",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                if (unmapped.isNotEmpty()) {
+                                    "${unmapped.size} listing marketplace menunggu pencocokan ke SKU master"
+                                } else {
+                                    "Semua ${s.listings.size} listing sudah terhubung & tersinkron ke SKU master"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                        Button(
+                            onClick = onOpenSkuMappingAgent,
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("open_sku_mapping_agent_button"),
+                        ) {
+                            Text(if (unmapped.isNotEmpty()) "Mapping AI" else "Kelola")
+                        }
+                    }
+                }
+            }
             if (unmapped.isNotEmpty()) {
                 item {
                     AppCard(
                         Modifier.fillMaxWidth(),
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.3f),
-                        spacing = 6.dp
+                        spacing = 8.dp
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -219,6 +283,17 @@ fun ProductsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
+                        Button(
+                            onClick = onOpenSkuMappingAgent,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("error_card_sku_agent_button"),
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Jalankan AI Mapping SKU (${unmapped.size})")
+                        }
                     }
                 }
             }

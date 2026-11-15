@@ -17,8 +17,8 @@ import com.example.data.AlertChannel
 import com.example.data.StockAlertDispatch
 
 object StockAlertNotifier {
-    private const val CHANNEL_LOW_STOCK = "low_stock_alerts"
-    private const val CHANNEL_AGENT = "order_agent_updates"
+    private const val CHANNEL_LOW_STOCK = "low_stock_alerts_v2"
+    private const val CHANNEL_AGENT = "order_agent_updates_v2"
 
     fun hasNotificationPermission(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -40,7 +40,7 @@ object StockAlertNotifier {
                     "Peringatan Stok Menipis",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Notifikasi saat SKU langganan mencapai batas stok minimum."
+                    description = "Notifikasi mengambang saat SKU langganan mencapai batas stok minimum."
                 }
             )
         }
@@ -49,9 +49,9 @@ object StockAlertNotifier {
                 NotificationChannel(
                     CHANNEL_AGENT,
                     "AI Agent Pemroses Pesanan",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Ringkasan eksekusi otomatis pesanan oleh AI Agent."
+                    description = "Notifikasi mengambang ringkasan eksekusi otomatis pesanan oleh AI Agent."
                 }
             )
         }
@@ -83,6 +83,8 @@ object StockAlertNotifier {
             .setContentText("Sisa ${dispatch.available} unit (≤ ${dispatch.threshold}) · $channelTarget")
             .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent)
 
@@ -129,7 +131,9 @@ object StockAlertNotifier {
             .setContentTitle("AI Agent: $processedCount pesanan diproses")
             .setContentText(summary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent)
 

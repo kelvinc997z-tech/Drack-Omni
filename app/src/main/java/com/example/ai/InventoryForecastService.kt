@@ -74,15 +74,11 @@ object InventoryForecastService {
         )
     )
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = forecastSchema
-            }
-        )
-    }
+    private val models = LazyJsonModelPair(
+        schema = forecastSchema,
+        temperature = 0.2f,
+        maxOutputTokens = 1024,
+    )
 
     suspend fun forecast(store: ErpStore, product: Product): InventoryForecastResult {
         val state = store.state
@@ -94,11 +90,11 @@ object InventoryForecastService {
         val prompt = buildPrompt(store, product, summary.available, summary.reserved, totalSold30d, history)
         val response = try {
             withTimeout(60_000L) {
-                model.generateContent(prompt)
+                models.activeModel().generateContent(prompt)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Inventory forecasting timed out", e)
-            throw IllegalStateException("Peramalan inventaris Gemini melewati batas waktu 60 detik. Silakan coba lagi.", e)
+            throw IllegalStateException("Peramalan inventaris Gemini melewati batas waktu 60 detik. Pastikan model Flash-Lite aktif & coba lagi.", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

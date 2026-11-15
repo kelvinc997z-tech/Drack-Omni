@@ -59,15 +59,11 @@ object OrderAgentService {
         optionalProperties = listOf("riskAlert")
     )
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = decisionSchema
-            }
-        )
-    }
+    private val models = LazyJsonModelPair(
+        schema = decisionSchema,
+        temperature = 0.2f,
+        maxOutputTokens = 1400,
+    )
 
     fun candidateOrders(state: ErpState, config: AgentScheduleConfig): List<Order> {
         val eligibleStatuses = buildSet {
@@ -78,7 +74,7 @@ object OrderAgentService {
         return state.orders
             .filter { it.status in eligibleStatuses }
             .sortedBy { it.createdAt }
-            .take(20)
+            .take(15)
     }
 
     suspend fun evaluateOrders(store: ErpStore, config: AgentScheduleConfig): AgentPlanResult {
@@ -95,11 +91,11 @@ object OrderAgentService {
         val prompt = buildAgentPrompt(store, state, candidates, config)
         val response = try {
             withTimeout(60_000L) {
-                model.generateContent(prompt)
+                models.activeModel().generateContent(prompt)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Agent inference timed out", e)
-            throw IllegalStateException("Permintaan ke Gemini melewati batas waktu 60 detik. Silakan coba lagi.", e)
+            throw IllegalStateException("Permintaan ke Gemini melewati batas waktu 60 detik. Pastikan model Flash-Lite aktif & coba lagi.", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -118,40 +114,32 @@ object OrderAgentService {
         candidates: List<Order>,
         config: AgentScheduleConfig,
     ): String {
-        val activeDayList = AgentWeekday.entries.filter { it in config.activeDays }.joinToString(", ") { it.fullLabel }
+        val activeDayList = AgentWeekday.entries.filter { it in config.activeDays }.joinToString(",") { it.shortLabel }
         val orderLines = candidates.joinToString("\n") { o ->
-            val shopName = store.storeOf(o)?.name ?: o.storeId
             val itemsSummary = o.items.joinToString("; ") { item ->
                 val sku = item.sku
                 if (sku == null) {
-                    "${item.name} x${item.qty} [SKU=UNMAPPED]"
+                    "${item.name} x${item.qty} [UNMAPPED]"
                 } else {
                     val avail = store.stockOf(sku).available
-                    val notePart = item.note?.let { " | note=$it" } ?: ""
-                    "${item.name} ($sku) x${item.qty} [availStock=$avail$notePart]"
+                    val notePart = item.note?.let { "|note:$it" } ?: ""
+                    "$sku x${item.qty} [stok=$avail$notePart]"
                 }
             }
-            "- orderId=${o.id} | ext=${o.externalId} | status=${o.status.name} | shop=$shopName | courier=${o.courier} | city=${o.city} | items=[$itemsSummary]"
+            "${o.id}|${o.externalId}|${o.status.name}|${o.courier}|[$itemsSummary]"
         }
         return buildString {
-            appendLine("Anda adalah AI Agentic Operasional ERP untuk Drack Omni yang bekerja pada jadwal operasional 5 hari/minggu ($activeDayList, ${config.startHour}:00-${config.endHour}:00).")
-            appendLine("Tugas Anda adalah menganalisis pesanan kandidat dan menentukan aksi transisi status yang aman dan langsung dapat dieksekusi.")
-            appendLine()
-            appendLine("Aturan pengambilan keputusan:")
-            appendLine("1. Jika pesanan berstatus TO_PROCESS: pilih ARRANGE_SHIPMENT bila semua item memiliki SKU ter-mapping (tidak UNMAPPED) dan tidak ada catatan yang meminta konfirmasi/penundaan; pilih HOLD bila ada item SKU=UNMAPPED atau catatan meminta konfirmasi manual.")
+            appendLine("AI Agent ERP Drack Omni ($activeDayList ${config.startHour}:00-${config.endHour}:00). Tentukan aksi per pesanan (alasan maks 10 kata Bahasa Indonesia):")
+            appendLine("- TO_PROCESS: ARRANGE_SHIPMENT jika semua SKU ter-mapping & tanpa catatan tunda; HOLD jika UNMAPPED/perlu konfirmasi.")
             if (config.autoConfirmUnpaid) {
-                appendLine("2. Jika pesanan berstatus UNPAID: pilih CONFIRM_PAYMENT bila semua SKU ter-mapping dan availStock >= qty item; jika tidak, pilih HOLD.")
+                appendLine("- UNPAID: CONFIRM_PAYMENT jika semua SKU ter-mapping & stok >= qty; else HOLD.")
             } else {
-                appendLine("2. Pesanan UNPAID tidak otomatis dikonfirmasi (HOLD jika muncul).")
+                appendLine("- UNPAID: HOLD.")
             }
             if (config.autoAdvanceShipped) {
-                appendLine("3. Jika pesanan berstatus READY_TO_SHIP: pilih HAND_TO_COURIER untuk menyerahkan ke kurir.")
+                appendLine("- READY_TO_SHIP: HAND_TO_COURIER.")
             }
-            appendLine("4. Gunakan orderId persis seperti yang tertera pada daftar. Setiap pesanan kandidat wajib memiliki tepat 1 keputusan.")
-            appendLine("5. Gunakan Bahasa Indonesia yang ringkas, jelas, dan profesional.")
-            appendLine()
-            appendLine("Batas stok menipis global: <= ${state.lowStockThreshold} unit.")
-            appendLine("Daftar pesanan kandidat (${candidates.size}):")
+            appendLine("Gunakan orderId persis. Low stock <= ${state.lowStockThreshold}. Kandidat (${candidates.size}):")
             append(orderLines)
         }
     }

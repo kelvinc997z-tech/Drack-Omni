@@ -318,6 +318,30 @@ class ErpStore(
         }
     }
 
+    /** Maps a single marketplace listing to an existing master product SKU and syncs its stock. */
+    fun mapListingToSku(listingId: String, sku: String): Boolean =
+        mapListingsBatch(mapOf(listingId to sku)) > 0
+
+    /** Maps multiple marketplace listings to master product SKUs at once and re-syncs sellable stock. */
+    fun mapListingsBatch(mappings: Map<String, String>): Int {
+        if (mappings.isEmpty()) return 0
+        val validSkus = state.products.map { it.sku }.toSet()
+        var mappedCount = 0
+        val nextListings = state.listings.map { listing ->
+            val targetSku = mappings[listing.id]
+            if (targetSku != null && targetSku in validSkus && listing.sku != targetSku) {
+                mappedCount++
+                listing.copy(sku = targetSku)
+            } else {
+                listing
+            }
+        }
+        if (mappedCount > 0) {
+            state = synced(state.copy(listings = nextListings))
+        }
+        return mappedCount
+    }
+
     /** Builds an RFC-4180 CSV snapshot of stock levels, warehouse breakdown, and inventory values. */
     fun exportInventoryCsv(products: List<Product> = state.products): String {
         val warehouses = state.warehouses

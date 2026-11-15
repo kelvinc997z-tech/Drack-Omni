@@ -25,10 +25,6 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,12 +58,17 @@ import com.example.ai.OrderAgentService
 import com.example.ai.OrderAgentViewModel
 import com.example.ai.OrderInsightsViewModel
 import com.example.ai.PerformanceAnalyticsViewModel
+import com.example.ai.SkuMappingAgentViewModel
 import com.example.data.AlertAndAgentStorage
 import com.example.data.ErpStore
 import com.example.data.OrderStatus
+import com.example.ui.components.FloatingNotificationHost
+import com.example.ui.components.FloatingNotificationTone
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.OrderAgentSheet
+import com.example.ui.components.SkuMappingAgentSheet
 import com.example.ui.components.isDarkTheme
+import com.example.ui.components.rememberFloatingNotificationController
 import com.example.ui.notifications.StockAlertNotifier
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.LoginScreen
@@ -85,7 +85,6 @@ import com.example.ui.theme.NavBarDarkTheme
 import com.example.ui.theme.NavIcon
 import com.example.ui.theme.White
 import com.example.ui.web.WebAppScreen
-import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     DASHBOARD("Dashboard", Icons.Rounded.GridView),
@@ -112,6 +111,10 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
     val seoStatesBySku by seoViewModel.statesBySku.collectAsStateWithLifecycle()
     val forecastViewModel: InventoryForecastViewModel = viewModel()
     val forecastStatesBySku by forecastViewModel.statesBySku.collectAsStateWithLifecycle()
+    val skuMappingViewModel: SkuMappingAgentViewModel = viewModel()
+    val skuMappingState by skuMappingViewModel.uiState.collectAsStateWithLifecycle()
+    val skuMappingAutoApply by skuMappingViewModel.autoApplyHighConfidence.collectAsStateWithLifecycle()
+    val skuMappingLogs by skuMappingViewModel.logs.collectAsStateWithLifecycle()
 
     var userEmail by rememberSaveable { mutableStateOf(initialEmail) }
     var tab by rememberSaveable { mutableStateOf(Tab.DASHBOARD) }
@@ -121,10 +124,10 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
     var printType by rememberSaveable { mutableStateOf(OrderPrintType.PACKING_SLIP) }
     var showWeb by rememberSaveable { mutableStateOf(false) }
     var showOrderAgentSheet by rememberSaveable { mutableStateOf(false) }
+    var showSkuMappingSheet by rememberSaveable { mutableStateOf(false) }
     var notifiedLowSkus by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val message: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
+    val floatingNotification = rememberFloatingNotificationController()
+    val message: (String) -> Unit = { text -> floatingNotification.show(text) }
 
     val s = store.state
 
@@ -188,15 +191,14 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                 }
                 val extra = if (newlyLow.size > 2) " +${newlyLow.size - 2} lainnya" else ""
                 val alertText = "Stok menipis (≤ ${s.lowStockThreshold}): $preview$extra"
-                val result = snackbar.showSnackbar(
+                val firstLowSku = newlyLow.first().first.sku
+                floatingNotification.show(
                     message = alertText,
+                    tone = FloatingNotificationTone.WARNING,
                     actionLabel = "Lihat",
-                    withDismissAction = true,
-                    duration = SnackbarDuration.Long,
+                    durationMs = 6000L,
+                    onAction = { selectedProductSku = firstLowSku },
                 )
-                if (result == SnackbarResult.ActionPerformed) {
-                    selectedProductSku = newlyLow.first().first.sku
-                }
             }
         }
     }
@@ -258,7 +260,12 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                                 onAnalyzeInsights = { insightsViewModel.generateInsights(store) },
                             )
                             Tab.STOCK -> StockScreen(store, userEmailHint = email, onMessage = message)
-                            Tab.PRODUCTS -> ProductsScreen(store, onSelectProduct = { sku -> selectedProductSku = sku }, onMessage = message)
+                            Tab.PRODUCTS -> ProductsScreen(
+                                store = store,
+                                onSelectProduct = { sku -> selectedProductSku = sku },
+                                onOpenSkuMappingAgent = { showSkuMappingSheet = true },
+                                onMessage = message,
+                            )
                             Tab.MORE -> MoreScreen(
                                 store = store,
                                 userEmail = email,
@@ -269,6 +276,7 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                                     selectedProductSku = null
                                     printOrderIds = null
                                     showOrderAgentSheet = false
+                                    showSkuMappingSheet = false
                                     notifiedLowSkus = emptyList()
                                     tab = Tab.DASHBOARD
                                 },
@@ -281,13 +289,9 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                     }
                 }
             }
-            SnackbarHost(
-                snackbar,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = if (!showingSecondary) BarHeight + BarBottomMargin + 8.dp else 16.dp)
-                    .testTag("app_snackbar_host")
+            FloatingNotificationHost(
+                controller = floatingNotification,
+                modifier = Modifier.align(Alignment.TopCenter),
             )
             if (!showingSecondary) {
                 FloatingNavBar(
@@ -317,6 +321,38 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                 showOrderAgentSheet = false
             },
             onMessage = message
+        )
+    }
+
+    if (showSkuMappingSheet) {
+        SkuMappingAgentSheet(
+            store = store,
+            agentState = skuMappingState,
+            autoApplyHighConfidence = skuMappingAutoApply,
+            logs = skuMappingLogs,
+            onToggleAutoApply = { skuMappingViewModel.setAutoApplyHighConfidence(it) },
+            onRunNow = {
+                skuMappingViewModel.runAgent(store) { log ->
+                    if (log.autoMappedCount > 0) {
+                        message("AI Mapping: ${log.autoMappedCount} listing otomatis terhubung & stok tersinkron")
+                    }
+                }
+            },
+            onApplySingle = { listingId, sku ->
+                if (skuMappingViewModel.applySingleMapping(store, listingId, sku)) {
+                    message("Listing terhubung ke SKU $sku & stok tersinkron")
+                }
+            },
+            onApplyAllPending = { logId ->
+                val count = skuMappingViewModel.applyAllPending(store, logId)
+                if (count > 0) {
+                    message("$count listing berhasil di-mapping & stok tersinkron")
+                }
+            },
+            onDismiss = {
+                skuMappingViewModel.clearError()
+                showSkuMappingSheet = false
+            },
         )
     }
 }
