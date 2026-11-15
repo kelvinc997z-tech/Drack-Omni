@@ -1,73 +1,85 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.NotificationAdd
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.ErpStore
 import com.example.data.Product
+import com.example.ui.components.AdjustStockDialog
 import com.example.ui.components.AppCard
 import com.example.ui.components.CodeText
 import com.example.ui.components.HeaderIconButton
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.SearchField
 import com.example.ui.components.SoftButton
+import com.example.ui.components.StatCard
+import com.example.ui.components.StockAlertSubscribeSheet
+import com.example.ui.components.StockAlertsOverviewSheet
+import com.example.ui.components.number
+import com.example.ui.components.rupiah
 import com.example.ui.components.screenPadding
 import com.example.ui.components.successColor
 import com.example.ui.components.warningColor
-import com.example.ui.components.StatCard
-import com.example.ui.components.number
-import com.example.ui.components.rupiah
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun StockScreen(store: ErpStore, onMessage: (String) -> Unit) {
+fun StockScreen(
+    store: ErpStore,
+    userEmailHint: String = "",
+    onMessage: (String) -> Unit,
+) {
     val s = store.state
     var adjusting by remember { mutableStateOf<Product?>(null) }
+    var alertingProduct by remember { mutableStateOf<Product?>(null) }
+    var showAlertsOverview by rememberSaveable { mutableStateOf(false) }
     val totalUnits = s.stock.sumOf { it.onHand }
     val value = s.products.sumOf { p -> store.stockOf(p.sku).onHand * p.cost }
     val outOfSync = s.listings.count { it.sku != null && it.stock != store.pushQty(it.sku) }
@@ -77,12 +89,48 @@ fun StockScreen(store: ErpStore, onMessage: (String) -> Unit) {
     val q = query.trim()
     val products = if (q.isEmpty()) s.products else s.products.filter { it.name.contains(q, true) || it.sku.contains(q, true) }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingExportSkus by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val createCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        val skus = pendingExportSkus
+        pendingExportSkus = null
+        if (uri == null || skus == null) return@rememberLauncherForActivityResult
+        val exportProducts = s.products.filter { it.sku in skus }
+        val csv = store.exportInventoryCsv(exportProducts)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("Tidak dapat membuka file tujuan")
+                }
+            }
+            if (result.isSuccess) {
+                onMessage("Data stok (${exportProducts.size} SKU) berhasil diekspor ke CSV")
+            } else {
+                onMessage("Gagal mengekspor CSV: ${result.exceptionOrNull()?.localizedMessage ?: "Kesalahan tidak diketahui"}")
+            }
+        }
+    }
+
     LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
+            val activeSubs = s.alertSubscriptions.count { it.enabled }
             ScreenHeader(
                 title = "Stok & Gudang",
                 subtitle = "Stok di marketplace = ${s.stockPushPercent}% × (fisik − dipesan), otomatis tersinkron ke semua listing.",
                 actions = {
+                    HeaderIconButton(
+                        Icons.Rounded.NotificationsActive,
+                        contentDescription = "Kelola langganan alert stok Email & SMS",
+                        onClick = { showAlertsOverview = true },
+                        badge = activeSubs,
+                        active = activeSubs > 0
+                    )
                     HeaderIconButton(
                         Icons.Rounded.Search,
                         contentDescription = if (searching) "Tutup pencarian" else "Cari produk",
@@ -110,6 +158,52 @@ fun StockScreen(store: ErpStore, onMessage: (String) -> Unit) {
                 valueColor = if (outOfSync == 0) successColor() else warningColor(),
                 icon = Icons.Rounded.Sync
             )
+        }
+        item {
+            val activeSubs = s.alertSubscriptions.count { it.enabled }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "${products.size} SKU ditampilkan",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = { showAlertsOverview = true },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (activeSubs > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("manage_stock_alerts_button")
+                ) {
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (activeSubs > 0) "Alert ($activeSubs)" else "Alert Stok")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                        pendingExportSkus = products.map { it.sku }
+                        createCsvLauncher.launch("drack_omni_stok_$stamp.csv")
+                    },
+                    enabled = products.isNotEmpty(),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("export_csv_button")
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export CSV")
+                }
+            }
         }
         if (products.isEmpty()) {
             item {
@@ -158,13 +252,43 @@ fun StockScreen(store: ErpStore, onMessage: (String) -> Unit) {
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Ke toko: ${store.pushQty(p.sku)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val sub = store.subscriptionFor(p.sku)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Ke toko: ${store.pushQty(p.sku)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "Nilai: ${rupiah(st.onHand.toLong() * p.cost)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { alertingProduct = p },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (sub != null && sub.enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("sku_alert_button_${p.sku}")
+                    ) {
+                        Icon(
+                            if (sub != null && sub.enabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationAdd,
+                            contentDescription = "Langganan alert ${p.name}",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (sub != null && sub.enabled) sub.channel.label else "Alert"
+                        )
+                    }
                     SoftButton(onClick = { adjusting = p }) {
                         Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -176,79 +300,33 @@ fun StockScreen(store: ErpStore, onMessage: (String) -> Unit) {
     }
 
     adjusting?.let { p ->
-        AdjustDialog(
+        AdjustStockDialog(
             store = store,
             product = p,
             onDismiss = { adjusting = null },
             onDone = { msg -> adjusting = null; onMessage(msg) }
         )
     }
-}
 
-@Composable
-private fun AdjustDialog(store: ErpStore, product: Product, onDismiss: () -> Unit, onDone: (String) -> Unit) {
-    var warehouseId by remember { mutableStateOf(store.state.warehouses.first().id) }
-    var mode by remember { mutableStateOf(ErpStore.AdjustMode.IN) }
-    var qtyText by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    alertingProduct?.let { p ->
+        StockAlertSubscribeSheet(
+            store = store,
+            product = p,
+            userEmailHint = userEmailHint,
+            onDismiss = { alertingProduct = null },
+            onSaved = { msg -> alertingProduct = null; onMessage(msg) }
+        )
+    }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Penyesuaian stok") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(product.name, fontWeight = FontWeight.SemiBold)
-                Text("Gudang", style = MaterialTheme.typography.labelMedium)
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    store.state.warehouses.forEach { w ->
-                        ChoiceRow(w.name, warehouseId == w.id) { warehouseId = w.id }
-                    }
-                }
-                Text("Jenis", style = MaterialTheme.typography.labelMedium)
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ErpStore.AdjustMode.entries.forEach { m ->
-                        ChoiceRow(m.label, mode == m) { mode = m }
-                    }
-                }
-                OutlinedTextField(
-                    value = qtyText,
-                    onValueChange = { qtyText = it.filter(Char::isDigit); error = null },
-                    label = { Text("Jumlah") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        confirmButton = {
-            Button(onClick = {
-                val qty = qtyText.toIntOrNull()
-                if (qty == null) { error = "Isi jumlah"; return@Button }
-                val err = store.adjustStock(product.sku, warehouseId, mode, qty)
-                if (err != null) error = err else onDone("Stok diperbarui & disinkronkan")
-            }) { Text("Simpan & sinkronkan") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
-    )
-}
-
-@Composable
-private fun ChoiceRow(label: String, on: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = on, onClick = null, modifier = Modifier.padding(end = 8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+    if (showAlertsOverview) {
+        StockAlertsOverviewSheet(
+            store = store,
+            onDismiss = { showAlertsOverview = false },
+            onEditSubscription = { product ->
+                showAlertsOverview = false
+                alertingProduct = product
+            },
+            onMessage = onMessage
+        )
     }
 }

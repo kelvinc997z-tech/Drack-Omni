@@ -35,6 +35,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.PerformanceAnalyticsUiState
 import com.example.data.Channel
 import com.example.data.ErpStore
 import com.example.data.Order
@@ -77,8 +83,22 @@ private fun startOfDay(ms: Long): Long = Calendar.getInstance().apply {
 }.timeInMillis
 
 @Composable
-fun DashboardScreen(store: ErpStore, onOpenOrders: (OrderStatus) -> Unit, onPulled: (Int) -> Unit) {
+fun DashboardScreen(
+    store: ErpStore,
+    onOpenOrders: (OrderStatus) -> Unit,
+    onOpenProduct: (String) -> Unit,
+    onPulled: (Int) -> Unit,
+    analyticsState: PerformanceAnalyticsUiState = PerformanceAnalyticsUiState.Idle,
+    onAnalyzePerformance: () -> Unit = {},
+) {
     val s = store.state
+    var activeView by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(activeView) {
+        if (activeView == 1 && analyticsState is PerformanceAnalyticsUiState.Idle) {
+            onAnalyzePerformance()
+        }
+    }
+
     val now = System.currentTimeMillis()
     val day = 24L * 3600 * 1000
     val today = startOfDay(now)
@@ -118,6 +138,20 @@ fun DashboardScreen(store: ErpStore, onOpenOrders: (OrderStatus) -> Unit, onPull
                 }
             )
         }
+        item {
+            DashboardViewTabs(
+                activeTab = activeView,
+                onSelectTab = { activeView = it },
+            )
+        }
+        if (activeView == 1) {
+            dashboardAiPerformanceContent(
+                store = store,
+                analyticsState = analyticsState,
+                onAnalyzePerformance = onAnalyzePerformance,
+                onOpenProduct = onOpenProduct,
+            )
+        } else {
         item {
             Button(
                 onClick = { onPulled(store.pullOrders()) },
@@ -174,7 +208,14 @@ fun DashboardScreen(store: ErpStore, onOpenOrders: (OrderStatus) -> Unit, onPull
                 if (lowStock.isEmpty()) Text("Semua stok aman.", style = MaterialTheme.typography.bodyMedium)
                 lowStock.forEachIndexed { i, (p, st) ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = "Lihat insights ${p.name}") { onOpenProduct(p.sku) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = MaterialTheme.typography.bodyMedium)
                             CodeText(p.sku)
@@ -192,6 +233,7 @@ fun DashboardScreen(store: ErpStore, onOpenOrders: (OrderStatus) -> Unit, onPull
                     }
                 }
             }
+        }
         }
     }
 }

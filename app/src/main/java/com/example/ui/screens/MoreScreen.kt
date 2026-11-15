@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PersonOutline
@@ -28,16 +30,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.PerformanceAnalyticsUiState
 import com.example.data.ErpStore
-import com.example.data.OrderStatus
+import com.example.data.ReportDatePreset
 import com.example.ui.components.ChannelBadge
 import com.example.ui.components.IconBubble
 import com.example.ui.components.ScreenHeader
@@ -47,6 +59,7 @@ import com.example.ui.components.channelColor
 import com.example.ui.components.screenPadding
 import com.example.ui.components.number
 import com.example.ui.components.rupiah
+import com.example.ui.components.successColor
 import kotlin.math.roundToInt
 
 @Composable
@@ -57,32 +70,173 @@ fun MoreScreen(
     onOpenWeb: () -> Unit,
     onLogout: () -> Unit,
     onMessage: (String) -> Unit,
+    analyticsState: PerformanceAnalyticsUiState = PerformanceAnalyticsUiState.Idle,
+    onAnalyzePerformance: () -> Unit = {},
+    onOpenProduct: (String) -> Unit = {},
 ) {
     val s = store.state
-    val since = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
-    val perStore = s.stores.map { shop ->
-        shop to s.orders.filter {
-            it.storeId == shop.id && it.createdAt >= since && it.status != OrderStatus.CANCELLED && it.status != OrderStatus.UNPAID
+    var activeSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedPreset by rememberSaveable { mutableStateOf(ReportDatePreset.LAST_30_DAYS) }
+    var customStartMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customEndMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedCategoriesList by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var activeTemplateId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val selectedCategories = selectedCategoriesList.toSet()
+    val availableCategories = remember(s.products) {
+        s.products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    LaunchedEffect(activeSubTab) {
+        if (activeSubTab == 1 && analyticsState is PerformanceAnalyticsUiState.Idle) {
+            onAnalyzePerformance()
         }
     }
-    val maxRevenue = (perStore.maxOfOrNull { (_, o) -> o.sumOf { it.subtotal } } ?: 0L).coerceAtLeast(1L)
+
+    val reportSummary = remember(
+        s.orders,
+        s.products,
+        s.stores,
+        selectedPreset,
+        customStartMs,
+        customEndMs,
+        selectedCategories,
+    ) {
+        computeFilteredReportSummary(
+            state = s,
+            datePreset = selectedPreset,
+            customStartMs = customStartMs,
+            customEndMs = customEndMs,
+            selectedCategories = selectedCategories,
+        )
+    }
+    val maxRevenue = (reportSummary.perStore.maxOfOrNull { it.revenue } ?: 0L).coerceAtLeast(1L)
 
     LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader(title = "Lainnya", subtitle = "Laporan, sinkronisasi stok, dan akun") }
+        item { ScreenHeader(title = "Laporan & Lainnya", subtitle = "Template laporan kustom, filter kategori/tanggal, analitik AI & akun") }
 
         item {
-            SectionCard("Laporan per toko (30 hari)", trailing = { IconBubble(Icons.Rounded.BarChart) }) {
-                perStore.forEach { (shop, sales) ->
-                    val revenue = sales.sumOf { it.subtotal }
+            ReportsSubTabRow(
+                activeSubTab = activeSubTab,
+                onSelectTab = { activeSubTab = it },
+            )
+        }
+
+        if (activeSubTab == 1) {
+            performanceAnalyticsContent(
+                store = store,
+                state = analyticsState,
+                onAnalyze = onAnalyzePerformance,
+                onOpenProduct = onOpenProduct,
+            )
+        } else {
+        item {
+            ReportTemplatesAndFiltersCard(
+                templates = s.reportTemplates,
+                activeTemplateId = activeTemplateId,
+                availableCategories = availableCategories,
+                selectedPreset = selectedPreset,
+                customStartMs = customStartMs,
+                customEndMs = customEndMs,
+                selectedCategories = selectedCategories,
+                onApplyTemplate = { tpl ->
+                    selectedPreset = tpl.datePreset
+                    customStartMs = tpl.customStartMs
+                    customEndMs = tpl.customEndMs
+                    selectedCategoriesList = tpl.categories.toList()
+                    activeTemplateId = tpl.id
+                    onMessage("Template \"${tpl.name}\" diterapkan")
+                },
+                onDeleteTemplate = { tpl ->
+                    store.deleteReportTemplate(tpl.id)
+                    if (activeTemplateId == tpl.id) activeTemplateId = null
+                    onMessage("Template \"${tpl.name}\" dihapus")
+                },
+                onSelectPreset = { preset ->
+                    selectedPreset = preset
+                    activeTemplateId = null
+                },
+                onCustomRangePicked = { startMs, endMs ->
+                    customStartMs = startMs
+                    customEndMs = endMs
+                    selectedPreset = ReportDatePreset.CUSTOM
+                    activeTemplateId = null
+                },
+                onToggleCategory = { cat ->
+                    selectedCategoriesList = if (cat == null) {
+                        emptyList()
+                    } else if (cat in selectedCategories) {
+                        selectedCategoriesList - cat
+                    } else {
+                        selectedCategoriesList + cat
+                    }
+                    activeTemplateId = null
+                },
+                onSaveTemplate = { name ->
+                    val created = store.saveReportTemplate(
+                        name = name,
+                        datePreset = selectedPreset,
+                        customStartMs = customStartMs,
+                        customEndMs = customEndMs,
+                        categories = selectedCategories,
+                    )
+                    activeTemplateId = created.id
+                    onMessage("Template \"${created.name}\" tersimpan")
+                },
+                onResetFilters = {
+                    selectedPreset = ReportDatePreset.LAST_30_DAYS
+                    customStartMs = null
+                    customEndMs = null
+                    selectedCategoriesList = emptyList()
+                    activeTemplateId = null
+                },
+            )
+        }
+
+        item {
+            val catTitle = if (selectedCategories.isEmpty()) "Semua kategori" else selectedCategories.joinToString(", ")
+            SectionCard(
+                "Laporan per toko (${reportSummary.rangeLabel})",
+                trailing = { IconBubble(Icons.Rounded.BarChart) },
+            ) {
+                Text(
+                    "Filter aktif: $catTitle · ${number(reportSummary.totalOrders)} pesanan (${number(reportSummary.totalUnits)} unit)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text("Total Omzet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rupiah(reportSummary.totalRevenue), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .background(successColor().copy(alpha = 0.1f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text("Est. Laba Kotor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rupiah(reportSummary.estimatedProfit), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = successColor())
+                    }
+                }
+                reportSummary.perStore.forEach { metric ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                ChannelBadge(shop.channel)
-                                Text(shop.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                ChannelBadge(metric.store.channel)
+                                Text(metric.store.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(rupiah(revenue), style = MaterialTheme.typography.labelLarge)
-                                Text("${number(sales.size)} pesanan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(rupiah(metric.revenue), style = MaterialTheme.typography.labelLarge)
+                                Text("${number(metric.orderCount)} pesanan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Box(
@@ -94,13 +248,25 @@ fun MoreScreen(
                         ) {
                             Box(
                                 Modifier
-                                    .fillMaxWidth(revenue.toFloat() / maxRevenue)
+                                    .fillMaxWidth(metric.revenue.toFloat() / maxRevenue)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
-                                    .background(channelColor(shop.channel))
+                                    .background(channelColor(metric.store.channel))
                             )
                         }
                     }
+                }
+                if (reportSummary.perCategory.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    CategoryBreakdownStrip(
+                        categories = reportSummary.perCategory,
+                        totalRevenue = reportSummary.totalRevenue,
+                    )
+                }
+                SoftButton(onClick = { activeSubTab = 1 }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buka AI Performance Analytics")
                 }
             }
         }
@@ -162,6 +328,7 @@ fun MoreScreen(
                     Text("Keluar")
                 }
             }
+        }
         }
     }
 }

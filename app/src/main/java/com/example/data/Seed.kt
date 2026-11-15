@@ -35,6 +35,15 @@ object Seed {
     private val firstNames = listOf("Andi", "Budi", "Citra", "Dewi", "Eka", "Fajar", "Gita", "Hendra", "Indah", "Joko", "Lina", "Made", "Nur", "Putri", "Rizky", "Sari", "Wulan", "Yusuf")
     private val lastNames = listOf("Saputra", "Wijaya", "Lestari", "Pratama", "Hidayat", "Nugroho", "Siregar", "Kusuma", "Santoso")
     private val cities = listOf("Jakarta Selatan", "Bandung", "Surabaya", "Medan", "Semarang", "Yogyakarta", "Makassar", "Depok", "Bekasi", "Denpasar", "Malang")
+    private val streets = listOf("Jl. Kemang Raya No. 18", "Jl. Sudirman Kav. 45", "Jl. Merdeka Barat No. 12", "Jl. Ahmad Yani No. 88", "Jl. Diponegoro No. 27", "Jl. Gatot Subroto No. 104", "Jl. Melati Indah Blok B3", "Jl. Pahlawan No. 9")
+    private val itemNotes = listOf(
+        "Tolong bungkus bubble wrap tebal",
+        "Cek jahitan dan kancing sebelum kirim",
+        "Bungkus kado + kartu ucapan selamat",
+        "Kirim tanpa nota harga (dropship)",
+        "Jika stok habis mohon konfirmasi dulu",
+        "Sertakan ukuran cadangan bila tersedia",
+    )
     private val couriers = mapOf(
         Channel.SHOPEE to listOf("SPX Express", "J&T Express", "JNE Reguler"),
         Channel.TIKTOK to listOf("J&T Express", "JNE Reguler", "SiCepat"),
@@ -42,6 +51,9 @@ object Seed {
     )
 
     fun buyer(rnd: Random) = "${firstNames.random(rnd)} ${lastNames.random(rnd)}" to cities.random(rnd)
+    fun buyerPhone(rnd: Random) = "08${12 + rnd.nextInt(8)}-${1000 + rnd.nextInt(9000)}-${1000 + rnd.nextInt(9000)}"
+    fun buyerAddress(rnd: Random, city: String) = "${streets.random(rnd)}, $city"
+    fun itemNote(rnd: Random): String? = if (rnd.nextDouble() < 0.45) itemNotes.random(rnd) else null
     fun courier(rnd: Random, channel: Channel) = couriers.getValue(channel).random(rnd)
 
     fun orderNumber(channel: Channel, seq: Long) = when (channel) {
@@ -77,6 +89,7 @@ object Seed {
         setOnHand("SPT-SNK-PTH-42", "wh_jkt", 7); setOnHand("SPT-SNK-PTH-42", "wh_sby", 1)
 
         val orders = mutableListOf<Order>()
+        val movements = mutableListOf<StockMovement>()
         var orderSeq = 1L
         for (d in 29 downTo 0) {
             val perDay = 6 + rnd.nextInt(10) + if (d < 7) 3 else 0
@@ -86,7 +99,9 @@ object Seed {
                 val items = mutableListOf<OrderItem>()
                 repeat(if (rnd.nextDouble() < 0.75) 1 else 2) {
                     val l = pool.random(rnd)
-                    if (items.none { it.sku == l.sku }) items += OrderItem(l.sku, l.title, if (rnd.nextDouble() < 0.8) 1 else 2, l.price)
+                    if (items.none { it.sku == l.sku }) {
+                        items += OrderItem(l.sku, l.title, if (rnd.nextDouble() < 0.8) 1 else 2, l.price, note = itemNote(rnd))
+                    }
                 }
                 val status = when {
                     d >= 4 -> if (rnd.nextDouble() < 0.94) OrderStatus.COMPLETED else OrderStatus.CANCELLED
@@ -95,12 +110,18 @@ object Seed {
                     else -> if (rnd.nextDouble() < 0.15) OrderStatus.UNPAID else if (rnd.nextDouble() < 0.7) OrderStatus.TO_PROCESS else OrderStatus.READY_TO_SHIP
                 }
                 val (buyer, city) = buyer(rnd)
+                val phone = buyerPhone(rnd)
+                val address = buyerAddress(rnd, city)
                 val hasTracking = status in setOf(OrderStatus.READY_TO_SHIP, OrderStatus.SHIPPED, OrderStatus.COMPLETED)
+                val createdAt = now - d * day - rnd.nextLong(20L * 3600 * 1000)
+                val extId = orderNumber(store.channel, orderSeq)
+                val warehouseId = if (rnd.nextDouble() < 0.8) "wh_jkt" else "wh_sby"
+                val deducted = status == OrderStatus.SHIPPED || status == OrderStatus.COMPLETED
                 orders += Order(
                     id = "od_$orderSeq",
-                    externalId = orderNumber(store.channel, orderSeq),
+                    externalId = extId,
                     storeId = store.id,
-                    createdAt = now - d * day - rnd.nextLong(20L * 3600 * 1000),
+                    createdAt = createdAt,
                     buyer = buyer,
                     city = city,
                     items = items,
@@ -108,11 +129,27 @@ object Seed {
                     status = status,
                     courier = courier(rnd, store.channel),
                     trackingNo = if (hasTracking) "TRK${9_000_000 + orderSeq * 13}" else null,
-                    warehouseId = if (rnd.nextDouble() < 0.8) "wh_jkt" else "wh_sby",
+                    warehouseId = warehouseId,
                     stockReserved = false,
                     // Historic shipped orders are already reflected in the initial stock.
-                    stockDeducted = status == OrderStatus.SHIPPED || status == OrderStatus.COMPLETED,
+                    stockDeducted = deducted,
+                    buyerPhone = phone,
+                    buyerAddress = address,
                 )
+                if (deducted) {
+                    for (it in items) {
+                        val sku = it.sku ?: continue
+                        movements += StockMovement(
+                            id = "mv_${movements.size + 1}",
+                            at = createdAt,
+                            sku = sku,
+                            warehouseId = warehouseId,
+                            delta = -it.qty,
+                            reason = MovementReason.ORDER_SHIPPED,
+                            note = "Pesanan $extId",
+                        )
+                    }
+                }
                 orderSeq++
             }
         }
@@ -129,6 +166,39 @@ object Seed {
         }
         for ((i, s) in stock.withIndex()) if (s.reserved > s.onHand) stock[i] = s.copy(onHand = s.reserved)
 
-        return ErpState(stores, warehouses, products, stock, listings, orders.sortedByDescending { it.createdAt })
+        // Add realistic mid-month restock events for SKUs with sufficient current + post-restock volume.
+        val restockSpecs = listOf(
+            Triple("KMJ-OXF-PTH-M", 16, 25),
+            Triple("KAO-BSC-HTM-L", 12, 30),
+            Triple("HIJ-VOAL-MOCCA", 18, 24),
+            Triple("GMS-RAYON-SAGE", 14, 20),
+            Triple("SPT-SNK-PTH-42", 21, 15),
+        )
+        for ((sku, daysAgo, qty) in restockSpecs) {
+            val restockAt = now - daysAgo * day
+            val currentOnHand = stock.filter { it.sku == sku }.sumOf { it.onHand }
+            val soldSince = movements.filter { it.sku == sku && it.at >= restockAt }.sumOf { -it.delta }
+            if (currentOnHand + soldSince >= qty + 4) {
+                movements += StockMovement(
+                    id = "mv_${movements.size + 1}",
+                    at = restockAt,
+                    sku = sku,
+                    warehouseId = "wh_jkt",
+                    delta = qty,
+                    reason = MovementReason.ADJUST_IN,
+                    note = "Restock supplier",
+                )
+            }
+        }
+
+        return ErpState(
+            stores = stores,
+            warehouses = warehouses,
+            products = products,
+            stock = stock,
+            listings = listings,
+            orders = orders.sortedByDescending { it.createdAt },
+            movements = movements.sortedBy { it.at },
+        )
     }
 }

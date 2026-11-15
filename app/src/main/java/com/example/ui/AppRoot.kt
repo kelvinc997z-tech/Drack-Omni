@@ -25,12 +25,15 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,14 +54,29 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ai.InventoryForecastUiState
+import com.example.ai.InventoryForecastViewModel
+import com.example.ai.ListingSeoViewModel
+import com.example.ai.OrderAgentService
+import com.example.ai.OrderAgentViewModel
+import com.example.ai.OrderInsightsViewModel
+import com.example.ai.PerformanceAnalyticsViewModel
+import com.example.data.AlertAndAgentStorage
 import com.example.data.ErpStore
 import com.example.data.OrderStatus
 import com.example.ui.components.LocalBottomBarInset
+import com.example.ui.components.OrderAgentSheet
 import com.example.ui.components.isDarkTheme
+import com.example.ui.notifications.StockAlertNotifier
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.MoreScreen
+import com.example.ui.screens.OrderPrintScreen
+import com.example.ui.screens.OrderPrintType
 import com.example.ui.screens.OrdersScreen
+import com.example.ui.screens.ProductDetailScreen
 import com.example.ui.screens.ProductsScreen
 import com.example.ui.screens.StockScreen
 import com.example.ui.theme.NavActive
@@ -80,14 +100,58 @@ private val BarBottomMargin = 14.dp
 
 @Composable
 fun AppRoot(webUrl: String, initialEmail: String? = null) {
-    val store = remember { ErpStore() }
+    val context = LocalContext.current.applicationContext
+    val store = remember { ErpStore(automationStorage = AlertAndAgentStorage(context)) }
+    val agentViewModel: OrderAgentViewModel = viewModel()
+    val agentState by agentViewModel.uiState.collectAsStateWithLifecycle()
+    val insightsViewModel: OrderInsightsViewModel = viewModel()
+    val insightsState by insightsViewModel.uiState.collectAsStateWithLifecycle()
+    val analyticsViewModel: PerformanceAnalyticsViewModel = viewModel()
+    val analyticsState by analyticsViewModel.uiState.collectAsStateWithLifecycle()
+    val seoViewModel: ListingSeoViewModel = viewModel()
+    val seoStatesBySku by seoViewModel.statesBySku.collectAsStateWithLifecycle()
+    val forecastViewModel: InventoryForecastViewModel = viewModel()
+    val forecastStatesBySku by forecastViewModel.statesBySku.collectAsStateWithLifecycle()
+
     var userEmail by rememberSaveable { mutableStateOf(initialEmail) }
     var tab by rememberSaveable { mutableStateOf(Tab.DASHBOARD) }
     var orderFilter by rememberSaveable { mutableStateOf<OrderStatus?>(OrderStatus.TO_PROCESS) }
+    var selectedProductSku by rememberSaveable { mutableStateOf<String?>(null) }
+    var printOrderIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var printType by rememberSaveable { mutableStateOf(OrderPrintType.PACKING_SLIP) }
     var showWeb by rememberSaveable { mutableStateOf(false) }
+    var showOrderAgentSheet by rememberSaveable { mutableStateOf(false) }
+    var notifiedLowSkus by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val message: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
+
+    val s = store.state
+
+    // Evaluate subscribed SKU alerts even when not logged into the dashboard or on other tabs.
+    LaunchedEffect(s.stock, s.alertSubscriptions) {
+        store.evaluateSubscribedAlerts { dispatch ->
+            StockAlertNotifier.showLowStockNotification(context, dispatch)
+        }
+    }
+
+    // Run scheduled 5-day-a-week AI order processing when within active workday & hours.
+    LaunchedEffect(
+        s.agentSchedule.enabled,
+        s.agentSchedule.activeDays,
+        s.agentSchedule.startHour,
+        s.agentSchedule.endHour,
+        s.orders.size,
+    ) {
+        if (OrderAgentService.shouldRunScheduledCycle(s.agentSchedule)) {
+            agentViewModel.runAgent(store = store, triggeredBySchedule = true) { log ->
+                StockAlertNotifier.showAgentRunNotification(context, log.summary, log.processedCount)
+                if (userEmail != null && log.processedCount > 0) {
+                    message("AI Agent terjadwal: ${log.processedCount} pesanan diproses langsung")
+                }
+            }
+        }
+    }
 
     val email = userEmail
     if (email == null) {
@@ -100,31 +164,120 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
         return
     }
 
-    BackHandler(enabled = tab != Tab.DASHBOARD) { tab = Tab.DASHBOARD }
+    val showingSecondary = selectedProductSku != null || printOrderIds != null
+    BackHandler(enabled = !showingSecondary && tab != Tab.DASHBOARD) { tab = Tab.DASHBOARD }
 
-    val toProcess = store.state.orders.count { it.status == OrderStatus.TO_PROCESS }
+    val currentLowStock = s.products
+        .map { it to store.stockOf(it.sku) }
+        .filter { it.second.available <= s.lowStockThreshold }
+        .sortedBy { it.second.available }
+    val currentLowSkuIds = currentLowStock.map { it.first.sku }.toSet()
+
+    LaunchedEffect(tab, showingSecondary, currentLowSkuIds, s.lowStockThreshold) {
+        val stillLow = notifiedLowSkus.filter { it in currentLowSkuIds }
+        if (stillLow != notifiedLowSkus) {
+            notifiedLowSkus = stillLow
+        }
+        val stillLowSet = stillLow.toSet()
+        if (tab == Tab.DASHBOARD && !showingSecondary) {
+            val newlyLow = currentLowStock.filter { it.first.sku !in stillLowSet }
+            if (newlyLow.isNotEmpty()) {
+                notifiedLowSkus = (stillLowSet + newlyLow.map { it.first.sku }).toList()
+                val preview = newlyLow.take(2).joinToString(", ") { (p, st) ->
+                    "${p.name} (${st.available})"
+                }
+                val extra = if (newlyLow.size > 2) " +${newlyLow.size - 2} lainnya" else ""
+                val alertText = "Stok menipis (≤ ${s.lowStockThreshold}): $preview$extra"
+                val result = snackbar.showSnackbar(
+                    message = alertText,
+                    actionLabel = "Lihat",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    selectedProductSku = newlyLow.first().first.sku
+                }
+            }
+        }
+    }
+
+    val toProcess = s.orders.count { it.status == OrderStatus.TO_PROCESS }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             // Content scrolls under the floating bar; screens add LocalBottomBarInset to their bottom padding.
-            CompositionLocalProvider(LocalBottomBarInset provides BarHeight + BarBottomMargin) {
+            CompositionLocalProvider(LocalBottomBarInset provides if (!showingSecondary) BarHeight + BarBottomMargin else 0.dp) {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    when (tab) {
-                        Tab.DASHBOARD -> DashboardScreen(
+                    val activePrintIds = printOrderIds
+                    val detailSku = selectedProductSku
+                    if (activePrintIds != null) {
+                        OrderPrintScreen(
                             store = store,
-                            onOpenOrders = { st -> orderFilter = st; tab = Tab.ORDERS },
-                            onPulled = { n -> message("$n pesanan baru ditarik dari marketplace") }
-                        )
-                        Tab.ORDERS -> OrdersScreen(store, orderFilter, onStatusChange = { orderFilter = it }, onMessage = message)
-                        Tab.STOCK -> StockScreen(store, onMessage = message)
-                        Tab.PRODUCTS -> ProductsScreen(store)
-                        Tab.MORE -> MoreScreen(
-                            store = store,
-                            userEmail = email,
-                            webUrl = webUrl,
-                            onOpenWeb = { showWeb = true },
-                            onLogout = { userEmail = null; tab = Tab.DASHBOARD },
+                            orderIds = activePrintIds,
+                            printType = printType,
+                            onChangeType = { printType = it },
+                            onBack = { printOrderIds = null },
                             onMessage = message
                         )
+                    } else if (detailSku != null) {
+                        ProductDetailScreen(
+                            store = store,
+                            sku = detailSku,
+                            onBack = { selectedProductSku = null },
+                            onMessage = message,
+                            seoState = seoStatesBySku[detailSku] ?: com.example.ai.ListingSeoUiState.Idle,
+                            onGenerateSeo = { product, target, tone, highlights ->
+                                seoViewModel.generate(store, product, target, tone, highlights)
+                            },
+                            forecastState = forecastStatesBySku[detailSku] ?: InventoryForecastUiState.Idle,
+                            onGenerateForecast = { product ->
+                                forecastViewModel.generateForecast(store, product)
+                            },
+                        )
+                    } else {
+                        when (tab) {
+                            Tab.DASHBOARD -> DashboardScreen(
+                                store = store,
+                                onOpenOrders = { st -> orderFilter = st; tab = Tab.ORDERS },
+                                onOpenProduct = { sku -> selectedProductSku = sku },
+                                onPulled = { n -> message("$n pesanan baru ditarik dari marketplace") },
+                                analyticsState = analyticsState,
+                                onAnalyzePerformance = { analyticsViewModel.analyzePerformance(store) },
+                            )
+                            Tab.ORDERS -> OrdersScreen(
+                                store = store,
+                                status = orderFilter,
+                                onStatusChange = { orderFilter = it },
+                                onPrint = { ids, type ->
+                                    printOrderIds = ids
+                                    printType = type
+                                },
+                                onMessage = message,
+                                agentState = agentState,
+                                onOpenOrderAgent = { showOrderAgentSheet = true },
+                                insightsState = insightsState,
+                                onAnalyzeInsights = { insightsViewModel.generateInsights(store) },
+                            )
+                            Tab.STOCK -> StockScreen(store, userEmailHint = email, onMessage = message)
+                            Tab.PRODUCTS -> ProductsScreen(store, onSelectProduct = { sku -> selectedProductSku = sku }, onMessage = message)
+                            Tab.MORE -> MoreScreen(
+                                store = store,
+                                userEmail = email,
+                                webUrl = webUrl,
+                                onOpenWeb = { showWeb = true },
+                                onLogout = {
+                                    userEmail = null
+                                    selectedProductSku = null
+                                    printOrderIds = null
+                                    showOrderAgentSheet = false
+                                    notifiedLowSkus = emptyList()
+                                    tab = Tab.DASHBOARD
+                                },
+                                onMessage = message,
+                                analyticsState = analyticsState,
+                                onAnalyzePerformance = { analyticsViewModel.analyzePerformance(store) },
+                                onOpenProduct = { sku -> selectedProductSku = sku },
+                            )
+                        }
                     }
                 }
             }
@@ -133,15 +286,38 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = BarHeight + BarBottomMargin + 8.dp)
+                    .padding(bottom = if (!showingSecondary) BarHeight + BarBottomMargin + 8.dp else 16.dp)
+                    .testTag("app_snackbar_host")
             )
-            FloatingNavBar(
-                selected = tab,
-                ordersBadge = toProcess,
-                onSelect = { tab = it },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            if (!showingSecondary) {
+                FloatingNavBar(
+                    selected = tab,
+                    ordersBadge = toProcess,
+                    onSelect = { tab = it },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
+    }
+
+    if (showOrderAgentSheet) {
+        OrderAgentSheet(
+            store = store,
+            agentState = agentState,
+            onRunNow = {
+                agentViewModel.runAgent(store = store, triggeredBySchedule = false) { log ->
+                    if (log.processedCount > 0) {
+                        StockAlertNotifier.showAgentRunNotification(context, log.summary, log.processedCount)
+                        message("AI Agent memproses ${log.processedCount} pesanan langsung")
+                    }
+                }
+            },
+            onDismiss = {
+                agentViewModel.clearError()
+                showOrderAgentSheet = false
+            },
+            onMessage = message
+        )
     }
 }
 

@@ -38,7 +38,13 @@ data class Listing(
     val stock: Int,
 )
 
-data class OrderItem(val sku: String?, val name: String, val qty: Int, val price: Long)
+data class OrderItem(
+    val sku: String?,
+    val name: String,
+    val qty: Int,
+    val price: Long,
+    val note: String? = null,
+)
 
 data class Order(
     val id: String,
@@ -57,10 +63,139 @@ data class Order(
     val stockReserved: Boolean,
     /** Stock deducted from on-hand (handed to courier). */
     val stockDeducted: Boolean,
+    val buyerPhone: String? = null,
+    val buyerAddress: String? = null,
 ) {
     val subtotal: Long get() = items.sumOf { it.price * it.qty }
     val total: Long get() = subtotal + shippingFee
 }
+
+enum class MovementReason(val label: String) {
+    INITIAL("Stok awal"),
+    ADJUST_IN("Barang masuk"),
+    ADJUST_OUT("Barang keluar"),
+    OPNAME("Stock opname"),
+    ORDER_SHIPPED("Pesanan dikirim"),
+    TRANSFER("Transfer"),
+}
+
+data class StockMovement(
+    val id: String,
+    val at: Long,
+    val sku: String,
+    val warehouseId: String,
+    val delta: Int,
+    val reason: MovementReason,
+    val note: String,
+)
+
+enum class AlertChannel(val label: String) {
+    EMAIL("Email"),
+    SMS("SMS"),
+    BOTH("Email & SMS"),
+}
+
+data class StockAlertSubscription(
+    val sku: String,
+    val channel: AlertChannel,
+    val email: String,
+    val phone: String,
+    val threshold: Int,
+    val enabled: Boolean = true,
+    val lastTriggeredAt: Long? = null,
+    val lastTriggeredAvailable: Int? = null,
+)
+
+data class StockAlertDispatch(
+    val id: String,
+    val sku: String,
+    val productName: String,
+    val available: Int,
+    val threshold: Int,
+    val channel: AlertChannel,
+    val email: String,
+    val phone: String,
+    val triggeredAt: Long,
+    val systemNotified: Boolean,
+)
+
+enum class AgentWeekday(
+    val calendarDay: Int,
+    val shortLabel: String,
+    val fullLabel: String,
+) {
+    MONDAY(java.util.Calendar.MONDAY, "Sen", "Senin"),
+    TUESDAY(java.util.Calendar.TUESDAY, "Sel", "Selasa"),
+    WEDNESDAY(java.util.Calendar.WEDNESDAY, "Rab", "Rabu"),
+    THURSDAY(java.util.Calendar.THURSDAY, "Kam", "Kamis"),
+    FRIDAY(java.util.Calendar.FRIDAY, "Jum", "Jumat"),
+    SATURDAY(java.util.Calendar.SATURDAY, "Sab", "Sabtu"),
+    SUNDAY(java.util.Calendar.SUNDAY, "Min", "Minggu"),
+}
+
+data class AgentScheduleConfig(
+    val enabled: Boolean = false,
+    val activeDays: Set<AgentWeekday> = setOf(
+        AgentWeekday.MONDAY,
+        AgentWeekday.TUESDAY,
+        AgentWeekday.WEDNESDAY,
+        AgentWeekday.THURSDAY,
+        AgentWeekday.FRIDAY,
+    ),
+    val startHour: Int = 8,
+    val endHour: Int = 17,
+    val autoProcessDirect: Boolean = true,
+    val autoConfirmUnpaid: Boolean = false,
+    val autoAdvanceShipped: Boolean = false,
+    val lastRunAt: Long? = null,
+    val lastRunSummary: String? = null,
+)
+
+enum class AgentOrderDecisionType(val label: String) {
+    CONFIRM_PAYMENT("Konfirmasi Bayar"),
+    ARRANGE_SHIPMENT("Siapkan Pengiriman"),
+    HAND_TO_COURIER("Serahkan ke Kurir"),
+    HOLD("Tahan untuk Tinjauan"),
+}
+
+data class AgentOrderAction(
+    val orderId: String,
+    val externalId: String,
+    val decision: AgentOrderDecisionType,
+    val reason: String,
+    val priority: String,
+    val executed: Boolean,
+)
+
+data class AgentRunLog(
+    val id: String,
+    val runAt: Long,
+    val triggeredBySchedule: Boolean,
+    val summary: String,
+    val processedCount: Int,
+    val heldCount: Int,
+    val riskAlert: String?,
+    val actions: List<AgentOrderAction>,
+)
+
+enum class ReportDatePreset(val label: String, val daysBack: Int?) {
+    TODAY("Hari Ini", 1),
+    LAST_7_DAYS("7 Hari", 7),
+    LAST_14_DAYS("14 Hari", 14),
+    LAST_30_DAYS("30 Hari", 30),
+    LAST_90_DAYS("90 Hari", 90),
+    CUSTOM("Rentang Kustom", null),
+}
+
+data class ReportTemplate(
+    val id: String,
+    val name: String,
+    val datePreset: ReportDatePreset,
+    val customStartMs: Long? = null,
+    val customEndMs: Long? = null,
+    val categories: Set<String> = emptySet(),
+    val createdAt: Long = System.currentTimeMillis(),
+)
 
 data class ErpState(
     val stores: List<Store>,
@@ -69,9 +204,17 @@ data class ErpState(
     val stock: List<StockRow>,
     val listings: List<Listing>,
     val orders: List<Order>,
+    val movements: List<StockMovement> = emptyList(),
     /** Percent of available stock advertised on marketplaces (buffer against oversell). */
     val stockPushPercent: Int = 100,
     val lowStockThreshold: Int = 10,
+    val alertSubscriptions: List<StockAlertSubscription> = emptyList(),
+    val alertDispatches: List<StockAlertDispatch> = emptyList(),
+    val defaultAlertEmail: String = "",
+    val defaultAlertPhone: String = "",
+    val agentSchedule: AgentScheduleConfig = AgentScheduleConfig(),
+    val agentLogs: List<AgentRunLog> = emptyList(),
+    val reportTemplates: List<ReportTemplate> = emptyList(),
 )
 
 data class StockSummary(val onHand: Int, val reserved: Int) {
