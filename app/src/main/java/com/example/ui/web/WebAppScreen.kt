@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -13,8 +14,11 @@ import android.os.Build
 import android.os.Environment
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.util.Log
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -27,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,10 +44,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,12 +56,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.example.R
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TAG = "WebAppScreen"
 
 /** Marker added to the WebView user agent so the web app can tell it runs inside the Android app. */
 private const val UA_SUFFIX = " DrackOmniAndroid/1.0"
@@ -71,75 +81,17 @@ fun WebAppScreen(baseUrl: String, startPath: String, onExit: () -> Unit) {
     val baseHost = remember(baseUrl) { baseUrl.toUri().host }
     var progress by remember { mutableIntStateOf(0) }
     var loadError by remember { mutableStateOf(false) }
-
-    val webView = remember {
-        WebView(context).apply {
-            WebView.setWebContentsDebuggingEnabled(
-                (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            )
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.userAgentString = settings.userAgentString + UA_SUFFIX
-            settings.setSupportZoom(false)
-
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-
-            // window.print() (shipping labels, picking list) is a no-op in WebView; route it to Android printing.
-            addJavascriptInterface(PrintBridge(context, this), "DrackAndroid")
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val uri = request.url
-                    val sameSite = uri.host == baseHost && (uri.scheme == "https" || uri.scheme == "http")
-                    if (sameSite) return false
-                    openExternal(context, uri)
-                    return true
-                }
-
-                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                    loadError = false
-                }
-
-                override fun onPageFinished(view: WebView, url: String?) {
-                    if ((url ?: "").toUri().host == baseHost) {
-                        view.evaluateJavascript(
-                            "window.print=function(){window.DrackAndroid&&window.DrackAndroid.print();};",
-                            null
-                        )
-                    }
-                    CookieManager.getInstance().flush()
-                }
-
-                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) loadError = true
-                }
-            }
-
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    progress = newProgress
-                }
-            }
-
-            // CSV export (Laporan → Export CSV) and other downloads.
-            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                startDownload(context, url, userAgent, contentDisposition, mimeType)
-            }
-
-            loadUrl(baseUrl.trimEnd('/') + startPath)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            CookieManager.getInstance().flush()
-            webView.destroy()
-        }
-    }
+    var renderProcessGone by remember { mutableStateOf(false) }
+    var webViewKey by remember { mutableIntStateOf(0) }
+    var activeWebView by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler {
-        if (webView.canGoBack()) webView.goBack() else onExit()
+        val wv = activeWebView
+        if (!renderProcessGone && wv != null && wv.canGoBack()) {
+            wv.goBack()
+        } else {
+            onExit()
+        }
     }
 
     Box(
@@ -148,9 +100,110 @@ fun WebAppScreen(baseUrl: String, startPath: String, onExit: () -> Unit) {
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+        if (!renderProcessGone) {
+            key(webViewKey) {
+                val destroyed = remember { AtomicBoolean(false) }
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            WebView.setWebContentsDebuggingEnabled(
+                                (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                            )
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.userAgentString = settings.userAgentString + UA_SUFFIX
+                            settings.setSupportZoom(false)
 
-        if (progress in 1..99 && !loadError) {
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+
+                            // window.print() (shipping labels, picking list) is a no-op in WebView; route it to Android printing.
+                            addJavascriptInterface(PrintBridge(ctx, this), "DrackAndroid")
+
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    val uri = request.url
+                                    val sameSite = uri.host == baseHost && (uri.scheme == "https" || uri.scheme == "http")
+                                    if (sameSite) return false
+                                    openExternal(ctx, uri)
+                                    return true
+                                }
+
+                                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                    loadError = false
+                                }
+
+                                override fun onPageFinished(view: WebView, url: String?) {
+                                    if ((url ?: "").toUri().host == baseHost) {
+                                        view.evaluateJavascript(
+                                            "window.print=function(){window.DrackAndroid&&window.DrackAndroid.print();};",
+                                            null
+                                        )
+                                    }
+                                    CookieManager.getInstance().flush()
+                                }
+
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                    if (request.isForMainFrame) loadError = true
+                                }
+
+                                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                                    val crashed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        detail.didCrash()
+                                    } else {
+                                        true
+                                    }
+                                    Log.e(
+                                        TAG,
+                                        if (crashed) "WebView renderer process crashed"
+                                        else "WebView renderer process killed by system"
+                                    )
+                                    if (destroyed.compareAndSet(false, true)) {
+                                        (view.parent as? ViewGroup)?.removeView(view)
+                                        view.stopLoading()
+                                        view.destroy()
+                                    }
+                                    if (activeWebView === view) {
+                                        activeWebView = null
+                                    }
+                                    renderProcessGone = true
+                                    loadError = true
+                                    return true
+                                }
+                            }
+
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView, newProgress: Int) {
+                                    progress = newProgress
+                                }
+                            }
+
+                            // CSV export (Laporan → Export CSV) and other downloads.
+                            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                                startDownload(ctx, url, userAgent, contentDisposition, mimeType)
+                            }
+
+                            activeWebView = this
+                            loadUrl(baseUrl.trimEnd('/') + startPath)
+                        }
+                    },
+                    onRelease = { view ->
+                        CookieManager.getInstance().flush()
+                        if (destroyed.compareAndSet(false, true)) {
+                            (view.parent as? ViewGroup)?.removeView(view)
+                            view.stopLoading()
+                            view.destroy()
+                        }
+                        if (activeWebView === view) {
+                            activeWebView = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        if (progress in 1..99 && !loadError && !renderProcessGone) {
             LinearProgressIndicator(
                 progress = { progress / 100f },
                 modifier = Modifier
@@ -159,17 +212,38 @@ fun WebAppScreen(baseUrl: String, startPath: String, onExit: () -> Unit) {
             )
         }
 
-        if (loadError) {
-            OfflineScreen(onRetry = {
-                loadError = false
-                webView.reload()
-            })
+        if (loadError || renderProcessGone) {
+            WebErrorScreen(
+                title = stringResource(
+                    if (renderProcessGone) R.string.webview_crashed_title else R.string.offline_title
+                ),
+                body = stringResource(
+                    if (renderProcessGone) R.string.webview_crashed_body else R.string.offline_body
+                ),
+                onRetry = {
+                    loadError = false
+                    progress = 0
+                    val wv = activeWebView
+                    if (renderProcessGone || wv == null) {
+                        renderProcessGone = false
+                        webViewKey++
+                    } else {
+                        wv.reload()
+                    }
+                },
+                onBack = onExit
+            )
         }
     }
 }
 
 @Composable
-private fun OfflineScreen(onRetry: () -> Unit) {
+private fun WebErrorScreen(
+    title: String,
+    body: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -179,21 +253,36 @@ private fun OfflineScreen(onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(R.string.offline_title),
+            text = title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.offline_body),
+            text = body,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.offline_retry))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("webview_back_button")
+            ) {
+                Text(stringResource(R.string.action_back))
+            }
+            Button(
+                onClick = onRetry,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("webview_retry_button")
+            ) {
+                Text(stringResource(R.string.offline_retry))
+            }
         }
     }
 }
@@ -203,12 +292,18 @@ private class PrintBridge(private val context: Context, private val webView: Web
     @JavascriptInterface
     fun print() {
         webView.post {
-            val activity = context as? Activity ?: return@post
+            val activity = context.findActivity() ?: return@post
             val printManager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
             val title = activity.getString(R.string.app_name)
             printManager.print(title, webView.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun openExternal(context: Context, uri: Uri) {

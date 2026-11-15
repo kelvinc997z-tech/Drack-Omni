@@ -39,6 +39,9 @@
     <string name="offline_title">Tidak bisa terhubung</string>
     <string name="offline_body">Periksa koneksi internet Anda, lalu coba lagi.</string>
     <string name="offline_retry">Coba lagi</string>
+    <string name="webview_crashed_title">Halaman web terhenti</string>
+    <string name="webview_crashed_body">Tampilan web mengalami gangguan. Coba muat ulang atau kembali ke aplikasi.</string>
+    <string name="action_back">Kembali</string>
     <string name="download_started">Mengunduh %1$s</string>
     <string name="error_open_link">Tidak bisa membuka tautan.</string>
 </resources>
