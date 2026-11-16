@@ -9,3 +9,5 @@ local.properties
 debug.keystore
 # Local Gradle caches (files already tracked by AI Studio stay tracked)
 .gradle/
+*-debug.log
+

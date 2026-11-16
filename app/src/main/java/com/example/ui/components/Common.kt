@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +77,7 @@ fun number(v: Int): String = numberFormat.format(v)
 fun dateTime(ms: Long): String = SimpleDateFormat("dd MMM, HH:mm", idLocale).format(Date(ms))
 fun longDate(ms: Long): String = SimpleDateFormat("EEEE, d MMMM", idLocale).format(Date(ms))
 
-val CardShape = RoundedCornerShape(20.dp)
+val CardShape = RoundedCornerShape(22.dp)
 
 /** Extra bottom padding screens add so the last item clears the floating bottom bar. */
 val LocalBottomBarInset = compositionLocalOf { 0.dp }
@@ -116,12 +118,12 @@ fun ChannelBadge(channel: Channel, modifier: Modifier = Modifier) {
 fun StatusBadge(status: OrderStatus) {
     val dark = isDarkTheme()
     val (bg, fg) = when (status) {
-        OrderStatus.UNPAID -> if (dark) Color(0xFF243049) to Color(0xFFC9D2E3) else Color(0xFFEEF1F6) to Color(0xFF3A4556)
-        OrderStatus.TO_PROCESS -> if (dark) Color(0xFF382A0F) to Color(0xFFEDB052) else Color(0xFFFDF1DC) to Color(0xFF8A5300)
-        OrderStatus.READY_TO_SHIP -> if (dark) Color(0xFF1C2B55) to Color(0xFFB4CBFF) else Color(0xFFEFF4FF) to Color(0xFF1D4ED8)
-        OrderStatus.SHIPPED -> if (dark) Color(0xFF0E2C38) to Color(0xFF5BC0E3) else Color(0xFFE3F3F9) to Color(0xFF0D6A8A)
-        OrderStatus.COMPLETED -> if (dark) Color(0xFF10301F) to Color(0xFF4CC587) else Color(0xFFE4F5EB) to Color(0xFF12784A)
-        OrderStatus.CANCELLED -> if (dark) Color(0xFF3D1815) to Color(0xFFF28B80) else Color(0xFFFDEDEB) to Color(0xFFB42318)
+        OrderStatus.UNPAID -> if (dark) Color(0xFF2C2C2E) to Color(0xFFD1D1D6) else Color(0xFFE5E5EA) to Color(0xFF48484A)
+        OrderStatus.TO_PROCESS -> if (dark) Color(0xFF3A290E) to Color(0xFFFF9F0A) else Color(0xFFFFF4E0) to Color(0xFFB25000)
+        OrderStatus.READY_TO_SHIP -> if (dark) Color(0xFF142B47) to Color(0xFF64B5FF) else Color(0xFFEAF3FF) to Color(0xFF0066CC)
+        OrderStatus.SHIPPED -> if (dark) Color(0xFF12303D) to Color(0xFF64D2FF) else Color(0xFFE6F6FC) to Color(0xFF0071A4)
+        OrderStatus.COMPLETED -> if (dark) Color(0xFF10331D) to Color(0xFF30D158) else Color(0xFFE5F7EA) to Color(0xFF1E7E34)
+        OrderStatus.CANCELLED -> if (dark) Color(0xFF3B1214) to Color(0xFFFF453A) else Color(0xFFFFEBEA) to Color(0xFFD70015)
     }
     Text(
         status.label,
@@ -134,9 +136,27 @@ fun StatusBadge(status: OrderStatus) {
     )
 }
 
+@Composable
+fun PillBadge(
+    label: String,
+    tint: Color,
+    container: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        label,
+        color = tint,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .background(container, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
+}
+
 private fun Color.luminanceIsDark(): Boolean = (0.299f * red + 0.587f * green + 0.114f * blue) < 0.5f
 
-/** Large white card with a hairline border, the base surface of every screen. */
+/** Apple Inset-Grouped card with hairline border over iOS system grouped background. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -150,22 +170,28 @@ fun AppCard(
         modifier = modifier,
         shape = CardShape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.5.dp, borderColor.copy(alpha = 0.75f)),
     ) {
         Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
     }
 }
 
-/** Round tinted container for an icon in a card. */
+/** Apple-style tinted squircle container for card & metric icons. */
 @Composable
-fun IconBubble(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.primary, size: Dp = 36.dp) {
+fun IconBubble(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 36.dp,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+) {
     Box(
         modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            .background(containerColor, RoundedCornerShape(size * 0.3f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.52f))
     }
 }
 
@@ -233,18 +259,21 @@ fun ScreenHeader(
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                longDate(System.currentTimeMillis()),
-                style = MaterialTheme.typography.labelMedium,
+                longDate(System.currentTimeMillis()).uppercase(idLocale),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
             actions()
             Avatar(initials)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             title,
             style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }
         )
@@ -259,16 +288,22 @@ fun ScreenHeader(
 fun Avatar(initials: String, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(44.dp)
-            .background(MaterialTheme.colorScheme.primary, CircleShape)
+            .size(42.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .border(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), CircleShape)
             .clearAndSetSemantics { contentDescription = "Akun demo" },
         contentAlignment = Alignment.Center
     ) {
-        Text(initials, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
+        Text(
+            initials,
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
-/** 48dp round header action on a white surface, with an optional count badge. */
+/** 48dp frosted circular header action with subtle hairline border and Apple red badge. */
 @Composable
 fun HeaderIconButton(
     icon: ImageVector,
@@ -283,16 +318,16 @@ fun HeaderIconButton(
             modifier = Modifier
                 .size(48.dp)
                 .background(
-                    if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     CircleShape
                 )
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f), CircleShape)
         ) {
             Icon(
                 icon,
                 contentDescription = contentDescription,
                 tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
         if (badge != null && badge > 0) {
@@ -314,7 +349,7 @@ fun HeaderIconButton(
 
 data class PillOption(val label: String, val count: Int? = null)
 
-/** Segmented pill filter: white track, the active pill filled primary with a count badge. */
+/** Apple UISegmentedControl style segmented picker: muted track with an elevated floating thumb. */
 @Composable
 fun SegmentedPills(
     options: List<PillOption>,
@@ -323,85 +358,105 @@ fun SegmentedPills(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // Open with the active pill in view (it can sit past the screen edge), and follow later changes.
+    val dark = isDarkTheme()
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 1).coerceAtLeast(0))
     LaunchedEffect(selectedIndex) { listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0)) }
+    val trackColor = if (dark) scheme.surfaceVariant else Color(0xFFE5E5EA)
+    val activeThumbColor = if (dark) Color(0xFF3A3A3C) else scheme.surface
+
     LazyRow(
         state = listState,
         modifier = modifier
-            .clip(CircleShape)
-            .background(scheme.surface)
-            .border(1.dp, scheme.outlineVariant, CircleShape)
+            .clip(RoundedCornerShape(14.dp))
+            .background(trackColor)
+            .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .selectableGroup(),
-        contentPadding = PaddingValues(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        contentPadding = PaddingValues(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         itemsIndexed(options) { i, opt ->
             val on = i == selectedIndex
-            Row(
-                Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(CircleShape)
-                    .background(if (on) scheme.primary else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(start = 14.dp, end = if (opt.count != null) 8.dp else 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+            val bgColor by animateColorAsState(
+                targetValue = if (on) activeThumbColor else Color.Transparent,
+                label = "seg_bg_$i",
+            )
+            Surface(
+                color = bgColor,
+                shape = RoundedCornerShape(11.dp),
+                shadowElevation = if (on) 2.dp else 0.dp,
             ) {
-                Text(
-                    opt.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (on) scheme.onPrimary else scheme.onSurfaceVariant
-                )
-                if (opt.count != null) {
-                    Spacer(Modifier.width(6.dp))
+                Row(
+                    Modifier
+                        .heightIn(min = 42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                        .padding(start = 13.dp, end = if (opt.count != null) 8.dp else 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        opt.count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (on) scheme.primary else scheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .background(if (on) scheme.onPrimary else scheme.surfaceVariant, CircleShape)
-                            .widthIn(min = 22.dp)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                        opt.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (on) scheme.onSurface else scheme.onSurfaceVariant
                     )
+                    if (opt.count != null) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            opt.count.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (on) scheme.primary else scheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .background(
+                                    if (on) scheme.primary.copy(alpha = 0.12f) else scheme.surface.copy(alpha = 0.6f),
+                                    CircleShape
+                                )
+                                .widthIn(min = 20.dp)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** Soft pill secondary button: tinted blue background, blue label. */
+/** Apple tinted secondary action pill: soft system blue tint with bold blue label. */
 @Composable
 fun SoftButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     FilledTonalButton(
         onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
         modifier = modifier.heightIn(min = 48.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            contentColor = MaterialTheme.colorScheme.primary
         ),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         content = content
     )
 }
 
-/** Pill search field shown under a header when its search action is on. */
+/** Apple iOS-style rounded filled search bar. */
 @Composable
 fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = if (isDarkTheme()) scheme.surfaceVariant else Color(0xFFE5E5EA).copy(alpha = 0.8f)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         placeholder = { Text(placeholder) },
         singleLine = true,
-        shape = CircleShape,
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        shape = RoundedCornerShape(14.dp),
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = scheme.onSurfaceVariant) },
         trailingIcon = if (value.isNotEmpty()) {
             { IconButton(onClick = { onValueChange("") }) { Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian") } }
         } else null,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedContainerColor = scheme.surface,
+            unfocusedContainerColor = fill,
+            focusedBorderColor = scheme.primary.copy(alpha = 0.6f),
+            unfocusedBorderColor = Color.Transparent,
         ),
         modifier = modifier.fillMaxWidth()
     )

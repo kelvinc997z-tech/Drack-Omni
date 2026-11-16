@@ -44,7 +44,12 @@ fun AdjustStockDialog(
     onDismiss: () -> Unit,
     onDone: (String) -> Unit,
 ) {
-    var warehouseId by remember { mutableStateOf(store.state.warehouses.first().id) }
+    var warehouseId by remember(product.sku, product.defaultWarehouseId) {
+        mutableStateOf(
+            store.state.warehouses.firstOrNull { it.id == product.defaultWarehouseId }?.id
+                ?: store.state.warehouses.first().id
+        )
+    }
     var mode by remember { mutableStateOf(initialMode) }
     var qtyText by remember { mutableStateOf(initialQty) }
     var error by remember { mutableStateOf<String?>(null) }

@@ -25,6 +25,7 @@ data class Product(
     val category: String,
     val cost: Long,
     val price: Long,
+    val defaultWarehouseId: String = "wh_jkt",
 )
 
 data class StockRow(val sku: String, val warehouseId: String, val onHand: Int, val reserved: Int)
@@ -184,6 +185,9 @@ enum class ReportDatePreset(val label: String, val daysBack: Int?) {
     LAST_14_DAYS("14 Hari", 14),
     LAST_30_DAYS("30 Hari", 30),
     LAST_90_DAYS("90 Hari", 90),
+    THIS_MONTH("Bulan ini", null),
+    LAST_MONTH("Bulan lalu", null),
+    THIS_YEAR("Tahun ini", null),
     CUSTOM("Rentang Kustom", null),
 }
 
@@ -194,8 +198,55 @@ data class ReportTemplate(
     val customStartMs: Long? = null,
     val customEndMs: Long? = null,
     val categories: Set<String> = emptySet(),
+    val warehouseId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+enum class AuditScheduleFrequency(val label: String, val intervalDays: Int) {
+    WEEKLY("Mingguan", 7),
+    BIWEEKLY("2 Mingguan", 14),
+    MONTHLY("Bulanan", 30),
+    QUARTERLY("Kuartalan", 90),
+}
+
+data class StockAuditSchedule(
+    val enabled: Boolean = true,
+    val frequency: AuditScheduleFrequency = AuditScheduleFrequency.MONTHLY,
+    val lastCompletedAt: Long? = null,
+    val nextDueAt: Long = System.currentTimeMillis(),
+)
+
+data class StockAuditEntry(
+    val sku: String,
+    val productName: String,
+    val warehouseId: String,
+    val systemOnHand: Int,
+    val reservedQty: Int,
+    val physicalCount: Int,
+    val unitCost: Long,
+    val note: String = "",
+) {
+    val varianceUnits: Int get() = physicalCount - systemOnHand
+    val varianceValueIdr: Long get() = varianceUnits.toLong() * unitCost
+}
+
+data class StockAuditSession(
+    val id: String,
+    val warehouseId: String,
+    val warehouseName: String,
+    val auditedAt: Long,
+    val auditorNote: String,
+    val appliedToSystem: Boolean,
+    val entries: List<StockAuditEntry>,
+) {
+    val totalSkusChecked: Int get() = entries.size
+    val matchedCount: Int get() = entries.count { it.varianceUnits == 0 }
+    val discrepancyCount: Int get() = entries.count { it.varianceUnits != 0 }
+    val surplusCount: Int get() = entries.count { it.varianceUnits > 0 }
+    val shortageCount: Int get() = entries.count { it.varianceUnits < 0 }
+    val netVarianceUnits: Int get() = entries.sumOf { it.varianceUnits }
+    val netVarianceValueIdr: Long get() = entries.sumOf { it.varianceValueIdr }
+}
 
 data class ErpState(
     val stores: List<Store>,
@@ -215,6 +266,8 @@ data class ErpState(
     val agentSchedule: AgentScheduleConfig = AgentScheduleConfig(),
     val agentLogs: List<AgentRunLog> = emptyList(),
     val reportTemplates: List<ReportTemplate> = emptyList(),
+    val auditSchedule: StockAuditSchedule = StockAuditSchedule(),
+    val auditHistory: List<StockAuditSession> = emptyList(),
 )
 
 data class StockSummary(val onHand: Int, val reserved: Int) {

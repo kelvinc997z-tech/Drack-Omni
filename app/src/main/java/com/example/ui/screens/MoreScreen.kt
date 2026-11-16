@@ -17,7 +17,11 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Sync
@@ -58,6 +62,8 @@ import com.example.ai.AiSpeedProfile
 import com.example.ai.PerformanceAnalyticsUiState
 import com.example.data.ErpStore
 import com.example.data.ReportDatePreset
+import com.example.data.firebase.CloudSyncUiState
+import com.example.notifications.FcmPushManager
 import com.example.ui.components.ChannelBadge
 import com.example.ui.components.IconBubble
 import com.example.ui.components.ScreenHeader
@@ -74,6 +80,8 @@ import kotlin.math.roundToInt
 fun MoreScreen(
     store: ErpStore,
     userEmail: String,
+    userDisplayName: String = "",
+    cloudSyncState: CloudSyncUiState = CloudSyncUiState.Connecting,
     webUrl: String,
     onOpenWeb: () -> Unit,
     onLogout: () -> Unit,
@@ -81,6 +89,7 @@ fun MoreScreen(
     analyticsState: PerformanceAnalyticsUiState = PerformanceAnalyticsUiState.Idle,
     onAnalyzePerformance: () -> Unit = {},
     onOpenProduct: (String) -> Unit = {},
+    onOpenPushCenter: () -> Unit = {},
 ) {
     val s = store.state
     var activeSubTab by rememberSaveable { mutableIntStateOf(0) }
@@ -88,11 +97,15 @@ fun MoreScreen(
     var customStartMs by rememberSaveable { mutableStateOf<Long?>(null) }
     var customEndMs by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedCategoriesList by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var selectedWarehouseId by rememberSaveable { mutableStateOf<String?>(null) }
     var activeTemplateId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val selectedCategories = selectedCategoriesList.toSet()
     val availableCategories = remember(s.products) {
         s.products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val selectedWarehouse = remember(s.warehouses, selectedWarehouseId) {
+        s.warehouses.firstOrNull { it.id == selectedWarehouseId }
     }
 
     LaunchedEffect(activeSubTab) {
@@ -109,6 +122,7 @@ fun MoreScreen(
         customStartMs,
         customEndMs,
         selectedCategories,
+        selectedWarehouseId,
     ) {
         computeFilteredReportSummary(
             state = s,
@@ -116,12 +130,13 @@ fun MoreScreen(
             customStartMs = customStartMs,
             customEndMs = customEndMs,
             selectedCategories = selectedCategories,
+            selectedWarehouseId = selectedWarehouseId,
         )
     }
     val maxRevenue = (reportSummary.perStore.maxOfOrNull { it.revenue } ?: 0L).coerceAtLeast(1L)
 
     LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader(title = "Laporan & Lainnya", subtitle = "Template laporan kustom, filter kategori/tanggal, analitik AI & akun") }
+        item { ScreenHeader(title = "Laporan & Lainnya", subtitle = "Template laporan kustom, filter gudang/kategori/tanggal, analitik AI & akun") }
 
         item {
             ReportsSubTabRow(
@@ -143,15 +158,18 @@ fun MoreScreen(
                 templates = s.reportTemplates,
                 activeTemplateId = activeTemplateId,
                 availableCategories = availableCategories,
+                warehouses = s.warehouses,
                 selectedPreset = selectedPreset,
                 customStartMs = customStartMs,
                 customEndMs = customEndMs,
                 selectedCategories = selectedCategories,
+                selectedWarehouseId = selectedWarehouseId,
                 onApplyTemplate = { tpl ->
                     selectedPreset = tpl.datePreset
                     customStartMs = tpl.customStartMs
                     customEndMs = tpl.customEndMs
                     selectedCategoriesList = tpl.categories.toList()
+                    selectedWarehouseId = tpl.warehouseId
                     activeTemplateId = tpl.id
                     onMessage("Template \"${tpl.name}\" diterapkan")
                 },
@@ -162,6 +180,10 @@ fun MoreScreen(
                 },
                 onSelectPreset = { preset ->
                     selectedPreset = preset
+                    if (preset != ReportDatePreset.CUSTOM) {
+                        customStartMs = null
+                        customEndMs = null
+                    }
                     activeTemplateId = null
                 },
                 onCustomRangePicked = { startMs, endMs ->
@@ -180,6 +202,10 @@ fun MoreScreen(
                     }
                     activeTemplateId = null
                 },
+                onSelectWarehouse = { whId ->
+                    selectedWarehouseId = whId
+                    activeTemplateId = null
+                },
                 onSaveTemplate = { name ->
                     val created = store.saveReportTemplate(
                         name = name,
@@ -187,6 +213,7 @@ fun MoreScreen(
                         customStartMs = customStartMs,
                         customEndMs = customEndMs,
                         categories = selectedCategories,
+                        warehouseId = selectedWarehouseId,
                     )
                     activeTemplateId = created.id
                     onMessage("Template \"${created.name}\" tersimpan")
@@ -196,19 +223,21 @@ fun MoreScreen(
                     customStartMs = null
                     customEndMs = null
                     selectedCategoriesList = emptyList()
+                    selectedWarehouseId = null
                     activeTemplateId = null
                 },
             )
         }
 
         item {
+            val whTitle = selectedWarehouse?.let { "${it.name} (${it.city})" } ?: "Semua gudang"
             val catTitle = if (selectedCategories.isEmpty()) "Semua kategori" else selectedCategories.joinToString(", ")
             SectionCard(
                 "Laporan per toko (${reportSummary.rangeLabel})",
                 trailing = { IconBubble(Icons.Rounded.BarChart) },
             ) {
                 Text(
-                    "Filter aktif: $catTitle · ${number(reportSummary.totalOrders)} pesanan (${number(reportSummary.totalUnits)} unit)",
+                    "Filter aktif: $whTitle · $catTitle · ${number(reportSummary.totalOrders)} pesanan (${number(reportSummary.totalUnits)} unit)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -304,6 +333,30 @@ fun MoreScreen(
         }
 
         item {
+            val fcmState by FcmPushManager.uiState.collectAsStateWithLifecycle()
+            val activeTopicsCount = (if (fcmState.lowStockTopicEnabled) 1 else 0) +
+                (if (fcmState.newOrderTopicEnabled) 1 else 0)
+            SectionCard("Notifikasi Push (FCM)", trailing = { IconBubble(Icons.Rounded.NotificationsActive) }) {
+                Text(
+                    "${fcmState.status.label} · $activeTopicsCount/2 topik aktif" +
+                        if (fcmState.unreadCount > 0) " · ${fcmState.unreadCount} belum dibaca" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    "Kelola token Firebase Cloud Messaging, langganan topik stok menipis & pesanan baru, serta uji notifikasi push real-time.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SoftButton(onClick = onOpenPushCenter, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Kelola Push Notification (FCM)")
+                }
+            }
+        }
+
+        item {
             val activeAiProfile by AiModelConfig.profile.collectAsStateWithLifecycle()
             val scheme = MaterialTheme.colorScheme
             SectionCard("Model Gemini AI", trailing = { IconBubble(Icons.Rounded.Speed) }) {
@@ -369,8 +422,44 @@ fun MoreScreen(
         }
 
         item {
-            SectionCard("Akun", trailing = { IconBubble(Icons.Rounded.PersonOutline) }) {
-                Text("Masuk sebagai $userEmail", style = MaterialTheme.typography.bodyMedium)
+            val scheme = MaterialTheme.colorScheme
+            SectionCard("Akun & Cloud Firestore", trailing = { IconBubble(Icons.Rounded.PersonOutline) }) {
+                if (userDisplayName.isNotBlank()) {
+                    Text(userDisplayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+                Text("Masuk via Google sebagai $userEmail", style = MaterialTheme.typography.bodyMedium)
+                val (syncIcon, syncLabel, syncTint) = when (cloudSyncState) {
+                    is CloudSyncUiState.Connecting -> Triple(
+                        Icons.Rounded.CloudSync,
+                        "Menghubungkan ke Cloud Firestore...",
+                        scheme.primary,
+                    )
+                    is CloudSyncUiState.Synced -> Triple(
+                        Icons.Rounded.CloudDone,
+                        "Cloud Firestore aktif · Tersinkronisasi per akun Google",
+                        successColor(),
+                    )
+                    is CloudSyncUiState.Error -> Triple(
+                        Icons.Rounded.CloudOff,
+                        "Sinkronisasi cloud tertunda: ${cloudSyncState.message}",
+                        scheme.error,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = syncTint.copy(alpha = 0.1f),
+                    border = BorderStroke(0.5.dp, syncTint.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(syncIcon, contentDescription = null, tint = syncTint, modifier = Modifier.size(18.dp))
+                        Text(syncLabel, style = MaterialTheme.typography.labelMedium, color = syncTint)
+                    }
+                }
                 OutlinedButton(
                     onClick = { store.reset(); onMessage("Data demo direset") },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

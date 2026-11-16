@@ -12,6 +12,9 @@ data class PersistedAutomationState(
     val agentSchedule: AgentScheduleConfig = AgentScheduleConfig(),
     val agentLogs: List<AgentRunLog> = emptyList(),
     val reportTemplates: List<ReportTemplate> = emptyList(),
+    val defaultWarehousesBySku: Map<String, String> = emptyMap(),
+    val auditSchedule: StockAuditSchedule? = null,
+    val auditHistory: List<StockAuditSession>? = null,
 )
 
 class AlertAndAgentStorage(context: Context) {
@@ -26,6 +29,9 @@ class AlertAndAgentStorage(context: Context) {
             val schedule = parseSchedule(root.optJSONObject("agentSchedule"))
             val logs = parseAgentLogs(root.optJSONArray("agentLogs"))
             val templates = parseReportTemplates(root.optJSONArray("reportTemplates"))
+            val defaultWarehouses = parseDefaultWarehouses(root.optJSONObject("defaultWarehousesBySku"))
+            val auditSchedule = if (root.has("auditSchedule")) parseAuditSchedule(root.optJSONObject("auditSchedule")) else null
+            val auditHistory = if (root.has("auditHistory")) parseAuditHistory(root.optJSONArray("auditHistory")) else null
             PersistedAutomationState(
                 defaultAlertEmail = root.optString("defaultEmail", ""),
                 defaultAlertPhone = root.optString("defaultPhone", ""),
@@ -34,6 +40,9 @@ class AlertAndAgentStorage(context: Context) {
                 agentSchedule = schedule,
                 agentLogs = logs,
                 reportTemplates = templates,
+                defaultWarehousesBySku = defaultWarehouses,
+                auditSchedule = auditSchedule,
+                auditHistory = auditHistory,
             )
         }.getOrDefault(PersistedAutomationState())
     }
@@ -118,7 +127,46 @@ class AlertAndAgentStorage(context: Context) {
                         if (tpl.customStartMs != null) put("customStartMs", tpl.customStartMs)
                         if (tpl.customEndMs != null) put("customEndMs", tpl.customEndMs)
                         put("categories", JSONArray().apply { tpl.categories.forEach { put(it) } })
+                        if (tpl.warehouseId != null) put("warehouseId", tpl.warehouseId)
                         put("createdAt", tpl.createdAt)
+                    })
+                }
+            })
+            put("defaultWarehousesBySku", JSONObject().apply {
+                state.products.forEach { p ->
+                    put(p.sku, p.defaultWarehouseId)
+                }
+            })
+            put("auditSchedule", JSONObject().apply {
+                val sched = state.auditSchedule
+                put("enabled", sched.enabled)
+                put("frequency", sched.frequency.name)
+                if (sched.lastCompletedAt != null) put("lastCompletedAt", sched.lastCompletedAt)
+                put("nextDueAt", sched.nextDueAt)
+            })
+            put("auditHistory", JSONArray().apply {
+                state.auditHistory.take(30).forEach { session ->
+                    put(JSONObject().apply {
+                        put("id", session.id)
+                        put("warehouseId", session.warehouseId)
+                        put("warehouseName", session.warehouseName)
+                        put("auditedAt", session.auditedAt)
+                        put("auditorNote", session.auditorNote)
+                        put("appliedToSystem", session.appliedToSystem)
+                        put("entries", JSONArray().apply {
+                            session.entries.forEach { e ->
+                                put(JSONObject().apply {
+                                    put("sku", e.sku)
+                                    put("productName", e.productName)
+                                    put("warehouseId", e.warehouseId)
+                                    put("systemOnHand", e.systemOnHand)
+                                    put("reservedQty", e.reservedQty)
+                                    put("physicalCount", e.physicalCount)
+                                    put("unitCost", e.unitCost)
+                                    put("note", e.note)
+                                })
+                            }
+                        })
                     })
                 }
             })
@@ -272,7 +320,72 @@ class AlertAndAgentStorage(context: Context) {
                         customStartMs = if (o.has("customStartMs")) o.optLong("customStartMs") else null,
                         customEndMs = if (o.has("customEndMs")) o.optLong("customEndMs") else null,
                         categories = categories,
+                        warehouseId = if (o.has("warehouseId")) o.optString("warehouseId").takeIf { it.isNotBlank() } else null,
                         createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                    )
+                )
+            }
+        }
+    }
+
+    private fun parseDefaultWarehouses(obj: JSONObject?): Map<String, String> {
+        if (obj == null) return emptyMap()
+        return buildMap {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val sku = keys.next()
+                val whId = obj.optString(sku)
+                if (sku.isNotBlank() && whId.isNotBlank()) put(sku, whId)
+            }
+        }
+    }
+
+    private fun parseAuditSchedule(o: JSONObject?): StockAuditSchedule? {
+        if (o == null) return null
+        val freq = runCatching { AuditScheduleFrequency.valueOf(o.optString("frequency")) }
+            .getOrDefault(AuditScheduleFrequency.MONTHLY)
+        return StockAuditSchedule(
+            enabled = o.optBoolean("enabled", true),
+            frequency = freq,
+            lastCompletedAt = if (o.has("lastCompletedAt")) o.optLong("lastCompletedAt") else null,
+            nextDueAt = o.optLong("nextDueAt", System.currentTimeMillis()),
+        )
+    }
+
+    private fun parseAuditHistory(arr: JSONArray?): List<StockAuditSession> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val entriesArr = o.optJSONArray("entries")
+                val entries = buildList {
+                    if (entriesArr != null) {
+                        for (j in 0 until entriesArr.length()) {
+                            val e = entriesArr.optJSONObject(j) ?: continue
+                            add(
+                                StockAuditEntry(
+                                    sku = e.optString("sku"),
+                                    productName = e.optString("productName"),
+                                    warehouseId = e.optString("warehouseId"),
+                                    systemOnHand = e.optInt("systemOnHand"),
+                                    reservedQty = e.optInt("reservedQty"),
+                                    physicalCount = e.optInt("physicalCount"),
+                                    unitCost = e.optLong("unitCost"),
+                                    note = e.optString("note", ""),
+                                )
+                            )
+                        }
+                    }
+                }
+                add(
+                    StockAuditSession(
+                        id = o.optString("id"),
+                        warehouseId = o.optString("warehouseId"),
+                        warehouseName = o.optString("warehouseName"),
+                        auditedAt = o.optLong("auditedAt"),
+                        auditorNote = o.optString("auditorNote", ""),
+                        appliedToSystem = o.optBoolean("appliedToSystem", true),
+                        entries = entries,
                     )
                 )
             }

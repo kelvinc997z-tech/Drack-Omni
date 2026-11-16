@@ -27,10 +27,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -46,17 +52,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,8 +100,13 @@ fun ListingMarketplaceBulkHeader(
     activeFilter: ListingFilterTab,
     autoApplyHighConfidence: Boolean,
     batchProgress: BatchMappingProgress?,
+    selectionMode: Boolean,
+    selectedCount: Int,
+    allUnmappedSelected: Boolean,
     onSelectFilter: (ListingFilterTab) -> Unit,
     onToggleAutoApply: (Boolean) -> Unit,
+    onToggleSelectionMode: () -> Unit,
+    onSelectAllUnmappedToggle: () -> Unit,
     onRunBatchMapping: () -> Unit,
     onOpenAgentHistory: () -> Unit,
 ) {
@@ -184,37 +202,77 @@ fun ListingMarketplaceBulkHeader(
                 }
             }
 
-            // Bulk trigger button for all unmapped listings
-            Button(
-                onClick = onRunBatchMapping,
-                enabled = unmappedCount > 0 && !isBatchRunning,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("bulk_suggest_mapping_button"),
-            ) {
-                if (isBatchRunning && batchProgress != null) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = scheme.onPrimary,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "Memproses ${batchProgress.processedCount}/${batchProgress.totalCount} listing...",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (unmappedCount > 0) "Suggest Mapping Semua ($unmappedCount listing)"
-                        else "Semua Listing Sudah Ter-mapping",
-                        fontWeight = FontWeight.SemiBold,
-                    )
+            // Bulk actions: AI batch suggestion + Manual Multi-Select to Single SKU
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onRunBatchMapping,
+                    enabled = unmappedCount > 0 && !isBatchRunning,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("bulk_suggest_mapping_button"),
+                ) {
+                    if (isBatchRunning && batchProgress != null) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = scheme.onPrimary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Memproses ${batchProgress.processedCount}/${batchProgress.totalCount} listing...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (unmappedCount > 0) "Suggest Mapping Semua ($unmappedCount listing)"
+                            else "Semua Listing Sudah Ter-mapping",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                if (unmappedCount > 0) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedButton(
+                            onClick = onToggleSelectionMode,
+                            enabled = !isBatchRunning,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("listing_toggle_select_mode_button"),
+                        ) {
+                            Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (selectionMode || selectedCount > 0) "Keluar Pilih ($selectedCount)"
+                                else "Pilih & Map ke 1 SKU",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onSelectAllUnmappedToggle,
+                            enabled = !isBatchRunning,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("listing_select_all_unmapped_button"),
+                        ) {
+                            Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (allUnmappedSelected) "Batal Semua" else "Pilih Semua")
+                        }
+                    }
                 }
             }
 
@@ -316,6 +374,9 @@ fun ListingMarketplaceCard(
     isSingleLoading: Boolean,
     batchStatus: ListingProcessingStatus?,
     singleError: String?,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: (Boolean) -> Unit = {},
     onSuggestMapping: () -> Unit,
     onApplySuggestion: (String) -> Unit,
     onPickManualSku: () -> Unit,
@@ -323,13 +384,29 @@ fun ListingMarketplaceCard(
     val scheme = MaterialTheme.colorScheme
     val isMapped = listing.sku != null
     val isProcessingNow = isSingleLoading || batchStatus == ListingProcessingStatus.PROCESSING
+    val selectableCard = !isMapped && selectionMode
+
+    val cardModifier = if (selectableCard) {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .toggleable(
+                value = selected,
+                role = Role.Checkbox,
+                onValueChange = onToggleSelect,
+            )
+            .testTag("marketplace_listing_card_${listing.id}")
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .testTag("marketplace_listing_card_${listing.id}")
+    }
 
     AppCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("marketplace_listing_card_${listing.id}"),
-        containerColor = if (!isMapped) scheme.surface else scheme.surface,
+        modifier = cardModifier,
+        containerColor = if (selected && !isMapped) scheme.primaryContainer else scheme.surface,
         borderColor = when {
+            selected && !isMapped -> scheme.primary
             isProcessingNow -> scheme.primary
             !isMapped -> scheme.error.copy(alpha = 0.35f)
             else -> scheme.outlineVariant
@@ -340,6 +417,15 @@ fun ListingMarketplaceCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (!isMapped && selectionMode) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("listing_checkbox_${listing.id}"),
+                )
+            }
             shop?.let { ChannelBadge(it.channel) }
             Text(
                 shop?.name ?: listing.storeId,
@@ -603,6 +689,154 @@ fun MasterListingSkuPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Tutup") }
+        },
+    )
+}
+
+@Composable
+fun BulkListingToSingleSkuDialog(
+    products: List<Product>,
+    selectedListings: List<Listing>,
+    availableBySku: Map<String, Int>,
+    onDismiss: () -> Unit,
+    onConfirmMap: (targetSku: String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var searchQuery by remember { mutableStateOf("") }
+    var chosenSku by remember(products) { mutableStateOf(products.firstOrNull()?.sku.orEmpty()) }
+    val filteredProducts = remember(products, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) products
+        else products.filter {
+            it.name.contains(q, true) || it.sku.contains(q, true) || it.category.contains(q, true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = scheme.surface,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Map Massal ke Satu SKU",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "${selectedListings.size} listing belum mapping dipilih",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.primary,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = scheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            selectedListings.take(2).joinToString(" • ") { it.title } +
+                                if (selectedListings.size > 2) " (+${selectedListings.size - 2} lainnya)" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Cari SKU atau nama produk") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState())
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (filteredProducts.isEmpty()) {
+                        Text(
+                            "Tidak ada SKU master yang cocok.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    } else {
+                        filteredProducts.forEach { p ->
+                            val isSelected = chosenSku == p.sku
+                            val avail = availableBySku[p.sku] ?: 0
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.6f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .selectable(selected = isSelected, role = Role.RadioButton) {
+                                        chosenSku = p.sku
+                                    }
+                                    .testTag("bulk_target_sku_option_${p.sku}"),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    RadioButton(selected = isSelected, onClick = null)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(p.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            CodeText(p.sku)
+                                            Text(
+                                                "stok $avail · ${rupiah(p.price)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (chosenSku.isNotBlank()) onConfirmMap(chosenSku) },
+                enabled = chosenSku.isNotBlank(),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("confirm_bulk_sku_mapping_button"),
+            ) {
+                Text("Map (${selectedListings.size} Listing)")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Batal") }
         },
     )
 }

@@ -191,6 +191,48 @@ object Seed {
             }
         }
 
+        val previousAuditAt = now - 30L * day
+        val seededAuditEntries = products.take(6).mapIndexed { index, product ->
+            val row = stock.firstOrNull { it.sku == product.sku && it.warehouseId == "wh_jkt" }
+            val sysQty = row?.onHand ?: 10
+            val resQty = row?.reserved ?: 0
+            val delta = when (index) {
+                1 -> -2
+                4 -> 1
+                else -> 0
+            }
+            val physQty = maxOf(resQty, sysQty + delta)
+            StockAuditEntry(
+                sku = product.sku,
+                productName = product.name,
+                warehouseId = "wh_jkt",
+                systemOnHand = sysQty,
+                reservedQty = resQty,
+                physicalCount = physQty,
+                unitCost = product.cost,
+                note = when {
+                    physQty < sysQty -> "Selisih rak display"
+                    physQty > sysQty -> "Stok retur belum tercatat"
+                    else -> ""
+                },
+            )
+        }
+        val seededAudit = StockAuditSession(
+            id = "aud_seed_1",
+            warehouseId = "wh_jkt",
+            warehouseName = warehouses.first().name,
+            auditedAt = previousAuditAt,
+            auditorNote = "Opname rutin bulanan Gudang Utama",
+            appliedToSystem = true,
+            entries = seededAuditEntries,
+        )
+        val seededSchedule = StockAuditSchedule(
+            enabled = true,
+            frequency = AuditScheduleFrequency.MONTHLY,
+            lastCompletedAt = previousAuditAt,
+            nextDueAt = now,
+        )
+
         return ErpState(
             stores = stores,
             warehouses = warehouses,
@@ -199,6 +241,8 @@ object Seed {
             listings = listings,
             orders = orders.sortedByDescending { it.createdAt },
             movements = movements.sortedBy { it.at },
+            auditSchedule = seededSchedule,
+            auditHistory = listOf(seededAudit),
         )
     }
 }

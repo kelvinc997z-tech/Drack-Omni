@@ -1,0 +1,377 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserWorkspace(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 100 &&
+             data.email is string &&
+             data.email.size() <= 200 &&
+             data.stockPushPercent is int &&
+             data.stockPushPercent >= 0 &&
+             data.stockPushPercent <= 100 &&
+             data.lowStockThreshold is int &&
+             data.lowStockThreshold >= 0 &&
+             data.lowStockThreshold <= 100000 &&
+             data.defaultAlertEmail is string &&
+             data.defaultAlertEmail.size() <= 200 &&
+             data.defaultAlertPhone is string &&
+             data.defaultAlertPhone.size() <= 40 &&
+             data.auditScheduleEnabled is bool &&
+             data.auditFrequency in ['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'QUARTERLY'] &&
+             data.auditNextDueAtMs is int &&
+             data.auditNextDueAtMs >= 0 &&
+             (!('auditLastCompletedAtMs' in data) || data.auditLastCompletedAtMs == null || (data.auditLastCompletedAtMs is int && data.auditLastCompletedAtMs >= 0)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidReportTemplate(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.datePreset in ['TODAY', 'LAST_7_DAYS', 'LAST_14_DAYS', 'LAST_30_DAYS', 'LAST_90_DAYS', 'THIS_MONTH', 'LAST_MONTH', 'THIS_YEAR', 'CUSTOM'] &&
+             (!('customStartMs' in data) || data.customStartMs == null || (data.customStartMs is int && data.customStartMs >= 0)) &&
+             (!('customEndMs' in data) || data.customEndMs == null || (data.customEndMs is int && data.customEndMs >= 0)) &&
+             data.categories is list &&
+             data.categories.size() <= 30 &&
+             (data.categories.size() == 0 || (data.categories[0] is string && data.categories[0].size() <= 60)) &&
+             (!('warehouseId' in data) || data.warehouseId == null || (data.warehouseId is string && data.warehouseId.size() >= 1 && data.warehouseId.size() <= 64)) &&
+             data.createdAtMs is int &&
+             data.createdAtMs >= 0 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidStockAuditSession(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.warehouseId is string &&
+             data.warehouseId.size() >= 1 &&
+             data.warehouseId.size() <= 64 &&
+             data.warehouseName is string &&
+             data.warehouseName.size() >= 1 &&
+             data.warehouseName.size() <= 100 &&
+             data.auditedAtMs is int &&
+             data.auditedAtMs >= 0 &&
+             data.auditorNote is string &&
+             data.auditorNote.size() <= 300 &&
+             data.appliedToSystem is bool &&
+             data.entries is list &&
+             data.entries.size() >= 1 &&
+             data.entries.size() <= 100 &&
+             data.entries[0] is map &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidAlertSubscription(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.sku is string &&
+             data.sku.size() >= 1 &&
+             data.sku.size() <= 64 &&
+             data.channel in ['EMAIL', 'SMS', 'BOTH'] &&
+             data.email is string &&
+             data.email.size() <= 200 &&
+             data.phone is string &&
+             data.phone.size() <= 40 &&
+             data.threshold is int &&
+             data.threshold >= 0 &&
+             data.threshold <= 100000 &&
+             data.enabled is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidProductWarehouseOverride(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.sku is string &&
+             data.sku.size() >= 1 &&
+             data.sku.size() <= 64 &&
+             data.defaultWarehouseId is string &&
+             data.defaultWarehouseId.size() >= 1 &&
+             data.defaultWarehouseId.size() <= 64 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidStockLevel(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.sku is string &&
+             data.sku.size() >= 1 &&
+             data.sku.size() <= 64 &&
+             data.warehouseId is string &&
+             data.warehouseId.size() >= 1 &&
+             data.warehouseId.size() <= 64 &&
+             data.onHand is int &&
+             data.onHand >= 0 &&
+             data.onHand <= 10000000 &&
+             data.reserved is int &&
+             data.reserved >= 0 &&
+             data.reserved <= 10000000 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidListingMapping(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.listingId is string &&
+             data.listingId.size() >= 1 &&
+             data.listingId.size() <= 64 &&
+             data.sku is string &&
+             data.sku.size() >= 1 &&
+             data.sku.size() <= 64 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    // 4. User Workspace & Owned Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'stockPushPercent',
+                         'lowStockThreshold', 'defaultAlertEmail', 'defaultAlertPhone',
+                         'auditScheduleEnabled', 'auditFrequency', 'auditNextDueAtMs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'stockPushPercent',
+                         'lowStockThreshold', 'defaultAlertEmail', 'defaultAlertPhone',
+                         'auditScheduleEnabled', 'auditFrequency', 'auditNextDueAtMs',
+                         'auditLastCompletedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserWorkspace(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserWorkspace(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'stockPushPercent',
+                         'lowStockThreshold', 'defaultAlertEmail', 'defaultAlertPhone',
+                         'auditScheduleEnabled', 'auditFrequency', 'auditNextDueAtMs',
+                         'auditLastCompletedAtMs', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /report_templates/{templateId} {
+        allow get: if isOwner(userId) && isValidId(templateId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'datePreset', 'categories',
+                           'createdAtMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'datePreset', 'customStartMs', 'customEndMs',
+                           'categories', 'warehouseId', 'createdAtMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidReportTemplate(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(templateId) &&
+                         isValidReportTemplate(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().createdAtMs == existing().createdAtMs &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'datePreset', 'customStartMs', 'customEndMs',
+                           'categories', 'warehouseId', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(templateId);
+      }
+
+      match /stock_audits/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(auditId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'warehouseId', 'warehouseName', 'auditedAtMs',
+                           'auditorNote', 'appliedToSystem', 'entries',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'warehouseId', 'warehouseName', 'auditedAtMs',
+                           'auditorNote', 'appliedToSystem', 'entries',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStockAuditSession(incoming(), userId);
+
+        // Completed stock audit records are append-only historical logs
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(auditId);
+      }
+
+      match /alert_subscriptions/{skuId} {
+        allow get: if isOwner(userId) && isValidId(skuId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(skuId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sku', 'channel', 'email', 'phone',
+                           'threshold', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sku', 'channel', 'email', 'phone',
+                           'threshold', 'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAlertSubscription(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(skuId) &&
+                         isValidAlertSubscription(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sku == existing().sku &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'channel', 'email', 'phone', 'threshold', 'enabled', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(skuId);
+      }
+
+      match /product_warehouses/{skuId} {
+        allow get: if isOwner(userId) && isValidId(skuId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(skuId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sku', 'defaultWarehouseId', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sku', 'defaultWarehouseId', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProductWarehouseOverride(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(skuId) &&
+                         isValidProductWarehouseOverride(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sku == existing().sku &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'defaultWarehouseId', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(skuId);
+      }
+
+      match /stock_levels/{rowKey} {
+        allow get: if isOwner(userId) && isValidId(rowKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(rowKey) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sku', 'warehouseId', 'onHand', 'reserved',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sku', 'warehouseId', 'onHand', 'reserved',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStockLevel(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(rowKey) &&
+                         isValidStockLevel(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sku == existing().sku &&
+                         incoming().warehouseId == existing().warehouseId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'onHand', 'reserved', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(rowKey);
+      }
+
+      match /listing_mappings/{listingId} {
+        allow get: if isOwner(userId) && isValidId(listingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(listingId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'listingId', 'sku', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'listingId', 'sku', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidListingMapping(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(listingId) &&
+                         isValidListingMapping(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().listingId == existing().listingId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'sku', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(listingId);
+      }
+    }
+  }
+}

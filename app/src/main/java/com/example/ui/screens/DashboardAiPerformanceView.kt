@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -88,6 +89,7 @@ import com.example.ui.components.CodeText
 import com.example.ui.components.IconBubble
 import com.example.ui.components.channelColor
 import com.example.ui.components.dateTime
+import com.example.ui.components.isDarkTheme
 import com.example.ui.components.number
 import com.example.ui.components.rupiah
 import com.example.ui.components.successColor
@@ -130,72 +132,99 @@ fun DashboardViewTabs(
     onSelectTab: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = isDarkTheme()
+    val trackColor = if (dark) scheme.surfaceVariant else Color(0xFFE5E5EA)
+    val activeThumbColor = if (dark) Color(0xFF3A3A3C) else scheme.surface
+
+    val overviewSelected = activeTab == 0
+    val overviewBg by animateColorAsState(
+        targetValue = if (overviewSelected) activeThumbColor else Color.Transparent,
+        label = "dash_tab_0",
+    )
+    val aiSelected = activeTab == 1
+    val aiBg by animateColorAsState(
+        targetValue = if (aiSelected) activeThumbColor else Color.Transparent,
+        label = "dash_tab_1",
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CircleShape)
-            .background(scheme.surface)
-            .border(1.dp, scheme.outlineVariant, CircleShape)
-            .padding(4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(trackColor)
+            .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(3.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        val overviewSelected = activeTab == 0
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp)
-                .clip(CircleShape)
-                .background(if (overviewSelected) scheme.primary else Color.Transparent)
-                .selectable(selected = overviewSelected, role = Role.Tab, onClick = { onSelectTab(0) })
-                .padding(horizontal = 10.dp)
-                .testTag("dashboard_overview_tab"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Surface(
+            color = overviewBg,
+            shape = RoundedCornerShape(11.dp),
+            shadowElevation = if (overviewSelected) 2.dp else 0.dp,
+            modifier = Modifier.weight(1f),
         ) {
-            Icon(
-                Icons.Rounded.Dashboard,
-                contentDescription = null,
-                tint = if (overviewSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "Ringkasan",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (overviewSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .selectable(selected = overviewSelected, role = Role.Tab, onClick = { onSelectTab(0) })
+                    .padding(horizontal = 10.dp)
+                    .testTag("dashboard_overview_tab"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Dashboard,
+                    contentDescription = null,
+                    tint = if (overviewSelected) scheme.primary else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Ringkasan",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (overviewSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (overviewSelected) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
-        val aiSelected = activeTab == 1
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 44.dp)
-                .clip(CircleShape)
-                .background(if (aiSelected) scheme.primary else Color.Transparent)
-                .selectable(selected = aiSelected, role = Role.Tab, onClick = { onSelectTab(1) })
-                .padding(horizontal = 10.dp)
-                .testTag("dashboard_ai_performance_tab"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Surface(
+            color = aiBg,
+            shape = RoundedCornerShape(11.dp),
+            shadowElevation = if (aiSelected) 2.dp else 0.dp,
+            modifier = Modifier.weight(1f),
         ) {
-            Icon(
-                Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = if (aiSelected) scheme.onPrimary else scheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "AI Performance",
-                style = MaterialTheme.typography.labelLarge,
-                color = if (aiSelected) scheme.onPrimary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .selectable(selected = aiSelected, role = Role.Tab, onClick = { onSelectTab(1) })
+                    .padding(horizontal = 10.dp)
+                    .testTag("dashboard_ai_performance_tab"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "AI Performance",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (aiSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (aiSelected) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -196,11 +196,11 @@ private fun FloatingNotificationCard(
     var dragOffsetY by remember(data.id) { mutableFloatStateOf(0f) }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = scheme.surface.copy(alpha = 0.98f),
-        tonalElevation = 6.dp,
-        shadowElevation = 14.dp,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f)),
+        shape = RoundedCornerShape(26.dp),
+        color = scheme.surface.copy(alpha = 0.96f),
+        tonalElevation = 0.dp,
+        shadowElevation = 16.dp,
+        border = BorderStroke(0.5.dp, accentColor.copy(alpha = 0.35f)),
         modifier = Modifier
             .widthIn(max = 520.dp)
             .fillMaxWidth()
@@ -243,7 +243,7 @@ private fun FloatingNotificationCard(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(accentColor.copy(alpha = 0.14f), CircleShape),
+                    .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

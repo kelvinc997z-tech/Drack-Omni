@@ -10,39 +10,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// Blue + white palette; colors live in DrackColors.kt.
 private val LightColorScheme = lightColorScheme(
     primary = Primary,
     onPrimary = White,
     primaryContainer = PrimarySoft,
     onPrimaryContainer = OnPrimarySoft,
     inversePrimary = PrimaryDark,
-    secondary = PrimaryPressed,
+    secondary = Color(0xFF5856D6), // Apple System Indigo
     onSecondary = White,
-    secondaryContainer = PrimarySoft,
-    onSecondaryContainer = OnPrimarySoft,
+    secondaryContainer = Color(0xFFEEEEFC),
+    onSecondaryContainer = Color(0xFF3634A3),
     tertiary = PrimaryPressed,
     onTertiary = White,
     background = BgLight,
     onBackground = FgLight,
     surface = SurfaceLight,
     onSurface = FgLight,
-    surfaceVariant = SurfaceMutedLight,
+    surfaceVariant = Color(0xFFEEEEF3),
     onSurfaceVariant = MutedLight,
-    surfaceTint = Primary,
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = SurfaceLight,
     surfaceContainerLow = SurfaceLight,
     surfaceContainer = SurfaceLight,
-    surfaceContainerHigh = SurfaceLight,
+    surfaceContainerHigh = Color(0xFFF7F7FA),
     surfaceContainerHighest = SurfaceMutedLight,
     outline = BorderLight,
     outlineVariant = HairlineLight,
     error = ErrorLight,
     onError = White,
-    errorContainer = Color(0xFFFCEBE9),
-    onErrorContainer = Color(0xFF7A1A12),
-    inverseSurface = NavBar,
-    inverseOnSurface = FgDark
+    errorContainer = Color(0xFFFFEBEA),
+    onErrorContainer = Color(0xFF8E000C),
+    inverseSurface = Color(0xFF1C1C1E),
+    inverseOnSurface = White,
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -51,10 +50,10 @@ private val DarkColorScheme = darkColorScheme(
     primaryContainer = PrimarySoftDark,
     onPrimaryContainer = OnPrimarySoftDark,
     inversePrimary = Primary,
-    secondary = PrimaryDark,
-    onSecondary = OnPrimaryDark,
-    secondaryContainer = PrimarySoftDark,
-    onSecondaryContainer = OnPrimarySoftDark,
+    secondary = Color(0xFF5E5CE6),
+    onSecondary = White,
+    secondaryContainer = Color(0xFF23224A),
+    onSecondaryContainer = Color(0xFFB7B6FF),
     tertiary = PrimaryDark,
     onTertiary = OnPrimaryDark,
     background = BgDark,
@@ -63,39 +62,40 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = FgDark,
     surfaceVariant = SurfaceMutedDark,
     onSurfaceVariant = MutedDark,
-    surfaceTint = PrimaryDark,
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = BgDark,
     surfaceContainerLow = SurfaceDark,
     surfaceContainer = SurfaceDark,
     surfaceContainerHigh = SurfaceMutedDark,
-    surfaceContainerHighest = SurfaceMutedDark,
+    surfaceContainerHighest = Color(0xFF3A3A3C),
     outline = BorderDark,
     outlineVariant = HairlineDark,
     error = ErrorDark,
-    onError = Color(0xFF3D0B07),
-    errorContainer = Color(0xFF3D1815),
-    onErrorContainer = Color(0xFFFFD9D4),
-    inverseSurface = FgDark,
-    inverseOnSurface = NavBar
+    onError = White,
+    errorContainer = Color(0xFF3B1214),
+    onErrorContainer = Color(0xFFFFB4AE),
+    inverseSurface = Color(0xFFF2F2F7),
+    inverseOnSurface = Color(0xFF1C1C1E),
 )
 
+// Apple continuous-corner radius scale.
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
 fun DrackOmniTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = AppTypography,
         shapes = AppShapes,
-        content = content
+        content = content,
     )
 }

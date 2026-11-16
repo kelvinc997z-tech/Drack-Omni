@@ -1,0 +1,414 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Authenticated merchant workspace profile and global ERP preferences stored under /users/{userId}. Clients must submit FieldValue.serverTimestamp() for createdAt and updatedAt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID matching request.auth.uid"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Merchant display name from Google profile"
+        },
+        "email": {
+          "type": "string",
+          "description": "Merchant Google email (owner-only read)"
+        },
+        "stockPushPercent": {
+          "type": "integer",
+          "description": "Percentage of available stock pushed to marketplaces (0..100)"
+        },
+        "lowStockThreshold": {
+          "type": "integer",
+          "description": "Default global low-stock warning threshold"
+        },
+        "defaultAlertEmail": {
+          "type": "string",
+          "description": "Default recipient email for low-stock alerts"
+        },
+        "defaultAlertPhone": {
+          "type": "string",
+          "description": "Default recipient phone number for SMS low-stock alerts"
+        },
+        "auditScheduleEnabled": {
+          "type": "boolean",
+          "description": "Whether periodic stock opname reminders are enabled"
+        },
+        "auditFrequency": {
+          "type": "string",
+          "enum": ["WEEKLY", "BIWEEKLY", "MONTHLY", "QUARTERLY"],
+          "description": "Periodic stock opname frequency"
+        },
+        "auditNextDueAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds for next scheduled stock opname"
+        },
+        "auditLastCompletedAtMs": {
+          "type": "integer",
+          "description": "Optional epoch milliseconds for last completed stock opname"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "stockPushPercent",
+        "lowStockThreshold",
+        "defaultAlertEmail",
+        "defaultAlertPhone",
+        "auditScheduleEnabled",
+        "auditFrequency",
+        "auditNextDueAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReportTemplateDoc": {
+      "title": "ReportTemplateDoc",
+      "description": "Saved custom sales report filter preset stored under /users/{userId}/report_templates/{templateId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Template name"
+        },
+        "datePreset": {
+          "type": "string",
+          "enum": ["TODAY", "LAST_7_DAYS", "LAST_14_DAYS", "LAST_30_DAYS", "LAST_90_DAYS", "THIS_MONTH", "LAST_MONTH", "THIS_YEAR", "CUSTOM"],
+          "description": "Report date range preset"
+        },
+        "customStartMs": {
+          "type": "integer",
+          "description": "Optional custom start epoch ms"
+        },
+        "customEndMs": {
+          "type": "integer",
+          "description": "Optional custom end epoch ms"
+        },
+        "categories": {
+          "type": "array",
+          "description": "Filtered product category names (up to 30)"
+        },
+        "warehouseId": {
+          "type": "string",
+          "description": "Optional warehouse ID filter"
+        },
+        "createdAtMs": {
+          "type": "integer",
+          "description": "Client-sorted creation epoch ms"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "datePreset",
+        "categories",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockAuditSessionDoc": {
+      "title": "StockAuditSessionDoc",
+      "description": "Periodic stock opname comparison record stored under /users/{userId}/stock_audits/{auditId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "warehouseId": {
+          "type": "string",
+          "description": "Audited warehouse ID"
+        },
+        "warehouseName": {
+          "type": "string",
+          "description": "Audited warehouse display name"
+        },
+        "auditedAtMs": {
+          "type": "integer",
+          "description": "Audit timestamp in epoch ms"
+        },
+        "auditorNote": {
+          "type": "string",
+          "description": "Auditor notes"
+        },
+        "appliedToSystem": {
+          "type": "boolean",
+          "description": "Whether physical counts were synced to system stock"
+        },
+        "entries": {
+          "type": "array",
+          "description": "Bounded list (max 100) of SKU opname comparison entries"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "warehouseId",
+        "warehouseName",
+        "auditedAtMs",
+        "auditorNote",
+        "appliedToSystem",
+        "entries",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlertSubscriptionDoc": {
+      "title": "AlertSubscriptionDoc",
+      "description": "SKU low-stock alert subscription stored under /users/{userId}/alert_subscriptions/{skuId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Product SKU"
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["EMAIL", "SMS", "BOTH"],
+          "description": "Notification channel"
+        },
+        "email": {
+          "type": "string",
+          "description": "Target email address"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Target phone number"
+        },
+        "threshold": {
+          "type": "integer",
+          "description": "Low-stock threshold units"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether alert is active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "sku",
+        "channel",
+        "email",
+        "phone",
+        "threshold",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductWarehouseOverrideDoc": {
+      "title": "ProductWarehouseOverrideDoc",
+      "description": "Default warehouse association per SKU stored under /users/{userId}/product_warehouses/{skuId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Product SKU"
+        },
+        "defaultWarehouseId": {
+          "type": "string",
+          "description": "Assigned default warehouse ID"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "sku",
+        "defaultWarehouseId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockLevelDoc": {
+      "title": "StockLevelDoc",
+      "description": "Per-SKU warehouse stock snapshot stored under /users/{userId}/stock_levels/{rowKey}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Product SKU"
+        },
+        "warehouseId": {
+          "type": "string",
+          "description": "Warehouse ID"
+        },
+        "onHand": {
+          "type": "integer",
+          "description": "Physical on-hand stock units"
+        },
+        "reserved": {
+          "type": "integer",
+          "description": "Reserved stock units"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "sku",
+        "warehouseId",
+        "onHand",
+        "reserved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListingMappingDoc": {
+      "title": "ListingMappingDoc",
+      "description": "Marketplace listing SKU mapping override stored under /users/{userId}/listing_mappings/{listingId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "listingId": {
+          "type": "string",
+          "description": "Marketplace listing ID"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Mapped product SKU"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "listingId",
+        "sku",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Per-user workspace profile, ERP settings, and stock opname schedule."
+    },
+    "/users/{userId}/report_templates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/ReportTemplateDoc"
+      },
+      "description": "Saved custom sales report filter templates owned by userId."
+    },
+    "/users/{userId}/stock_audits/{auditId}": {
+      "schema": {
+        "$ref": "#/entities/StockAuditSessionDoc"
+      },
+      "description": "Completed stock opname audit sessions owned by userId."
+    },
+    "/users/{userId}/alert_subscriptions/{skuId}": {
+      "schema": {
+        "$ref": "#/entities/AlertSubscriptionDoc"
+      },
+      "description": "Per-SKU low-stock alert subscriptions owned by userId."
+    },
+    "/users/{userId}/product_warehouses/{skuId}": {
+      "schema": {
+        "$ref": "#/entities/ProductWarehouseOverrideDoc"
+      },
+      "description": "Default warehouse associations per SKU owned by userId."
+    },
+    "/users/{userId}/stock_levels/{rowKey}": {
+      "schema": {
+        "$ref": "#/entities/StockLevelDoc"
+      },
+      "description": "Warehouse inventory counts per SKU owned by userId."
+    },
+    "/users/{userId}/listing_mappings/{listingId}": {
+      "schema": {
+        "$ref": "#/entities/ListingMappingDoc"
+      },
+      "description": "Marketplace listing-to-SKU mappings owned by userId."
+    }
+  }
+}

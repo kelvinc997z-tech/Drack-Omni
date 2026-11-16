@@ -504,6 +504,63 @@ class SkuMappingAgentViewModel : ViewModel() {
         return true
     }
 
+    fun applyBatchSingleSkuMapping(store: ErpStore, listingIds: Set<String>, sku: String): Int {
+        if (listingIds.isEmpty()) return 0
+        val count = store.mapListingsBatch(listingIds.associateWith { sku })
+        if (count <= 0) return 0
+
+        val productName = store.state.products.firstOrNull { it.sku == sku }?.name
+        val storesById = store.state.stores.associateBy { it.id }
+        val listingsById = store.state.listings.associateBy { it.id }
+
+        _suggestionsByListingId.update { current ->
+            val next = current.toMutableMap()
+            listingIds.forEach { id ->
+                val existing = next[id]
+                val listing = listingsById[id]
+                val shop = listing?.let { storesById[it.storeId] }
+                next[id] = existing?.copy(
+                    suggestedSku = sku,
+                    suggestedProductName = productName,
+                    applied = true,
+                ) ?: if (listing != null) {
+                    SkuMappingSuggestion(
+                        listingId = id,
+                        listingTitle = listing.title,
+                        listingPrice = listing.price,
+                        channel = shop?.channel,
+                        storeName = shop?.name ?: "-",
+                        suggestedSku = sku,
+                        suggestedProductName = productName,
+                        matchType = SkuMatchType.EXACT_MATCH,
+                        confidencePct = 100,
+                        reason = "Di-mapping massal ke SKU master.",
+                        applied = true,
+                    )
+                } else return@forEach
+            }
+            next
+        }
+
+        _logs.value = _logs.value.map { log ->
+            val updated = log.suggestions.map { s ->
+                if (s.listingId in listingIds) {
+                    s.copy(
+                        suggestedSku = sku,
+                        suggestedProductName = productName,
+                        applied = true,
+                    )
+                } else s
+            }
+            log.copy(suggestions = updated)
+        }
+        val current = _uiState.value
+        if (current is SkuMappingAgentUiState.Success) {
+            _logs.value.firstOrNull { it.id == current.log.id }?.let { _uiState.value = SkuMappingAgentUiState.Success(it) }
+        }
+        return count
+    }
+
     fun applyAllPending(store: ErpStore, logId: String): Int {
         val targetLog = _logs.value.firstOrNull { it.id == logId } ?: return 0
         val pending = targetLog.suggestions

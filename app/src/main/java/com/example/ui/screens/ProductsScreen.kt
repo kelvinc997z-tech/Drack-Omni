@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
@@ -41,11 +45,13 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,12 +60,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +87,14 @@ import com.example.ui.components.HeaderIconButton
 import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.SearchField
+import com.example.ui.components.isDarkTheme
 import com.example.ui.components.rupiah
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProductsScreen(
@@ -95,6 +110,7 @@ fun ProductsScreen(
     onSuggestSingleMapping: (Listing) -> Unit = {},
     onRunBatchMapping: () -> Unit = {},
     onApplyListingMapping: (listingId: String, sku: String) -> Unit = { _, _ -> },
+    onApplyBulkSingleSkuMapping: (listingIds: Set<String>, sku: String) -> Unit = { _, _ -> },
     onMessage: (String) -> Unit = {},
 ) {
     val s = store.state
@@ -106,6 +122,9 @@ fun ProductsScreen(
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedSkus by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showBulkEditor by rememberSaveable { mutableStateOf(false) }
+    var listingSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedUnmappedListingIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var showBulkSingleSkuDialog by rememberSaveable { mutableStateOf(false) }
     var manualPickerListing by remember { mutableStateOf<Listing?>(null) }
 
     val q = query.trim()
@@ -137,14 +156,55 @@ fun ProductsScreen(
     val selectedProducts = s.products.filter { it.sku in selectedSet }
     val inSelectMode = activeSubTab == 0 && (selectionMode || selectedSkus.isNotEmpty())
 
-    BackHandler(enabled = inSelectMode) {
-        selectionMode = false
-        selectedSkus = emptyList()
+    val unmappedIdsSet = unmapped.map { it.id }.toSet()
+    val activeSelectedListingIds = selectedUnmappedListingIds.filter { it in unmappedIdsSet }.toSet()
+    val selectedUnmappedListings = unmapped.filter { it.id in activeSelectedListingIds }
+    val inListingSelectMode = activeSubTab == 1 && (listingSelectionMode || activeSelectedListingIds.isNotEmpty())
+    val visibleUnmappedIds = filteredListings.filter { it.sku == null }.map { it.id }
+    val allVisibleUnmappedSelected = visibleUnmappedIds.isNotEmpty() && visibleUnmappedIds.all { it in activeSelectedListingIds }
+
+    BackHandler(enabled = inSelectMode || inListingSelectMode) {
+        if (inSelectMode) {
+            selectionMode = false
+            selectedSkus = emptyList()
+        }
+        if (inListingSelectMode) {
+            listingSelectionMode = false
+            selectedUnmappedListingIds = emptyList()
+        }
     }
 
-    val bottomClearance = if (activeSubTab == 0 && selectedProducts.isNotEmpty()) 104.dp else 24.dp
+    val bottomClearance = if ((activeSubTab == 0 && selectedProducts.isNotEmpty()) || (activeSubTab == 1 && selectedUnmappedListings.isNotEmpty())) 104.dp else 24.dp
     val storeById = remember(s.stores) { s.stores.associateBy { it.id } }
     val productBySku = remember(s.products) { s.products.associateBy { it.sku } }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingExportSkus by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val createProductCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        val skus = pendingExportSkus
+        pendingExportSkus = null
+        if (uri == null || skus == null) return@rememberLauncherForActivityResult
+        val exportProducts = s.products.filter { it.sku in skus }
+        val csv = store.exportProductCatalogCsv(exportProducts)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("Tidak dapat membuka file tujuan")
+                }
+            }
+            if (result.isSuccess) {
+                onMessage("Katalog ${exportProducts.size} produk (stok & margin) berhasil diekspor ke CSV")
+            } else {
+                onMessage("Gagal mengekspor CSV produk: ${result.exceptionOrNull()?.localizedMessage ?: "Kesalahan tidak diketahui"}")
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -175,20 +235,29 @@ fun ProductsScreen(
                                 badge = unmapped.size,
                             )
                         }
-                        if (activeSubTab == 0) {
+                        if (activeSubTab == 0 || unmapped.isNotEmpty()) {
                             Box(Modifier.testTag("products_toggle_select_mode_button")) {
                                 HeaderIconButton(
                                     Icons.Rounded.Checklist,
-                                    contentDescription = if (inSelectMode) "Keluar mode pilih massal" else "Pilih beberapa produk",
+                                    contentDescription = if (inSelectMode || inListingSelectMode) "Keluar mode pilih massal" else "Pilih beberapa item",
                                     onClick = {
-                                        if (inSelectMode) {
-                                            selectionMode = false
-                                            selectedSkus = emptyList()
+                                        if (activeSubTab == 0) {
+                                            if (inSelectMode) {
+                                                selectionMode = false
+                                                selectedSkus = emptyList()
+                                            } else {
+                                                selectionMode = true
+                                            }
                                         } else {
-                                            selectionMode = true
+                                            if (inListingSelectMode) {
+                                                listingSelectionMode = false
+                                                selectedUnmappedListingIds = emptyList()
+                                            } else {
+                                                listingSelectionMode = true
+                                            }
                                         }
                                     },
-                                    active = inSelectMode,
+                                    active = inSelectMode || inListingSelectMode,
                                 )
                             }
                         }
@@ -213,6 +282,9 @@ fun ProductsScreen(
                         if (it == 1) {
                             selectionMode = false
                             selectedSkus = emptyList()
+                        } else {
+                            listingSelectionMode = false
+                            selectedUnmappedListingIds = emptyList()
                         }
                     },
                 )
@@ -237,8 +309,28 @@ fun ProductsScreen(
                         activeFilter = listingFilter,
                         autoApplyHighConfidence = autoApplyHighConfidence,
                         batchProgress = batchProgress,
+                        selectionMode = inListingSelectMode,
+                        selectedCount = activeSelectedListingIds.size,
+                        allUnmappedSelected = allVisibleUnmappedSelected,
                         onSelectFilter = { listingFilter = it },
                         onToggleAutoApply = onToggleAutoApply,
+                        onToggleSelectionMode = {
+                            if (inListingSelectMode) {
+                                listingSelectionMode = false
+                                selectedUnmappedListingIds = emptyList()
+                            } else {
+                                listingSelectionMode = true
+                            }
+                        },
+                        onSelectAllUnmappedToggle = {
+                            if (allVisibleUnmappedSelected) {
+                                selectedUnmappedListingIds = selectedUnmappedListingIds.filterNot { it in visibleUnmappedIds }
+                                if (selectedUnmappedListingIds.isEmpty()) listingSelectionMode = false
+                            } else {
+                                listingSelectionMode = true
+                                selectedUnmappedListingIds = (selectedUnmappedListingIds + visibleUnmappedIds).distinct()
+                            }
+                        },
                         onRunBatchMapping = onRunBatchMapping,
                         onOpenAgentHistory = onOpenSkuMappingAgent,
                     )
@@ -266,6 +358,15 @@ fun ProductsScreen(
                             isSingleLoading = listing.id in singleLoadingIds,
                             batchStatus = batchProgress?.statusByListing?.get(listing.id),
                             singleError = singleErrorsByListingId[listing.id],
+                            selectionMode = inListingSelectMode,
+                            selected = listing.id in activeSelectedListingIds,
+                            onToggleSelect = { on ->
+                                selectedUnmappedListingIds = if (on) {
+                                    (selectedUnmappedListingIds + listing.id).distinct()
+                                } else {
+                                    selectedUnmappedListingIds.filterNot { it == listing.id }
+                                }
+                            },
                             onSuggestMapping = { onSuggestSingleMapping(listing) },
                             onApplySuggestion = { sku -> onApplyListingMapping(listing.id, sku) },
                             onPickManualSku = { manualPickerListing = listing },
@@ -273,41 +374,61 @@ fun ProductsScreen(
                     }
                 }
             } else {
-                if (products.isNotEmpty()) {
-                    item {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "${products.size} produk ditampilkan · katalog, stok & margin",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                "${products.size} produk",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            FilledTonalButton(
+                            OutlinedButton(
                                 onClick = {
-                                    val shownSkus = products.map { it.sku }
-                                    if (allShownSelected) {
-                                        selectedSkus = selectedSkus.filterNot { it in shownSkus }
-                                        if (selectedSkus.isEmpty()) selectionMode = false
-                                    } else {
-                                        selectionMode = true
-                                        selectedSkus = (selectedSkus + shownSkus).distinct()
-                                    }
+                                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                                    pendingExportSkus = products.map { it.sku }
+                                    createProductCsvLauncher.launch("drack_omni_produk_$stamp.csv")
                                 },
+                                enabled = products.isNotEmpty(),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
                                 contentPadding = PaddingValues(horizontal = 14.dp),
                                 modifier = Modifier
+                                    .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .testTag("products_select_all_button"),
+                                    .testTag("export_products_csv_button"),
                             ) {
-                                Icon(
-                                    if (allShownSelected) Icons.Rounded.DoneAll else Icons.Rounded.Checklist,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (allShownSelected) "Batal pilih" else "Pilih semua")
+                                Text("Export CSV")
+                            }
+                            if (products.isNotEmpty()) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val shownSkus = products.map { it.sku }
+                                        if (allShownSelected) {
+                                            selectedSkus = selectedSkus.filterNot { it in shownSkus }
+                                            if (selectedSkus.isEmpty()) selectionMode = false
+                                        } else {
+                                            selectionMode = true
+                                            selectedSkus = (selectedSkus + shownSkus).distinct()
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("products_select_all_button"),
+                                ) {
+                                    Icon(
+                                        if (allShownSelected) Icons.Rounded.DoneAll else Icons.Rounded.Checklist,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (allShownSelected) "Batal pilih" else "Pilih semua")
+                                }
                             }
                         }
                     }
@@ -562,6 +683,53 @@ fun ProductsScreen(
                 },
             )
         }
+        AnimatedVisibility(
+            visible = activeSubTab == 1 && selectedUnmappedListings.isNotEmpty(),
+            enter = slideInVertically(
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                initialOffsetY = { it / 2 }
+            ) + fadeIn(),
+            exit = slideOutVertically(
+                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                targetOffsetY = { it / 2 }
+            ) + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 12.dp, end = 12.dp, bottom = LocalBottomBarInset.current + 8.dp)
+        ) {
+            BulkListingMappingDock(
+                selectedListings = selectedUnmappedListings,
+                allUnmappedSelected = allVisibleUnmappedSelected,
+                onSelectAllToggle = {
+                    selectedUnmappedListingIds = if (allVisibleUnmappedSelected) {
+                        selectedUnmappedListingIds.filterNot { it in visibleUnmappedIds }
+                    } else {
+                        (selectedUnmappedListingIds + visibleUnmappedIds).distinct()
+                    }
+                },
+                onOpenSkuPicker = { showBulkSingleSkuDialog = true },
+                onClear = {
+                    selectedUnmappedListingIds = emptyList()
+                    listingSelectionMode = false
+                },
+            )
+        }
+    }
+
+    if (showBulkSingleSkuDialog && selectedUnmappedListings.isNotEmpty()) {
+        val availableBySku = s.products.associate { it.sku to store.stockOf(it.sku).available }
+        BulkListingToSingleSkuDialog(
+            products = s.products,
+            selectedListings = selectedUnmappedListings,
+            availableBySku = availableBySku,
+            onDismiss = { showBulkSingleSkuDialog = false },
+            onConfirmMap = { chosenSku ->
+                onApplyBulkSingleSkuMapping(selectedUnmappedListings.map { it.id }.toSet(), chosenSku)
+                showBulkSingleSkuDialog = false
+                selectedUnmappedListingIds = emptyList()
+                listingSelectionMode = false
+            },
+        )
     }
 
     val picking = manualPickerListing
@@ -602,17 +770,19 @@ private fun ProductsSectionTabs(
     onSelectTab: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = isDarkTheme()
+    val trackColor = if (dark) scheme.surfaceVariant else androidx.compose.ui.graphics.Color(0xFFE5E5EA)
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = scheme.surfaceVariant.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, scheme.outlineVariant),
+        shape = RoundedCornerShape(14.dp),
+        color = trackColor,
+        border = BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             ProductsSectionTabItem(
                 label = "Produk SKU ($productCount)",
@@ -648,13 +818,15 @@ private fun ProductsSectionTabItem(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = isDarkTheme()
+    val thumbColor = if (dark) androidx.compose.ui.graphics.Color(0xFF3A3A3C) else scheme.surface
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) scheme.surface else scheme.surface.copy(alpha = 0f),
+        shape = RoundedCornerShape(11.dp),
+        color = if (selected) thumbColor else scheme.surface.copy(alpha = 0f),
         shadowElevation = if (selected) 2.dp else 0.dp,
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(11.dp))
             .clickable(onClick = onClick),
     ) {
         Row(
@@ -761,6 +933,74 @@ private fun BulkProductActionDock(
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(Icons.Rounded.Close, contentDescription = "Batalkan pilihan", tint = scheme.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BulkListingMappingDock(
+    selectedListings: List<Listing>,
+    allUnmappedSelected: Boolean,
+    onSelectAllToggle: () -> Unit,
+    onOpenSkuPicker: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = CardShape,
+        color = scheme.primaryContainer,
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.28f)),
+        shadowElevation = 10.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("bulk_listing_action_bar"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${selectedListings.size} listing dipilih",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer,
+                )
+                Text(
+                    selectedListings.take(2).joinToString(", ") { it.title } +
+                        if (selectedListings.size > 2) " +${selectedListings.size - 2} lainnya" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TextButton(
+                onClick = onSelectAllToggle,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(if (allUnmappedSelected) "Hapus" else "Semua")
+            }
+            Button(
+                onClick = onOpenSkuPicker,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("open_bulk_sku_mapping_picker_button"),
+            ) {
+                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Map ke SKU")
+            }
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = "Batalkan pilihan listing", tint = scheme.onPrimaryContainer)
             }
         }
     }

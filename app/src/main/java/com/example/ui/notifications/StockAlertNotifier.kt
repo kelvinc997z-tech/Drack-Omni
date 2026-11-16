@@ -19,6 +19,13 @@ import com.example.data.StockAlertDispatch
 object StockAlertNotifier {
     private const val CHANNEL_LOW_STOCK = "low_stock_alerts_v2"
     private const val CHANNEL_AGENT = "order_agent_updates_v2"
+    const val CHANNEL_FCM_LOW_STOCK = "fcm_low_stock_v1"
+    const val CHANNEL_FCM_NEW_ORDER = "fcm_new_orders_v1"
+
+    const val EXTRA_PUSH_NAV_TARGET = "drack_push_nav_target"
+    const val EXTRA_PUSH_SKU = "drack_push_sku"
+    const val NAV_TARGET_STOCK = "stock"
+    const val NAV_TARGET_ORDERS = "orders"
 
     fun hasNotificationPermission(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -55,6 +62,72 @@ object StockAlertNotifier {
                 }
             )
         }
+        if (nm.getNotificationChannel(CHANNEL_FCM_LOW_STOCK) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_FCM_LOW_STOCK,
+                    "FCM Push: Stok Menipis",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifikasi push real-time via Firebase Cloud Messaging saat stok produk menipis."
+                }
+            )
+        }
+        if (nm.getNotificationChannel(CHANNEL_FCM_NEW_ORDER) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_FCM_NEW_ORDER,
+                    "FCM Push: Pesanan Baru",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifikasi push real-time via Firebase Cloud Messaging saat ada pesanan marketplace baru."
+                }
+            )
+        }
+    }
+
+    fun showPushAlertNotification(
+        context: Context,
+        isLowStock: Boolean,
+        notificationKey: String,
+        title: String,
+        body: String,
+        sku: String? = null,
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val channelId = if (isLowStock) CHANNEL_FCM_LOW_STOCK else CHANNEL_FCM_NEW_ORDER
+        val navTarget = if (isLowStock) NAV_TARGET_STOCK else NAV_TARGET_ORDERS
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_PUSH_NAV_TARGET, navTarget)
+            if (!sku.isNullOrBlank()) {
+                putExtra(EXTRA_PUSH_SKU, sku)
+            }
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            notificationKey.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(if (isLowStock) android.R.drawable.ic_dialog_alert else android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(notificationKey.hashCode(), builder.build())
+            true
+        }.getOrDefault(false)
     }
 
     fun showLowStockNotification(context: Context, dispatch: StockAlertDispatch): Boolean {

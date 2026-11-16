@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -59,6 +60,8 @@ import com.example.data.Order
 import com.example.data.OrderStatus
 import com.example.ui.components.CardShape
 import com.example.ui.components.ChannelBadge
+import com.example.ui.components.ChannelSalesPieCard
+import com.example.ui.components.ChannelSalesSlice
 import com.example.ui.components.CodeText
 import com.example.ui.components.HeaderIconButton
 import com.example.ui.components.ScreenHeader
@@ -90,6 +93,8 @@ fun DashboardScreen(
     onPulled: (Int) -> Unit,
     analyticsState: PerformanceAnalyticsUiState = PerformanceAnalyticsUiState.Idle,
     onAnalyzePerformance: () -> Unit = {},
+    pushUnreadCount: Int = 0,
+    onOpenPushCenter: () -> Unit = {},
 ) {
     val s = store.state
     var activeView by rememberSaveable { mutableIntStateOf(0) }
@@ -110,6 +115,16 @@ fun DashboardScreen(
     val count = { st: OrderStatus -> s.orders.count { it.status == st } }
     val lowStock = s.products.map { it to store.stockOf(it.sku) }.filter { it.second.available <= s.lowStockThreshold }.sortedBy { it.second.available }
 
+    // Channel contribution share over the last 30 days.
+    val channelSalesSlices = Channel.entries.map { ch ->
+        val channelOrders = last30.filter { o -> store.storeOf(o)?.channel == ch }
+        ChannelSalesSlice(
+            channel = ch,
+            revenue = channelOrders.sumOf { it.subtotal },
+            orderCount = channelOrders.size,
+        )
+    }
+
     // Revenue per day per channel, last 14 days.
     val days = (13 downTo 0).map { today - it * day }
     val perDay = days.map { d ->
@@ -129,6 +144,13 @@ fun DashboardScreen(
                 title = "Dashboard",
                 subtitle = "${s.stores.size} toko terhubung · 30 hari terakhir",
                 actions = {
+                    HeaderIconButton(
+                        Icons.Rounded.NotificationsActive,
+                        contentDescription = "Push notification & riwayat alert real-time",
+                        onClick = onOpenPushCenter,
+                        badge = pushUnreadCount,
+                        active = pushUnreadCount > 0,
+                    )
                     HeaderIconButton(
                         Icons.Rounded.NotificationsNone,
                         contentDescription = "Notifikasi: $toProcess pesanan perlu diproses",
@@ -155,6 +177,7 @@ fun DashboardScreen(
         item {
             Button(
                 onClick = { onPulled(store.pullOrders()) },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 20.dp)
             ) {
@@ -193,6 +216,12 @@ fun DashboardScreen(
                 hint = "Omzet − HPP − biaya",
                 valueColor = successColor(),
                 icon = Icons.Rounded.Payments
+            )
+        }
+        item {
+            ChannelSalesPieCard(
+                slices = channelSalesSlices,
+                periodLabel = "30 hari terakhir",
             )
         }
         item {
@@ -240,29 +269,34 @@ fun DashboardScreen(
 
 @Composable
 private fun HeroCard(label: String, value: String, hint: String) {
-    // Same deep blue in both themes: white on #1D4ED8 is 6.7:1.
     val onHero = White
     Box(
         Modifier
             .fillMaxWidth()
             .clip(CardShape)
-            .background(Brush.linearGradient(listOf(Primary, PrimaryPressed)))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF0A84FF), Primary, PrimaryPressed)
+                )
+            )
             .padding(20.dp)
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = onHero, modifier = Modifier.weight(1f))
+                Text(label, style = MaterialTheme.typography.labelLarge, color = onHero.copy(alpha = 0.92f), modifier = Modifier.weight(1f))
                 Box(
-                    Modifier.size(36.dp).background(onHero.copy(alpha = 0.16f), CircleShape),
+                    Modifier
+                        .size(36.dp)
+                        .background(onHero.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = onHero, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(value, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Medium, color = onHero)
+            Text(value, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = onHero)
             Spacer(Modifier.height(4.dp))
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.9f))
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.88f))
         }
     }
 }
@@ -271,15 +305,15 @@ private fun HeroCard(label: String, value: String, hint: String) {
 private fun QueueTile(label: String, value: Int, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
             .clickable(onClickLabel = "Buka pesanan $label", onClick = onClick)
             .padding(12.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value.toString(), style = MaterialTheme.typography.headlineSmall, color = color, modifier = Modifier.weight(1f))
+            Text(value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.weight(1f))
             Icon(
                 Icons.AutoMirrored.Rounded.ArrowForward,
                 contentDescription = null,
