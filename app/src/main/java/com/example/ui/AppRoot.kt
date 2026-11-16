@@ -115,6 +115,10 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
     val skuMappingState by skuMappingViewModel.uiState.collectAsStateWithLifecycle()
     val skuMappingAutoApply by skuMappingViewModel.autoApplyHighConfidence.collectAsStateWithLifecycle()
     val skuMappingLogs by skuMappingViewModel.logs.collectAsStateWithLifecycle()
+    val skuMappingBatchProgress by skuMappingViewModel.batchProgress.collectAsStateWithLifecycle()
+    val skuSingleLoadingIds by skuMappingViewModel.singleLoadingIds.collectAsStateWithLifecycle()
+    val skuSuggestionsByListingId by skuMappingViewModel.suggestionsByListingId.collectAsStateWithLifecycle()
+    val skuSingleErrorsByListingId by skuMappingViewModel.singleErrorsByListingId.collectAsStateWithLifecycle()
 
     var userEmail by rememberSaveable { mutableStateOf(initialEmail) }
     var tab by rememberSaveable { mutableStateOf(Tab.DASHBOARD) }
@@ -264,6 +268,36 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
                                 store = store,
                                 onSelectProduct = { sku -> selectedProductSku = sku },
                                 onOpenSkuMappingAgent = { showSkuMappingSheet = true },
+                                autoApplyHighConfidence = skuMappingAutoApply,
+                                onToggleAutoApply = { skuMappingViewModel.setAutoApplyHighConfidence(it) },
+                                batchProgress = skuMappingBatchProgress,
+                                singleLoadingIds = skuSingleLoadingIds,
+                                suggestionsByListingId = skuSuggestionsByListingId,
+                                singleErrorsByListingId = skuSingleErrorsByListingId,
+                                onSuggestSingleMapping = { listing ->
+                                    skuMappingViewModel.suggestMappingForListing(
+                                        store = store,
+                                        listing = listing,
+                                        onCompleted = { sug ->
+                                            message("Saran AI untuk \"${listing.title}\": ${sug.suggestedSku ?: "Perlu tinjau"} (${sug.confidencePct}%)")
+                                        },
+                                        onError = { err -> message(err) },
+                                    )
+                                },
+                                onRunBatchMapping = {
+                                    skuMappingViewModel.runAgent(store) { log ->
+                                        if (log.autoMappedCount > 0) {
+                                            message("AI Mapping: ${log.autoMappedCount} listing otomatis terhubung & stok tersinkron")
+                                        } else {
+                                            message(log.summary)
+                                        }
+                                    }
+                                },
+                                onApplyListingMapping = { listingId, sku ->
+                                    if (skuMappingViewModel.applySingleMapping(store, listingId, sku)) {
+                                        message("Listing terhubung ke SKU $sku & stok tersinkron")
+                                    }
+                                },
                                 onMessage = message,
                             )
                             Tab.MORE -> MoreScreen(
@@ -330,6 +364,7 @@ fun AppRoot(webUrl: String, initialEmail: String? = null) {
             agentState = skuMappingState,
             autoApplyHighConfidence = skuMappingAutoApply,
             logs = skuMappingLogs,
+            batchProgress = skuMappingBatchProgress,
             onToggleAutoApply = { skuMappingViewModel.setAutoApplyHighConfidence(it) },
             onRunNow = {
                 skuMappingViewModel.runAgent(store) { log ->

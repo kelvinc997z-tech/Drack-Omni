@@ -6,15 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.Channel
 import com.example.data.ErpStore
 import com.example.data.Listing
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -27,6 +25,21 @@ enum class SkuMatchType(val label: String) {
     BUNDLE_PRIMARY("Bundling / Paket"),
     REVIEW_NEEDED("Perlu Tinjau"),
 }
+
+enum class ListingProcessingStatus {
+    QUEUED,
+    PROCESSING,
+    DONE,
+    ERROR,
+}
+
+data class BatchMappingProgress(
+    val processedCount: Int,
+    val totalCount: Int,
+    val currentListingId: String?,
+    val currentListingTitle: String?,
+    val statusByListing: Map<String, ListingProcessingStatus>,
+)
 
 data class SkuMappingSuggestion(
     val listingId: String,
@@ -82,11 +95,49 @@ object SkuMappingAgentService {
         )
     )
 
+    private val singleMappingSchema = Schema.obj(
+        properties = mapOf(
+            "suggestedSku" to Schema.string(description = "Kode SKU master persis dari katalog produk yang paling cocok dengan judul & atribut listing."),
+            "matchType" to Schema.enumeration(
+                values = listOf("EXACT_MATCH", "VARIANT_MATCH", "BUNDLE_PRIMARY", "REVIEW_NEEDED"),
+                description = "Jenis kecocokan antara judul/atribut listing dan SKU master."
+            ),
+            "confidencePct" to Schema.integer(description = "Tingkat kepercayaan kecocokan 0 sampai 100."),
+            "reason" to Schema.string(description = "Alasan singkat Bahasa Indonesia (maks 18 kata) membandingkan judul, harga, dan atribut varian/bundling."),
+        )
+    )
+
     private val models = LazyJsonModelPair(
         schema = mappingSchema,
         temperature = 0.2f,
         maxOutputTokens = 1200,
     )
+
+    private val singleModels = LazyJsonModelPair(
+        schema = singleMappingSchema,
+        temperature = 0.2f,
+        maxOutputTokens = 512,
+    )
+
+    suspend fun evaluateSingleListing(store: ErpStore, listing: Listing): SkuMappingSuggestion {
+        val prompt = buildSinglePrompt(store, listing)
+        val response = try {
+            withTimeout(60_000L) {
+                singleModels.activeModel().generateContent(prompt)
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Single SKU suggestion timed out for ${listing.id}", e)
+            throw IllegalStateException("Permintaan ke Gemini melewati batas waktu 60 detik. Pastikan model Flash-Lite aktif & coba lagi.", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Single SKU suggestion failed for ${listing.id}", e)
+            throw IllegalStateException(e.localizedMessage ?: "Gagal meminta saran mapping SKU ke Gemini.", e)
+        }
+
+        val jsonText = response.text ?: throw IllegalStateException("Gemini mengembalikan respons kosong.")
+        return parseSingleSuggestion(jsonText, store, listing)
+    }
 
     suspend fun evaluateUnmappedListings(store: ErpStore): Pair<String, List<SkuMappingSuggestion>> {
         val state = store.state
@@ -114,33 +165,71 @@ object SkuMappingAgentService {
         return parseSuggestions(jsonText, store, unmapped)
     }
 
+    private fun buildSinglePrompt(store: ErpStore, listing: Listing): String {
+        val state = store.state
+        val shop = state.stores.firstOrNull { it.id == listing.storeId }
+        val catalogLines = state.products.joinToString("\n") { p ->
+            val avail = store.stockOf(p.sku).available
+            "${p.sku}|${p.name}|${p.category}|Rp${p.price}|stok=$avail"
+        }
+
+        return buildString {
+            appendLine("AI Mapping SKU Drack Omni. Bandingkan judul, harga, channel & atribut listing terhadap katalog master:")
+            appendLine("Listing: id=${listing.id} | channel=${shop?.channel?.label ?: "Marketplace"} | toko=${shop?.name ?: listing.storeId} | judul=\"${listing.title}\" | harga=Rp${listing.price} | stok_toko=${listing.stock}")
+            appendLine("Aturan: pilih suggestedSku PERSIS dari katalog; EXACT_MATCH/VARIANT_MATCH (confidence>=85) bila judul & harga cocok; BUNDLE_PRIMARY (65-79) bila bundling multi-item; REVIEW_NEEDED jika ragu.")
+            appendLine("Katalog SKU Master:")
+            append(catalogLines)
+        }
+    }
+
     private fun buildPrompt(store: ErpStore, unmapped: List<Listing>): String {
         val state = store.state
         val catalogLines = state.products.joinToString("\n") { p ->
             val avail = store.stockOf(p.sku).available
-            "- sku=${p.sku} | nama=${p.name} | kategori=${p.category} | jual=Rp${p.price} | stok=$avail"
+            "${p.sku}|${p.name}|${p.category}|Rp${p.price}|stok=$avail"
         }
         val unmappedLines = unmapped.joinToString("\n") { l ->
             val shop = state.stores.firstOrNull { it.id == l.storeId }
-            "- listingId=${l.id} | channel=${shop?.channel?.label ?: "Marketplace"} | toko=${shop?.name ?: l.storeId} | judul=\"${l.title}\" | harga=Rp${l.price} | stok_toko=${l.stock}"
+            "${l.id}|${shop?.channel?.label ?: "Marketplace"}|${shop?.name ?: l.storeId}|\"${l.title}\"|Rp${l.price}|stok=${l.stock}"
         }
 
         return buildString {
-            appendLine("Anda adalah AI Agent untuk Mapping SKU e-commerce Drack Omni.")
-            appendLine("Tugas Anda: cocokkan setiap listing marketplace yang belum ter-mapping ke kode SKU master paling tepat dari katalog agar sinkronisasi stok berjalan akurat.")
-            appendLine()
-            appendLine("Aturan pencocokan:")
-            appendLine("1. Gunakan kode sku PERSIS seperti di katalog produk.")
-            appendLine("2. Jika judul listing sangat mirip nama produk dan harga wajar (selisih <15%), berikan matchType EXACT_MATCH atau VARIANT_MATCH dengan confidencePct >= 85.")
-            appendLine("3. Jika listing berupa paket/bundling multi-produk (misal [BUNDLING] isi 2), petakan ke SKU komponen utama yang paling relevan dengan matchType BUNDLE_PRIMARY dan confidencePct 65-79 agar seller meninjau alokasi stok bundling.")
-            appendLine("4. Berikan alasan singkat Bahasa Indonesia untuk setiap rekomendasi.")
-            appendLine()
+            appendLine("AI Agent Mapping SKU Drack Omni: cocokkan listing belum ter-mapping ke kode SKU master katalog berdasarkan judul, harga & atribut.")
+            appendLine("Aturan: gunakan kode sku PERSIS; EXACT_MATCH/VARIANT_MATCH (>=85) bila mirip & selisih harga wajar; BUNDLE_PRIMARY (65-79) bila paket bundling; alasan singkat Bahasa Indonesia.")
             appendLine("Katalog SKU Master:")
             appendLine(catalogLines)
-            appendLine()
-            appendLine("Daftar Listing Belum Ter-mapping:")
+            appendLine("Listing Belum Ter-mapping:")
             append(unmappedLines)
         }
+    }
+
+    private fun parseSingleSuggestion(
+        jsonText: String,
+        store: ErpStore,
+        listing: Listing,
+    ): SkuMappingSuggestion {
+        val root = JSONObject(jsonText)
+        val productBySku = store.state.products.associateBy { it.sku }
+        val rawSku = root.optString("suggestedSku").trim()
+        val matchedProduct = productBySku[rawSku]
+        val matchType = runCatching {
+            SkuMatchType.valueOf(root.optString("matchType", "REVIEW_NEEDED"))
+        }.getOrDefault(SkuMatchType.REVIEW_NEEDED)
+        val confidence = root.optInt("confidencePct", if (matchedProduct != null) 75 else 30).coerceIn(0, 100)
+        val shop = store.state.stores.firstOrNull { it.id == listing.storeId }
+        return SkuMappingSuggestion(
+            listingId = listing.id,
+            listingTitle = listing.title,
+            listingPrice = listing.price,
+            channel = shop?.channel,
+            storeName = shop?.name ?: "-",
+            suggestedSku = matchedProduct?.sku,
+            suggestedProductName = matchedProduct?.name,
+            matchType = if (matchedProduct == null) SkuMatchType.REVIEW_NEEDED else matchType,
+            confidencePct = if (matchedProduct == null) 0 else confidence,
+            reason = root.optString("reason").ifBlank { "Rekomendasi berbasis kesamaan judul, harga, dan atribut katalog." },
+            applied = false,
+        )
     }
 
     private fun parseSuggestions(
@@ -204,80 +293,162 @@ class SkuMappingAgentViewModel : ViewModel() {
     private val _logs = MutableStateFlow<List<SkuMappingRunLog>>(emptyList())
     val logs: StateFlow<List<SkuMappingRunLog>> = _logs.asStateFlow()
 
+    private val _batchProgress = MutableStateFlow<BatchMappingProgress?>(null)
+    val batchProgress: StateFlow<BatchMappingProgress?> = _batchProgress.asStateFlow()
+
+    private val _singleLoadingIds = MutableStateFlow<Set<String>>(emptySet())
+    val singleLoadingIds: StateFlow<Set<String>> = _singleLoadingIds.asStateFlow()
+
+    private val _suggestionsByListingId = MutableStateFlow<Map<String, SkuMappingSuggestion>>(emptyMap())
+    val suggestionsByListingId: StateFlow<Map<String, SkuMappingSuggestion>> = _suggestionsByListingId.asStateFlow()
+
+    private val _singleErrorsByListingId = MutableStateFlow<Map<String, String>>(emptyMap())
+    val singleErrorsByListingId: StateFlow<Map<String, String>> = _singleErrorsByListingId.asStateFlow()
+
     fun setAutoApplyHighConfidence(enabled: Boolean) {
         _autoApplyHighConfidence.value = enabled
+    }
+
+    fun suggestMappingForListing(
+        store: ErpStore,
+        listing: Listing,
+        onCompleted: (SkuMappingSuggestion) -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
+        if (listing.id in _singleLoadingIds.value || _batchProgress.value != null) return
+        viewModelScope.launch {
+            _singleLoadingIds.update { it + listing.id }
+            _singleErrorsByListingId.update { it - listing.id }
+            try {
+                val suggestion = SkuMappingAgentService.evaluateSingleListing(store, listing)
+                _suggestionsByListingId.update { it + (listing.id to suggestion) }
+                onCompleted(suggestion)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: "Gagal menyarankan mapping SKU via Gemini."
+                Log.e(TAG, "Single listing suggestion failed", e)
+                _singleErrorsByListingId.update { it + (listing.id to msg) }
+                onError(msg)
+            } finally {
+                _singleLoadingIds.update { it - listing.id }
+            }
+        }
     }
 
     fun runAgent(
         store: ErpStore,
         onCompleted: (SkuMappingRunLog) -> Unit = {},
     ) {
-        if (_uiState.value is SkuMappingAgentUiState.Running) return
+        if (_uiState.value is SkuMappingAgentUiState.Running || _batchProgress.value != null) return
         viewModelScope.launch {
-            try {
-                _uiState.value = SkuMappingAgentUiState.Running("Memindai listing yang belum ter-mapping...")
-                val unmapped = store.state.listings.filter { it.sku == null }
-                if (unmapped.isEmpty()) {
-                    val emptyLog = SkuMappingRunLog(
-                        id = "mp_${System.nanoTime()}",
-                        runAt = System.currentTimeMillis(),
-                        summary = "Semua listing marketplace saat ini sudah terhubung ke SKU master dan tersinkron.",
-                        analyzedCount = 0,
-                        autoMappedCount = 0,
-                        reviewNeededCount = 0,
-                        suggestions = emptyList(),
-                    )
-                    _logs.value = (listOf(emptyLog) + _logs.value).take(15)
-                    _uiState.value = SkuMappingAgentUiState.Success(emptyLog)
-                    onCompleted(emptyLog)
-                    return@launch
-                }
-
-                _uiState.value = SkuMappingAgentUiState.Running("AI Agent Gemini mencocokkan ${unmapped.size} listing ke katalog SKU...")
-                val (summary, rawSuggestions) = SkuMappingAgentService.evaluateUnmappedListings(store)
-
-                _uiState.value = SkuMappingAgentUiState.Running("Menerapkan mapping terpercaya & sinkronisasi stok...")
-                val autoApply = _autoApplyHighConfidence.value
-                val toApply = if (autoApply) {
-                    rawSuggestions.mapNotNull { s ->
-                        val sku = s.suggestedSku
-                        if (sku != null && s.confidencePct >= 80 && s.matchType != SkuMatchType.REVIEW_NEEDED) {
-                            s.listingId to sku
-                        } else null
-                    }.toMap()
-                } else {
-                    emptyMap()
-                }
-
-                if (toApply.isNotEmpty()) {
-                    store.mapListingsBatch(toApply)
-                }
-
-                val finalSuggestions = rawSuggestions.map { s ->
-                    s.copy(applied = s.listingId in toApply)
-                }
-                val autoCount = finalSuggestions.count { it.applied }
-                val reviewCount = finalSuggestions.count { !it.applied }
-
-                val log = SkuMappingRunLog(
+            val unmapped = store.state.listings.filter { it.sku == null }
+            if (unmapped.isEmpty()) {
+                val emptyLog = SkuMappingRunLog(
                     id = "mp_${System.nanoTime()}",
                     runAt = System.currentTimeMillis(),
-                    summary = summary,
-                    analyzedCount = unmapped.size,
-                    autoMappedCount = autoCount,
-                    reviewNeededCount = reviewCount,
-                    suggestions = finalSuggestions,
+                    summary = "Semua listing marketplace saat ini sudah terhubung ke SKU master dan tersinkron.",
+                    analyzedCount = 0,
+                    autoMappedCount = 0,
+                    reviewNeededCount = 0,
+                    suggestions = emptyList(),
                 )
-                _logs.value = (listOf(log) + _logs.value).take(15)
-                _uiState.value = SkuMappingAgentUiState.Success(log)
-                onCompleted(log)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "SKU Mapping agent failed", e)
-                _uiState.value = SkuMappingAgentUiState.Error(
-                    e.localizedMessage ?: "Gagal menjalankan AI Agent Mapping SKU."
-                )
+                _logs.value = (listOf(emptyLog) + _logs.value).take(15)
+                _uiState.value = SkuMappingAgentUiState.Success(emptyLog)
+                onCompleted(emptyLog)
+                return@launch
+            }
+
+            val autoApply = _autoApplyHighConfidence.value
+            val statusMap = unmapped.associate { it.id to ListingProcessingStatus.QUEUED }.toMutableMap()
+            _batchProgress.value = BatchMappingProgress(
+                processedCount = 0,
+                totalCount = unmapped.size,
+                currentListingId = unmapped.first().id,
+                currentListingTitle = unmapped.first().title,
+                statusByListing = statusMap.toMap(),
+            )
+            _singleErrorsByListingId.update { current -> current - unmapped.map { it.id }.toSet() }
+
+            val collectedSuggestions = mutableListOf<SkuMappingSuggestion>()
+            var lastError: String? = null
+
+            try {
+                unmapped.forEachIndexed { index, listing ->
+                    statusMap[listing.id] = ListingProcessingStatus.PROCESSING
+                    _batchProgress.value = BatchMappingProgress(
+                        processedCount = index,
+                        totalCount = unmapped.size,
+                        currentListingId = listing.id,
+                        currentListingTitle = listing.title,
+                        statusByListing = statusMap.toMap(),
+                    )
+                    _uiState.value = SkuMappingAgentUiState.Running(
+                        "Memproses ${index + 1}/${unmapped.size}: ${listing.title}"
+                    )
+
+                    try {
+                        val raw = SkuMappingAgentService.evaluateSingleListing(store, listing)
+                        val sku = raw.suggestedSku
+                        val shouldApply = autoApply &&
+                            sku != null &&
+                            raw.confidencePct >= 80 &&
+                            raw.matchType != SkuMatchType.REVIEW_NEEDED
+
+                        val finalSuggestion = if (shouldApply && store.mapListingToSku(listing.id, sku!!)) {
+                            raw.copy(applied = true)
+                        } else {
+                            raw
+                        }
+
+                        collectedSuggestions += finalSuggestion
+                        _suggestionsByListingId.update { it + (listing.id to finalSuggestion) }
+                        statusMap[listing.id] = ListingProcessingStatus.DONE
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val errMsg = e.localizedMessage ?: "Gagal memproses listing."
+                        lastError = errMsg
+                        Log.e(TAG, "Batch item failed for ${listing.id}", e)
+                        statusMap[listing.id] = ListingProcessingStatus.ERROR
+                        _singleErrorsByListingId.update { it + (listing.id to errMsg) }
+                    }
+
+                    _batchProgress.value = BatchMappingProgress(
+                        processedCount = index + 1,
+                        totalCount = unmapped.size,
+                        currentListingId = if (index + 1 < unmapped.size) unmapped[index + 1].id else null,
+                        currentListingTitle = if (index + 1 < unmapped.size) unmapped[index + 1].title else null,
+                        statusByListing = statusMap.toMap(),
+                    )
+                }
+
+                if (collectedSuggestions.isEmpty() && lastError != null) {
+                    _uiState.value = SkuMappingAgentUiState.Error(lastError!!)
+                } else {
+                    val autoCount = collectedSuggestions.count { it.applied }
+                    val reviewCount = collectedSuggestions.count { !it.applied }
+                    val failCount = statusMap.values.count { it == ListingProcessingStatus.ERROR }
+                    val summary = buildString {
+                        append("Selesai memindai ${unmapped.size} listing: $autoCount auto-mapped, $reviewCount siap ditinjau")
+                        if (failCount > 0) append(", $failCount gagal")
+                        append(".")
+                    }
+                    val log = SkuMappingRunLog(
+                        id = "mp_${System.nanoTime()}",
+                        runAt = System.currentTimeMillis(),
+                        summary = summary,
+                        analyzedCount = unmapped.size,
+                        autoMappedCount = autoCount,
+                        reviewNeededCount = reviewCount,
+                        suggestions = collectedSuggestions,
+                    )
+                    _logs.value = (listOf(log) + _logs.value).take(15)
+                    _uiState.value = SkuMappingAgentUiState.Success(log)
+                    onCompleted(log)
+                }
+            } finally {
+                _batchProgress.value = null
             }
         }
     }
@@ -286,6 +457,33 @@ class SkuMappingAgentViewModel : ViewModel() {
         val ok = store.mapListingToSku(listingId, sku)
         if (!ok) return false
         val productName = store.state.products.firstOrNull { it.sku == sku }?.name
+        val listing = store.state.listings.firstOrNull { it.id == listingId }
+        val shop = listing?.let { l -> store.state.stores.firstOrNull { it.id == l.storeId } }
+
+        _suggestionsByListingId.update { current ->
+            val existing = current[listingId]
+            val updated = existing?.copy(
+                suggestedSku = sku,
+                suggestedProductName = productName,
+                applied = true,
+            ) ?: if (listing != null) {
+                SkuMappingSuggestion(
+                    listingId = listingId,
+                    listingTitle = listing.title,
+                    listingPrice = listing.price,
+                    channel = shop?.channel,
+                    storeName = shop?.name ?: "-",
+                    suggestedSku = sku,
+                    suggestedProductName = productName,
+                    matchType = SkuMatchType.EXACT_MATCH,
+                    confidencePct = 100,
+                    reason = "Diterapkan secara manual ke SKU master.",
+                    applied = true,
+                )
+            } else null
+            if (updated != null) current + (listingId to updated) else current
+        }
+
         _logs.value = _logs.value.map { log ->
             val updated = log.suggestions.map { s ->
                 if (s.listingId == listingId) {
@@ -314,6 +512,11 @@ class SkuMappingAgentViewModel : ViewModel() {
         if (pending.isEmpty()) return 0
         val count = store.mapListingsBatch(pending)
         if (count > 0) {
+            _suggestionsByListingId.update { current ->
+                current.mapValues { (id, sug) ->
+                    if (id in pending) sug.copy(applied = true) else sug
+                }
+            }
             _logs.value = _logs.value.map { log ->
                 if (log.id != logId) log
                 else log.copy(suggestions = log.suggestions.map { s -> if (s.listingId in pending) s.copy(applied = true) else s })

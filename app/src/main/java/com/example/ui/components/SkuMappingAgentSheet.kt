@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ai.BatchMappingProgress
 import com.example.ai.SkuMappingAgentUiState
 import com.example.ai.SkuMappingRunLog
 import com.example.ai.SkuMappingSuggestion
@@ -82,6 +83,7 @@ fun SkuMappingAgentSheet(
     agentState: SkuMappingAgentUiState,
     autoApplyHighConfidence: Boolean,
     logs: List<SkuMappingRunLog>,
+    batchProgress: BatchMappingProgress? = null,
     onToggleAutoApply: (Boolean) -> Unit,
     onRunNow: () -> Unit,
     onApplySingle: (listingId: String, sku: String) -> Unit,
@@ -231,11 +233,14 @@ fun SkuMappingAgentSheet(
             }
 
             AnimatedVisibility(
-                visible = running != null,
+                visible = running != null || batchProgress != null,
                 enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
                 exit = shrinkVertically(spring(stiffness = Spring.StiffnessMedium)) + fadeOut(),
             ) {
-                MappingProgressStepper(running?.phaseLabel.orEmpty())
+                MappingProgressStepper(
+                    phaseLabel = running?.phaseLabel.orEmpty(),
+                    batchProgress = batchProgress,
+                )
             }
 
             if (agentState is SkuMappingAgentUiState.Error) {
@@ -523,12 +528,21 @@ private fun MappingStatChip(
 }
 
 @Composable
-private fun MappingProgressStepper(phaseLabel: String) {
+private fun MappingProgressStepper(
+    phaseLabel: String,
+    batchProgress: BatchMappingProgress? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val stepIndex = when {
-        phaseLabel.contains("Menerapkan", ignoreCase = true) -> 2
-        phaseLabel.contains("Gemini", ignoreCase = true) -> 1
+        phaseLabel.contains("Menerapkan", ignoreCase = true) ||
+            (batchProgress != null && batchProgress.processedCount >= batchProgress.totalCount) -> 2
+        phaseLabel.contains("Memproses", ignoreCase = true) || batchProgress != null -> 1
         else -> 0
+    }
+    val progressValue = if (batchProgress != null && batchProgress.totalCount > 0) {
+        (batchProgress.processedCount.toFloat() / batchProgress.totalCount.toFloat()).coerceIn(0.08f, 1f)
+    } else {
+        (stepIndex + 1) / 3f
     }
     val steps = listOf("Pindai Listing", "Cocokkan SKU", "Sinkron Stok")
     Surface(
@@ -538,8 +552,27 @@ private fun MappingProgressStepper(phaseLabel: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (batchProgress != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        batchProgress.currentListingTitle ?: "Menyelesaikan...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "${batchProgress.processedCount}/${batchProgress.totalCount}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
             LinearProgressIndicator(
-                progress = { (stepIndex + 1) / 3f },
+                progress = { progressValue },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
