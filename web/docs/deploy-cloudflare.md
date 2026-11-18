@@ -48,6 +48,9 @@ Hubungkan repo sekali di dashboard: **Workers & Pages** → **drack-omni** → *
 | Deploy command | `npx wrangler d1 migrations apply drack-omni --remote && npx opennextjs-cloudflare deploy` |
 | Non-production branch deploy command | `npx wrangler versions upload` |
 | Build variables | `NODE_VERSION` = `22`, `NEXT_TELEMETRY_DISABLED` = `1` |
+| Build watch paths → Include | `web/*` (supaya perubahan aplikasi Android tidak memicu build website) |
+
+> Jangan biarkan nilai bawaan Cloudflare (Build command kosong, Deploy command `npx wrangler deploy`, Root directory `/`): root repo berisi project Android, jadi build akan gagal dan Worker tidak pernah menerima kode website. Build pertama baru berjalan saat ada push setelah pengaturan disimpan.
 
 Setelah itu setiap push ke `main` yang mengubah `web/` akan di-build dan di-deploy oleh Cloudflare. Kalau token build bawaan tidak punya izin D1 (deploy gagal di langkah migrasi), jalankan migrasi manual (lihat [Perintah manual](#perintah-manual)) dan pakai deploy command `npx opennextjs-cloudflare deploy` saja.
 
