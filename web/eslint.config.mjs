@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // cPanel package built by scripts/package-cpanel.mjs
+    "dist/**",
   ]),
 ]);
 

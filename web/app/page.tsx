@@ -11,7 +11,7 @@ const DESCRIPTION =
   "ERP omnichannel untuk seller marketplace Indonesia. Pesanan dari semua toko dalam satu antrean, stok multi-gudang yang tersinkron otomatis ke setiap listing, label pengiriman, picking list, dan laporan laba per toko.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://seller.drack.site"),
+  metadataBase: new URL("https://drack.online"),
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/" },

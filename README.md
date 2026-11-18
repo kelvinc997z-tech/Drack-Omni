@@ -33,7 +33,7 @@ Sama seperti versi web Drack Omni:
 
 ## Versi web
 
-Menu **Lainnya → Buka versi web** membuka `https://seller.drack.site` di dalam aplikasi (WebView, dengan cetak label lewat dialog cetak Android dan export CSV ke folder Download). Website harus sudah online. Ganti alamatnya di `base_url` pada `app/src/main/res/values/strings.xml`.
+Menu **Lainnya → Buka versi web** membuka `https://drack.online` di dalam aplikasi (WebView, dengan cetak label lewat dialog cetak Android dan export CSV ke folder Download). Website harus sudah online. Ganti alamatnya di `base_url` pada `app/src/main/res/values/strings.xml`.
 
 ## Struktur kode
 

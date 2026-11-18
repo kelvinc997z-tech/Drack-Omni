@@ -6,6 +6,9 @@ import type { NextConfig } from "next";
 const root = path.resolve(__dirname);
 
 const nextConfig: NextConfig = {
+  // Self-contained server (.next/standalone/server.js) for cPanel "Setup Node.js App"
+  // hosting, where the app runs without node_modules. See docs/deploy-cpanel.md.
+  output: "standalone",
   turbopack: { root },
   outputFileTracingRoot: root,
 };

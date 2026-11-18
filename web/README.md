@@ -49,6 +49,10 @@ Semua halaman aplikasi (`/dashboard`, `/orders`, dst.) butuh login. Pilihan akun
 
 Production wajib `AUTH_SECRET` (min. 32 karakter). Daftar lengkap env var ada di [`.env.example`](.env.example).
 
+## Deploy ke cPanel (drack.online)
+
+Website berjalan di hosting cPanel lewat **Setup Node.js App**. GitHub Actions mem-build paket server mandiri (`npm run build:cpanel` → `dist/cpanel`, startup file `server.js`) dan meng-upload-nya lewat FTPS. Langkah lengkap: [docs/deploy-cpanel.md](docs/deploy-cpanel.md).
+
 ## Google AI Studio
 
 Repo ini bisa di-import ke Google AI Studio (mode Build → Import from GitHub). Lihat [docs/google-ai-studio.md](docs/google-ai-studio.md).

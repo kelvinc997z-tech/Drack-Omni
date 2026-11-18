@@ -1,0 +1,66 @@
+name: Web – build & deploy to cPanel
+
+# Builds the Drack Omni web app (web/) as a standalone Node server and, when the
+# FTP secrets are set, uploads it to the cPanel Node.js app and restarts it.
+# Setup: web/docs/deploy-cpanel.md
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/deploy-web-cpanel.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web-cpanel
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: |
+          npx vitest run
+          npx tsc --noEmit
+          npx eslint .
+
+      - name: Build cPanel package
+        run: npm run build:cpanel
+
+      - name: Upload package as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: drack-omni-web-cpanel
+          path: web/dist/cpanel
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Deploy to cPanel over FTP
+        if: env.FTP_SERVER != ''
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: web/dist/cpanel/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          # Uploading tmp/restart.txt makes Passenger restart the app.
+          exclude: |
+            **/.git*
+            **/.git*/**

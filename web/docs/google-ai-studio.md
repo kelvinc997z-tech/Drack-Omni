@@ -22,7 +22,7 @@ AI Studio akan meminta env var yang dipakai kode. Lihat daftar lengkap di [`.env
 | `AUTH_SECRET` | String acak minimal 32 karakter (wajib di production) |
 | `ADMIN_EMAIL` | Email untuk login ke dashboard |
 | `ADMIN_PASSWORD` | Password login, minimal 10 karakter |
-| `APP_URL` | URL publik aplikasi (mis. `https://seller.drack.site`) |
+| `APP_URL` | URL publik aplikasi (mis. `https://drack.online`) |
 
 Untuk sekadar mencoba, `ALLOW_DEMO_LOGIN=1` mengaktifkan akun demo `demo@drack.site` / `demo12345`, tapi hanya selama `ADMIN_EMAIL` belum diisi. Jangan dipakai untuk data asli.
 

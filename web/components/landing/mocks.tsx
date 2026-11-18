@@ -125,7 +125,7 @@ export function OrdersMock() {
     <div aria-hidden className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm select-none">
       {/* Address strip: the real domain, so the picture reads as this product. */}
       <div className="flex items-center gap-3 border-b border-border bg-surface-2 px-3 py-2">
-        <span className="code truncate rounded-full bg-surface px-3 py-0.5 text-muted">seller.drack.site/orders</span>
+        <span className="code truncate rounded-full bg-surface px-3 py-0.5 text-muted">drack.online/orders</span>
       </div>
 
       <div className="flex">
