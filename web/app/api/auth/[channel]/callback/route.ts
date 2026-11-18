@@ -4,6 +4,7 @@ import { getAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { addLiveStore } from "@/lib/erp";
 import { adapters, MARKETPLACE_MODE } from "@/lib/marketplaces";
+import { mutate } from "@/lib/store/snapshot";
 import type { Channel } from "@/lib/types";
 
 /** OAuth redirect target. Shopee sends ?code&shop_id, TikTok sends ?code&state. */
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
   if (!code) return new Response("Kode otorisasi tidak ada", { status: 400 });
   try {
     const t = await adapters[channel as Channel].exchangeCode(code, q.get("shop_id") ?? undefined);
-    addLiveStore({ channel: channel as Channel, ...t });
+    await mutate(() => addLiveStore({ channel: channel as Channel, ...t }));
   } catch (e) {
     return new Response(`Gagal menghubungkan toko: ${(e as Error).message}`, { status: 502 });
   }

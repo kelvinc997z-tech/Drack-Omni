@@ -12,6 +12,7 @@ import type { PackCounts } from "@/lib/fulfilment/packing";
 import * as returns from "@/lib/fulfilment/returns";
 import * as waves from "@/lib/fulfilment/waves-server";
 import type { ManualSalesChannel, PaymentStatus, ReturnCondition, TagColor } from "@/lib/types";
+import { loadSnapshot, mutate } from "@/lib/store/snapshot";
 import type { ActionResult } from "./actions";
 
 // Same contract as app/actions.ts: every action verifies the session and the role permission before touching data.
@@ -22,8 +23,10 @@ type Out = string | { message: string; href?: string };
 
 async function run(perm: Permission, fn: (s: Session) => Promise<Out> | Out): Promise<Result> {
   try {
-    const { session: s } = await assertPermission(perm);
-    const out = await fn(s);
+    const out = await mutate(async () => {
+      const { session: s } = await assertPermission(perm);
+      return fn(s);
+    });
     revalidatePath("/", "layout");
     return typeof out === "string" ? { ok: true, message: out } : { ok: true, ...out };
   } catch (e) {
@@ -192,6 +195,7 @@ export async function deleteWaveAction(_: ActionResult, f: FormData) {
 export async function lookupPackOrderAction(code: string): Promise<{ ok: boolean; message: string; order?: PackOrder }> {
   try {
     await assertPermission("orders.process");
+    await loadSnapshot();
     const r = lookupPackOrder(String(code));
     return r.order ? { ok: true, message: `Pesanan ${r.order.externalOrderId}`, order: r.order } : { ok: false, message: r.error ?? "Tidak ditemukan" };
   } catch (e) {

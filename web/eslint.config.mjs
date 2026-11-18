@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // cPanel package built by scripts/package-cpanel.mjs
     "dist/**",
+    // Cloudflare build output and local Wrangler state
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 

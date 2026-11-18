@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { can, normalizeRole, ROLE_LABEL, type Permission, type Role } from "./roles";
 import { assertSession, getSession, requireSession, type Session } from "./session";
+import { loadSnapshot } from "../store/snapshot";
 import { demoLoginEnabled, envAdmin, loadUsers } from "./users";
 
 export type Access = { session: Session; role: Role };
@@ -28,6 +29,7 @@ export function resolveRole(session: Session): Role | null {
 export async function getAccess(): Promise<Access | null> {
   const session = await getSession();
   if (!session) return null;
+  await loadSnapshot(["users"]);
   const role = resolveRole(session);
   return role ? { session, role } : null;
 }
@@ -35,6 +37,7 @@ export async function getAccess(): Promise<Access | null> {
 /** For server actions and route handlers: throws when signed out, deactivated, or not allowed. */
 export async function assertPermission(perm?: Permission): Promise<Access> {
   const session = await assertSession();
+  await loadSnapshot(["users"]);
   const role = resolveRole(session);
   if (!role) throw new Error("Akun Anda dinonaktifkan. Hubungi Owner toko.");
   if (perm && !can(role, perm)) throw new Error(`Akses ditolak: peran ${ROLE_LABEL[role]} tidak boleh melakukan aksi ini`);
@@ -44,6 +47,7 @@ export async function assertPermission(perm?: Permission): Promise<Access> {
 /** For pages and layouts: login when signed out, sign-out when deactivated, the forbidden page when not allowed. */
 export async function requireAccess(perm?: Permission): Promise<Access> {
   const session = await requireSession();
+  await loadSnapshot(["users"]);
   const role = resolveRole(session);
   if (!role) redirect("/logout?reason=nonaktif");
   if (perm && !can(role, perm)) redirect(`/akses-ditolak?perlu=${encodeURIComponent(perm)}`);

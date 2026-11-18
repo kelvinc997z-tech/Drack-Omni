@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { normalizeRole } from "@/lib/auth/roles";
 import { authenticate, loadUsers } from "@/lib/auth/users";
+import { loadSnapshot } from "@/lib/store/snapshot";
 
 export type LoginState = { error?: string; email?: string } | null;
 
@@ -31,7 +32,14 @@ export async function loginAction(_: LoginState, f: FormData): Promise<LoginStat
     return { error: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil((rec.until - now) / 60000)} menit.`, email };
   }
 
-  const user = authenticate(email, password);
+  await loadSnapshot(["users"]);
+  let user: ReturnType<typeof authenticate>;
+  try {
+    user = authenticate(email, password);
+  } catch (e) {
+    // e.g. ADMIN_PASSWORD shorter than 10 characters
+    return { error: (e as Error).message, email };
+  }
   if (!user) {
     const cur = rec && rec.until > now ? rec : { count: 0, until: now + WINDOW_MS };
     cur.count++;

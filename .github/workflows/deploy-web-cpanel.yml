@@ -3,11 +3,11 @@ name: Web – build & deploy to cPanel
 # Builds the Drack Omni web app (web/) as a standalone Node server and, when the
 # FTP secrets are set, uploads it to the cPanel Node.js app and restarts it.
 # Setup: web/docs/deploy-cpanel.md
+#
+# Manual only (Actions tab > Run workflow): production now runs on Cloudflare Workers, deployed by
+# Cloudflare Workers Builds on every push to main (web/docs/deploy-cloudflare.md).
 
 on:
-  push:
-    branches: [main]
-    paths: ["web/**", ".github/workflows/deploy-web-cpanel.yml"]
   workflow_dispatch:
 
 concurrency:

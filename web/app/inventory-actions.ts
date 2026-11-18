@@ -9,14 +9,17 @@ import * as catalog from "@/lib/inventory/catalog";
 import { setBins } from "@/lib/inventory/locations";
 import * as po from "@/lib/inventory/purchasing";
 import * as so from "@/lib/inventory/stocktake";
+import { mutate } from "@/lib/store/snapshot";
 
 // Server actions for variants, bundles, purchasing, stocktake and bin locations.
 // Same contract as app/actions.ts: every action checks the session and role first.
 
 async function run(perm: Permission, fn: () => Promise<string> | string): Promise<ActionResult> {
   try {
-    await assertPermission(perm);
-    const message = await fn();
+    const message = await mutate(async () => {
+      await assertPermission(perm);
+      return fn();
+    });
     revalidatePath("/", "layout");
     return { ok: true, message };
   } catch (e) {

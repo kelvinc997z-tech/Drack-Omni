@@ -46,3 +46,8 @@ next-env.d.ts
 
 # cPanel package
 /dist/
+
+# Cloudflare (OpenNext build output, local Wrangler/D1 state, local secrets)
+/.open-next/
+/.wrangler/
+.dev.vars*

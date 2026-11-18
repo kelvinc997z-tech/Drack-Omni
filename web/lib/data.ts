@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { requireAccess } from "./auth/access";
 import { permissionForPath } from "./auth/roles";
 import { readDB } from "./db";
+import { loadSnapshot } from "./store/snapshot";
 
 /** Request header set by proxy.ts with the requested pathname (overwrites any client value). */
 export const PATH_HEADER = "x-drack-path";
@@ -18,6 +19,7 @@ export const PATH_HEADER = "x-drack-path";
  */
 export async function getDB() {
   await connection();
+  await loadSnapshot();
   const path = (await headers()).get(PATH_HEADER);
   await requireAccess((path && permissionForPath(path)) || undefined);
   return readDB();

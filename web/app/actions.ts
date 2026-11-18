@@ -5,6 +5,7 @@ import { assertPermission } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
 import { resetDB } from "@/lib/db";
 import * as erp from "@/lib/erp";
+import { mutate } from "@/lib/store/snapshot";
 import type { Channel, OrderStatus } from "@/lib/types";
 
 // Every action goes through run(), which verifies the session first:
@@ -15,8 +16,11 @@ export type ActionResult = { ok: boolean; message: string } | null;
 async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
   try {
     // Signed in and not deactivated; actions of protected areas also call need(perm) first.
-    await assertPermission();
-    const message = await fn();
+    // mutate(): on Cloudflare D1, loads fresh data and saves the changes (lib/store/snapshot.ts).
+    const message = await mutate(async () => {
+      await assertPermission();
+      return fn();
+    });
     revalidatePath("/", "layout");
     return { ok: true, message };
   } catch (e) {

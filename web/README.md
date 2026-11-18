@@ -48,15 +48,28 @@ Semua halaman aplikasi (`/dashboard`, `/orders`, dst.) butuh login. Pilihan akun
 
 - **Development:** akun demo `demo@drack.site` / `demo12345` (otomatis nonaktif setelah ada akun Owner asli; akun staf tidak mematikannya).
 - **VPS:** `npm run user:add -- email@kamu.com passwordkamu "Nama"` (disimpan di `data/users.json`, hash scrypt).
-- **Cloud Run / Google AI Studio:** set `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
+- **Cloudflare / Cloud Run / Google AI Studio:** set `ADMIN_EMAIL` dan `ADMIN_PASSWORD` (di Cloudflare sebagai secret, lihat [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md)).
 
 Akun demo, akun `ADMIN_EMAIL` dan akun dari `npm run user:add` berperan **Owner**. Owner membuat akun staf (Admin, Gudang, CS), mengubah peran dan menonaktifkan akun di halaman **Pengguna**; perubahan berlaku di permintaan berikutnya tanpa login ulang.
 
 Production wajib `AUTH_SECRET` (min. 32 karakter). Daftar lengkap env var ada di [`.env.example`](.env.example).
 
-## Deploy ke cPanel (drack.online)
+## Deploy ke Cloudflare Workers (drack.online)
 
-Website berjalan di hosting cPanel lewat **Setup Node.js App**. GitHub Actions mem-build paket server mandiri (`npm run build:cpanel` → `dist/cpanel`, startup file `server.js`) dan meng-upload-nya lewat FTPS. Langkah lengkap: [docs/deploy-cpanel.md](docs/deploy-cpanel.md).
+Produksi berjalan di **Cloudflare Workers** (adapter `@opennextjs/cloudflare`) dengan data di **Cloudflare D1**. Cloudflare Workers Builds mem-build dan men-deploy setiap push ke `main`. Langkah lengkap, password admin, domain, backup dan batasan: [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md).
+
+```
+npm run cf:build     # build Worker ke .open-next/
+npm run cf:preview   # jalankan di runtime Workers lokal + D1 lokal
+npm run cf:deploy    # build + deploy (butuh wrangler login)
+npm run cf:migrate   # terapkan migrations/ ke D1 remote
+```
+
+Tanpa binding D1 (dev, test, cPanel) aplikasi tetap memakai file `data/*.json`.
+
+## Deploy ke cPanel (alternatif)
+
+Paket server mandiri untuk **Setup Node.js App** di cPanel: `npm run build:cpanel` → `dist/cpanel` (startup file `server.js`). Workflow GitHub Actions-nya sekarang hanya dijalankan manual. Langkah lengkap: [docs/deploy-cpanel.md](docs/deploy-cpanel.md).
 
 ## Google AI Studio
 
@@ -106,7 +119,9 @@ app/                 halaman (dashboard, orders, products, listings, inventory, 
 app/actions.ts       server actions (semua mutasi)
 app/api/             OAuth callback & cron sync
 lib/erp.ts           logika bisnis: stok, reservasi, sinkron, pesanan
-lib/db.ts            penyimpanan JSON
+lib/db.ts            penyimpanan JSON (file, atau snapshot D1 di Cloudflare)
+lib/store/           backend Cloudflare D1: snapshot per request, mutate() + optimistic concurrency
+migrations/          skema D1
 lib/seed.ts          data contoh
 lib/marketplaces/    adapter Shopee & TikTok Shop/Tokopedia
 components/          komponen UI
@@ -115,7 +130,7 @@ components/          komponen UI
 ## Sebelum dipakai produksi
 
 - Login saat ini satu peran (semua user bisa semua aksi). Tambahkan peran/izin per user dan multi-tenant sebelum dipakai banyak seller.
-- Ganti penyimpanan JSON dengan database (PostgreSQL/MySQL via Prisma/Drizzle). File JSON hanya aman untuk satu instance dan tidak jalan di hosting dengan filesystem read-only seperti Vercel.
+- Pecah dokumen JSON menjadi tabel per entitas (D1/PostgreSQL). Di Cloudflare seluruh data masih satu dokumen gzip per baris D1 (batas ~2 MB, lihat docs/deploy-cloudflare.md); di cPanel file JSON hanya aman untuk satu server.
 - Simpan token OAuth toko secara terenkripsi dan tambahkan refresh token otomatis.
 - Pakai webhook/push notification marketplace selain polling cron.
 - Salin listing ke marketplace asli belum didukung (butuh mapping kategori & atribut per marketplace).

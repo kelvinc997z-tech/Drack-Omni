@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 import { pullOrders, syncStock } from "@/lib/erp";
+import { mutate } from "@/lib/store/snapshot";
 
 /**
  * Periodic sync: pull orders from every store, then push stock.
@@ -10,8 +11,7 @@ import { pullOrders, syncStock } from "@/lib/erp";
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
-  const orders = await pullOrders();
-  const stock = await syncStock();
+  const { orders, stock } = await mutate(async () => ({ orders: await pullOrders(), stock: await syncStock() }));
   return Response.json({ ok: true, orders, stockUpdates: stock.length, failed: stock.filter((s) => !s.ok).length });
 }
 

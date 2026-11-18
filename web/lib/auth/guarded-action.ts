@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { assertPermission, type Access } from "./access";
+import { mutate } from "../store/snapshot";
 import type { Permission } from "./roles";
 
 export type GuardedResult = { ok: boolean; message: string; id?: string } | null;
@@ -11,8 +12,8 @@ export type GuardedResult = { ok: boolean; message: string; id?: string } | null
  */
 export async function guarded(perm: Permission, fn: (access: Access) => Promise<string | { message: string; id?: string }> | string | { message: string; id?: string }): Promise<GuardedResult> {
   try {
-    const access = await assertPermission(perm);
-    const r = await fn(access);
+    // mutate(): on Cloudflare D1, loads fresh data and saves the changes (lib/store/snapshot.ts).
+    const r = await mutate(async () => fn(await assertPermission(perm)));
     revalidatePath("/", "layout");
     return typeof r === "string" ? { ok: true, message: r } : { ok: true, ...r };
   } catch (e) {

@@ -1,7 +1,8 @@
 import { PackageCheck, ReceiptText, Warehouse } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { demoLoginEnabled, DEMO_USER } from "@/lib/auth/users";
+import { demoLoginEnabled, DEMO_USER, loginSetupProblem } from "@/lib/auth/users";
+import { loadSnapshot } from "@/lib/store/snapshot";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Masuk | Drack Omni" };
@@ -14,7 +15,9 @@ const POINTS = [
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string }> }) {
   const { next, reason } = await searchParams;
-  const demo = demoLoginEnabled();
+  await loadSnapshot(["users"]);
+  const setupProblem = loginSetupProblem();
+  const demo = !setupProblem && demoLoginEnabled();
   return (
     <main className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section aria-hidden className="relative m-4 hidden flex-col justify-between overflow-hidden rounded-[28px] bg-rail p-10 text-white lg:flex">
@@ -53,6 +56,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="mt-1.5 text-sm text-muted">Kelola pesanan dan stok Shopee, TikTok Shop & Tokopedia.</p>
             {reason === "nonaktif" && (
               <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-xs text-danger">Akun Anda dinonaktifkan oleh Owner toko. Hubungi Owner untuk mengaktifkan kembali.</p>
+            )}
+            {setupProblem && (
+              <p role="alert" className="mt-4 rounded-lg bg-warning-soft p-3 text-xs text-warning">{setupProblem}</p>
             )}
             <LoginForm next={next ?? "/dashboard"} />
             {demo && (

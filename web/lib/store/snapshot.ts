@@ -1,0 +1,166 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { buildSeed } from "../seed";
+import { d1Store, type D1Like, type DocKey, type DocStore } from "./d1";
+
+/**
+ * Request-scoped snapshot of the stored documents, for hosts without a persistent disk (Cloudflare D1).
+ *
+ * The business logic reads and writes synchronously (readDB/writeDB in lib/db.ts, loadUsers/saveUsers
+ * in lib/auth/users.ts). On D1 every entry point first loads the documents asynchronously into a scope
+ * that lives as long as the request (`loadSnapshot`), and every mutation runs inside `mutate`, which
+ * saves the changed documents at the end with optimistic concurrency (version column) and re-runs the
+ * mutation once when another request saved in between.
+ *
+ * Without a D1 binding (next dev, tests, cPanel) there is no remote store: every function here is a
+ * pass-through and lib/db.ts keeps using the JSON files.
+ */
+
+type Doc = { value: unknown; version: number; dirty: boolean };
+type Scope = { docs: Map<DocKey, Doc>; writable: boolean };
+
+const ALL: DocKey[] = ["db", "users"];
+const SEEDS: Record<DocKey, () => unknown> = { db: buildSeed, users: () => [] };
+
+export const CONFLICT_MESSAGE = "Data baru saja diubah oleh pengguna lain. Muat ulang halaman lalu coba lagi.";
+
+// Shared through globalThis so duplicated module copies (route bundles) still see one scope.
+const SCOPE_ALS = Symbol.for("drack-omni.snapshot-scope");
+const REQUEST_SCOPES = Symbol.for("drack-omni.request-scopes");
+const g = globalThis as unknown as Record<symbol, unknown>;
+const als = (g[SCOPE_ALS] ??= new AsyncLocalStorage<Scope>()) as AsyncLocalStorage<Scope>;
+/** On Cloudflare, scopes keyed by the per-request context object the adapter creates for each fetch. */
+const requestScopes = (g[REQUEST_SCOPES] ??= new WeakMap<object, Scope>()) as WeakMap<object, Scope>;
+
+let storeOverride: DocStore | null | undefined;
+
+/** Tests: use this store instead of the D1 binding (null = file mode). */
+export function setRemoteStoreForTests(store: DocStore | null | undefined) {
+  storeOverride = store;
+}
+
+function cloudflareContext(): { env?: Record<string, unknown> } | null {
+  try {
+    return getCloudflareContext() as unknown as { env?: Record<string, unknown> };
+  } catch {
+    // Not running in the Workers runtime (next dev, next start, tests).
+    return null;
+  }
+}
+
+/** The D1 document store when running on Cloudflare with the DB binding, else null (file backend). */
+export function remoteStore(): DocStore | null {
+  if (storeOverride !== undefined) return storeOverride;
+  const db = cloudflareContext()?.env?.DB as D1Like | undefined;
+  return db ? d1Store(db) : null;
+}
+
+export function usesRemoteStore() {
+  return remoteStore() !== null;
+}
+
+function currentScope(): Scope | null {
+  const own = als.getStore();
+  if (own) return own;
+  const ctx = cloudflareContext();
+  if (!ctx) return null;
+  let s = requestScopes.get(ctx);
+  if (!s) requestScopes.set(ctx, (s = { docs: new Map(), writable: false }));
+  return s;
+}
+
+/** Run `fn` in a fresh scope (tests, scripts; on Cloudflare each request already has one). */
+export function withScope<T>(fn: () => T): T {
+  return als.run({ docs: new Map(), writable: false }, fn);
+}
+
+async function fill(store: DocStore, scope: Scope, keys: DocKey[]) {
+  let found = await store.load(keys);
+  const missing = keys.filter((k) => !found.has(k));
+  if (missing.length) {
+    // First run on an empty database: seed, then read back whatever won the race.
+    for (const k of missing) await store.insertIfMissing(k, SEEDS[k]());
+    found = new Map([...found, ...(await store.load(missing))]);
+  }
+  for (const k of keys) {
+    const d = found.get(k);
+    if (!d) throw new Error(`Dokumen "${k}" tidak ada di D1 setelah seeding`);
+    scope.docs.set(k, { value: d.value, version: d.version, dirty: false });
+  }
+}
+
+/**
+ * Load the documents for this request (no-op when already loaded, or on the file backend).
+ * Call at every entry point before any sync read: getDB(), lib/auth/access.ts, login, route handlers.
+ */
+export async function loadSnapshot(keys: DocKey[] = ALL) {
+  const store = remoteStore();
+  if (!store) return;
+  const scope = currentScope();
+  if (!scope) throw new Error("loadSnapshot() dipanggil di luar request");
+  const need = keys.filter((k) => !scope.docs.has(k));
+  if (need.length) await fill(store, scope, need);
+}
+
+/** Sync access to a loaded document; undefined on the file backend. Throws when the entry point forgot loadSnapshot(). */
+export function snapshotDoc<T>(key: DocKey): { value: T } | undefined {
+  if (!remoteStore()) return undefined;
+  const doc = currentScope()?.docs.get(key);
+  if (!doc) throw new Error(`Data "${key}" dibaca sebelum dimuat: entry point ini belum memanggil loadSnapshot() / mutate() (lib/store/snapshot.ts)`);
+  return doc as { value: T };
+}
+
+/** Record a change to a loaded document; only allowed inside mutate(). */
+export function markDirty(key: DocKey, value?: unknown) {
+  const scope = currentScope();
+  const doc = scope?.docs.get(key);
+  if (!scope || !doc) throw new Error(`Data "${key}" diubah sebelum dimuat`);
+  if (!scope.writable) throw new Error(`Data "${key}" diubah di luar mutate(): perubahan ini tidak akan tersimpan (lib/store/snapshot.ts)`);
+  if (value !== undefined) doc.value = value;
+  doc.dirty = true;
+}
+
+/** Drop the loaded documents (after a failed mutation left a half-changed copy in memory). */
+export function discardSnapshot() {
+  currentScope()?.docs.clear();
+}
+
+/**
+ * Run a mutation against fresh documents and save what it changed. On a version conflict the
+ * mutation runs once more on reloaded data; a second conflict throws CONFLICT_MESSAGE.
+ * Nothing is saved when `fn` throws. Pass-through on the file backend (writeDB locks the file itself).
+ *
+ * `fn` may run twice, so side effects outside the documents (marketplace API calls) should be idempotent.
+ */
+export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
+  const store = remoteStore();
+  if (!store) return fn();
+  const scope = currentScope();
+  if (!scope) throw new Error("mutate() dipanggil di luar request");
+  if (scope.writable) return fn();
+  for (let attempt = 0; ; attempt++) {
+    scope.docs.clear();
+    await fill(store, scope, ALL);
+    scope.writable = true;
+    let result: T;
+    try {
+      result = await fn();
+    } catch (e) {
+      scope.docs.clear();
+      throw e;
+    } finally {
+      scope.writable = false;
+    }
+    const dirty = [...scope.docs].filter(([, d]) => d.dirty);
+    if (!dirty.length) return result;
+    if (await store.save(dirty.map(([key, d]) => ({ key, value: d.value, expectedVersion: d.version })))) {
+      for (const [, d] of dirty) {
+        d.version++;
+        d.dirty = false;
+      }
+      return result;
+    }
+    scope.docs.clear();
+    if (attempt >= 1) throw new Error(CONFLICT_MESSAGE);
+  }
+}

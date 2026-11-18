@@ -9,27 +9,33 @@
     "lint": "eslint",
     "test": "vitest run",
     "user:add": "node scripts/add-user.mjs",
-    "build:cpanel": "next build && node scripts/package-cpanel.mjs"
+    "build:cpanel": "next build && node scripts/package-cpanel.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:migrate": "wrangler d1 migrations apply drack-omni --remote"
   },
   "dependencies": {
     "jose": "^6.2.17",
     "lucide-react": "^1.72.0",
-    "next": "16.2.0",
+    "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.17",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9",
-    "eslint-config-next": "16.2.0",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.164.0"
   },
   "engines": {
     "node": ">=20.9.0"

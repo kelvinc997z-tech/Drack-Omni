@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { markDirty, snapshotDoc } from "../store/snapshot";
 import { normalizeRole, type Role } from "./roles";
 
 /**
@@ -35,6 +36,7 @@ export function loadUsers(): User[] {
 }
 
 export function saveUsers(users: User[]) {
+  if (snapshotDoc<User[]>("users")) return markDirty("users", users);
   fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(USERS_FILE), { recursive: true });
   const tmp = `${USERS_FILE}.${process.pid}.tmp`;
   fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
@@ -42,6 +44,9 @@ export function saveUsers(users: User[]) {
 }
 
 function load(): User[] {
+  const snap = snapshotDoc<User[]>("users");
+  // A copy, like a fresh file read: callers mutate the array and then call saveUsers().
+  if (snap) return structuredClone(snap.value);
   try {
     return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ USERS_FILE, "utf8")) as User[];
   } catch {
@@ -76,8 +81,23 @@ export function demoLoginEnabled() {
   return !load().some((u) => u.active !== false && normalizeRole(u.role) === "owner") && !envAdmin() && (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_LOGIN === "1");
 }
 
+/**
+ * Why nobody can sign in yet, or null when someone can: no env admin, no active account in the user
+ * store and the demo account off (production). Shown on /login instead of a bare "wrong password".
+ */
+export function loginSetupProblem(): string | null {
+  try {
+    if (demoLoginEnabled() || envAdmin() || load().some((u) => u.active !== false)) return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return "Akun admin belum dikonfigurasi. Pemilik toko perlu mengisi secret ADMIN_PASSWORD (dan ADMIN_EMAIL) di pengaturan server, lalu muat ulang halaman ini.";
+}
+
 // Unknown emails still pay the scrypt cost, so response time doesn't reveal which emails exist.
-const DUMMY_HASH = hashPassword(crypto.randomBytes(8).toString("hex"));
+// Computed on first use, not at module load (keeps Worker cold starts cheap).
+let dummyHash: string | undefined;
+const DUMMY_HASH = () => (dummyHash ??= hashPassword(crypto.randomBytes(8).toString("hex")));
 
 export function authenticate(email: string, password: string): PublicUser | null {
   const e = email.trim().toLowerCase();
@@ -89,7 +109,7 @@ export function authenticate(email: string, password: string): PublicUser | null
     return safeEqualText(password, admin.password) ? { id: "env-admin", email: admin.email, name: admin.name, createdAt: new Date(0).toISOString() } : null;
   }
   const user = load().find((u) => u.email === e);
-  const ok = verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+  const ok = verifyPassword(password, user?.passwordHash ?? DUMMY_HASH());
   if (!user || !ok || user.active === false) return null;
   return { id: user.id, email: user.email, name: user.name, createdAt: user.createdAt };
 }

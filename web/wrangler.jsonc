@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Drack Omni web app on Cloudflare Workers via @opennextjs/cloudflare. Setup: docs/deploy-cloudflare.md
+  "name": "drack-omni",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  // Custom domains: drack.online and www.drack.online still have A/AAAA/CNAME records pointing at the
+  // old host (Hostinger). Once those are deleted in the DNS tab, uncomment and deploy; Cloudflare then
+  // creates the DNS records and certificates itself. See docs/deploy-cloudflare.md, "Domain".
+  // "routes": [
+  //   { "pattern": "drack.online", "custom_domain": true },
+  //   { "pattern": "www.drack.online", "custom_domain": true }
+  // ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "drack-omni",
+      "database_id": "cf97ca37-31cc-4dad-8833-13fd5c341be5",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Secrets (not here): AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD; optionally CRON_SECRET and marketplace keys.
+  "vars": {
+    "APP_URL": "https://drack.online",
+    "NODE_ENV": "production",
+    "MARKETPLACE_MODE": "demo"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

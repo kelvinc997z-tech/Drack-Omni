@@ -92,6 +92,17 @@ Yang menghalangi produksi: tidak ada identitas/tenant, penyimpanan tidak transak
 
 ---
 
+### 1.5 Pembaruan November 2026: Cloudflare Workers + D1
+
+Bagian 1.1 sampai 1.4 menggambarkan commit `c4cf2e1`. Sekarang produksi berjalan di Cloudflare Workers (`@opennextjs/cloudflare`, `wrangler.jsonc`) dan penyimpanan punya dua backend yang dipilih otomatis:
+
+| Backend | Kapan | Cara kerja |
+| --- | --- | --- |
+| File JSON (`lib/db.ts`) | Tanpa binding `DB`: `next dev`, test, cPanel | Seperti dulu: file `data/db.json`/`users.json`, lock lintas proses. |
+| D1 (`lib/store/`) | Di Worker dengan binding `DB` | Satu baris per dokumen (`db`, `users`) di tabel `documents`, JSON gzip. Snapshot dimuat per request (`loadSnapshot()` di `getDB()`, `lib/auth/access.ts`, login, route handler); `readDB()`/`writeDB()` tetap sinkron atas snapshot itu. Mutasi lewat `mutate()` (semua wrapper action, cron, callback OAuth): muat segar, jalankan, simpan dalam satu `batch()` dengan `version = version + 1`; trigger `documents_version_check` membatalkan penulis yang basi, lalu aksi diulang sekali. `readDB()` tanpa snapshot dan `writeDB()` di luar `mutate()` melempar error, bukan diam-diam salah. |
+
+Batasnya: satu baris D1 ~2 MB (data demo ~32 KB gzip; penyimpanan ditolak di atas ~1,9 MB) dan setiap aksi menulis ulang seluruh dokumen. Jalur ke tabel sebenarnya: pindahkan entitas satu per satu dari dokumen ke tabel D1 mengikuti skema bagian 2.2 (mulai dari `orders`/`order_items` dan `stock`, yang paling cepat tumbuh), dengan repository async per entitas; `mutate()` tetap menjadi batas transaksi (D1 `batch()`) sampai semua entitas pindah. Detail operasional: [deploy-cloudflare.md](deploy-cloudflare.md).
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context

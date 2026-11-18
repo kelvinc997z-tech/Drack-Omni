@@ -2,9 +2,13 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "./seed";
+import { discardSnapshot, markDirty, snapshotDoc } from "./store/snapshot";
 import type { DB } from "./types";
 
 /**
+ * On Cloudflare (D1 binding present) readDB/writeDB work on the request's snapshot instead of the
+ * file: see lib/store/snapshot.ts. Everything below about files applies to the file backend only.
+ *
  * Minimal JSON-file database. Fine for one small shop on one server (VPS or cPanel);
  * swap for Postgres/MySQL (e.g. via Prisma or Drizzle) when traffic or team size grows.
  */
@@ -111,7 +115,7 @@ function withLock<T>(fn: () => T): T {
 
 /** Read-only snapshot. */
 export function readDB(): DB {
-  return load();
+  return snapshotDoc<DB>("db")?.value ?? load();
 }
 
 /**
@@ -119,6 +123,17 @@ export function readDB(): DB {
  * the DB is re-read under the lock so concurrent writers don't overwrite each other.
  */
 export function writeDB<T>(fn: (db: DB) => T): T {
+  const snap = snapshotDoc<DB>("db");
+  if (snap) {
+    markDirty("db");
+    try {
+      return fn(snap.value);
+    } catch (e) {
+      // The snapshot may be half-changed; mutate() reloads it and saves nothing.
+      discardSnapshot();
+      throw e;
+    }
+  }
   return withLock(() => {
     const db = load();
     try {
@@ -135,6 +150,7 @@ export function writeDB<T>(fn: (db: DB) => T): T {
 }
 
 export function resetDB() {
+  if (snapshotDoc<DB>("db")) return markDirty("db", buildSeed());
   withLock(() => {
     cache = buildSeed();
     persist(cache);
@@ -145,5 +161,5 @@ let idCounter = 0;
 export function newId(prefix: string) {
   idCounter = (idCounter + 1) % 1000;
   // pid + random suffix keep ids unique when several processes (Passenger workers) create records in the same ms.
-  return `${prefix}_${Date.now().toString(36)}${idCounter.toString(36)}${process.pid.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}_${Date.now().toString(36)}${idCounter.toString(36)}${(process.pid ?? 0).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
