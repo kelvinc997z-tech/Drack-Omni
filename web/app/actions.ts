@@ -29,8 +29,10 @@ const need = (perm: Permission) => assertPermission(perm);
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function int(f: FormData, k: string, { min = 0 } = {}) {
-  const n = Number(f.get(k));
-  if (!Number.isFinite(n) || !Number.isInteger(n) || n < min) throw new Error(`Nilai "${k}" tidak valid`);
+  const raw = String(f.get(k) ?? "").trim();
+  const n = Number(raw);
+  // An empty field must not read as 0 (a blank "set" adjustment would wipe the stock).
+  if (raw === "" || !Number.isSafeInteger(n) || n < min) throw new Error(`Nilai "${k}" tidak valid`);
   return n;
 }
 

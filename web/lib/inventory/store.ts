@@ -1,3 +1,4 @@
+import { dayKey } from "../format";
 import type { BinLocation, DB, PurchaseOrder, Stocktake, Supplier, VariantGroup } from "../types";
 
 // Inventory & purchasing collections are optional in DB so db.json files written
@@ -16,7 +17,8 @@ export function list<K extends "variantGroups" | "suppliers" | "purchaseOrders" 
 
 /** Next human-facing document number, e.g. PO-2611-0007 (prefix-yymm-seq). */
 export function nextNumber(existing: string[], prefix: string, now = new Date()) {
-  const ym = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
+  // Month in Asia/Jakarta, like every other date in the app (the server may run in UTC).
+  const ym = dayKey(now).slice(2, 7).replace("-", "");
   const head = `${prefix}-${ym}-`;
   const max = existing.filter((n) => n.startsWith(head)).reduce((m, n) => Math.max(m, Number(n.slice(head.length)) || 0), 0);
   return `${head}${String(max + 1).padStart(4, "0")}`;

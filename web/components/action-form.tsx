@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import { useActionState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionResult } from "@/app/actions";
@@ -8,23 +8,28 @@ import { toast } from "./toaster";
 
 type Action = (prev: ActionResult, f: FormData) => Promise<ActionResult>;
 
-/** Form bound to a server action; the result is shown as a toast. */
+/**
+ * Form bound to a server action; the result is shown as a toast. With `inlineError`, a failed
+ * result is also shown inside the form, next to the fields, until the next submit.
+ */
 export function ActionForm({
   action,
   children,
   className,
   confirm,
   id,
+  inlineError = false,
 }: {
   action: Action;
   children: ReactNode;
   className?: string;
   confirm?: string;
   id?: string;
+  inlineError?: boolean;
 }) {
   // Wrap the server action so the toast is raised when it resolves, even if this form unmounts
   // because the revalidated page no longer contains it.
-  const [, formAction] = useActionState(async (prev: ActionResult, f: FormData) => {
+  const [state, formAction] = useActionState(async (prev: ActionResult, f: FormData) => {
     const r = await action(prev, f);
     if (r) toast(r.ok, r.message);
     return r;
@@ -40,6 +45,12 @@ export function ActionForm({
       }}
     >
       {children}
+      {inlineError && state && !state.ok && (
+        <p role="alert" className="col-span-full flex w-full basis-full items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }

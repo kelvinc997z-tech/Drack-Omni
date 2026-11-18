@@ -32,6 +32,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
             </div>
             <button className="btn-soft">Cari</button>
           </form>
+          {!q && <p className="-mt-2 px-4 pb-4 text-xs text-muted md:px-5 md:pb-5">Scan resi dari paket yang kembali, atau ketik no. pesanan. Hanya pesanan Dalam Pengiriman atau Selesai yang bisa diretur.</p>}
           {q && hits.length === 0 && <Empty icon={<Undo2 aria-hidden />} title="Pesanan tidak ditemukan">Retur hanya bisa dibuat untuk pesanan berstatus Dalam Pengiriman atau Selesai.</Empty>}
           {hits.length > 0 && (
             <ul className="divide-y divide-border border-t border-border">

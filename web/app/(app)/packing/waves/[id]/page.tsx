@@ -64,7 +64,7 @@ export default async function WaveDetailPage({ params }: { params: Promise<{ id:
                               <ActionForm action={togglePickLineAction}>
                                 <input type="hidden" name="id" value={w.id} />
                                 <input type="hidden" name="key" value={l.key} />
-                                <button type="submit" aria-pressed={done} aria-label={`${done ? "Batal tandai" : "Tandai"} ${l.sku ?? l.name} sudah diambil`} className={`grid size-11 place-items-center rounded-full border-2 md:size-9 ${done ? "border-success bg-success text-white" : "border-border-strong text-transparent hover:border-primary"}`}>
+                                <button type="submit" aria-pressed={done} aria-label={`${done ? "Batal tandai" : "Tandai"} ${l.sku ?? l.name} sudah diambil`} className={`grid size-11 place-items-center rounded-full border-2 ${done ? "border-success bg-success text-white" : "border-border-strong text-transparent hover:border-primary"}`}>
                                   <CircleCheck aria-hidden className="size-4" />
                                 </button>
                               </ActionForm>

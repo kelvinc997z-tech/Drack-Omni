@@ -119,13 +119,13 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
                 }}
                 placeholder="Ketik nama, SKU, atau scan lalu Enter"
                 autoComplete="off"
-                className="input w-full pl-10"
+                className="input w-full pl-10 md:min-h-12 md:text-base"
               />
             </div>
           </div>
           <div className="w-full sm:w-auto">
             <label htmlFor="pos-wh" className="label">Outlet / gudang</label>
-            <select id="pos-wh" value={warehouseId} onChange={(e) => changeWarehouse(e.target.value)} className="input w-full sm:w-56">
+            <select id="pos-wh" value={warehouseId} onChange={(e) => changeWarehouse(e.target.value)} className="input w-full sm:w-56 md:min-h-12">
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
               ))}
@@ -167,7 +167,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
         )}
       </section>
 
-      <form action={formAction} className="card flex min-w-0 flex-col self-start lg:sticky lg:top-4" aria-label="Keranjang">
+      <form id="pos-cart" action={formAction} className="card flex min-w-0 scroll-mt-4 flex-col self-start lg:sticky lg:top-4" aria-label="Keranjang">
         <input type="hidden" name="warehouseId" value={warehouseId} />
         <input type="hidden" name="lines" value={JSON.stringify(cart)} />
         <input type="hidden" name="payment" value={payment} />
@@ -182,7 +182,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
               <CircleCheck aria-hidden className="size-4" /> Transaksi selesai: {rupiah(done.total)}
             </p>
             {done.change > 0 && <p className="mt-1">Kembalian {rupiah(done.change)}</p>}
-            <Link href={`/pos/receipt/${done.id}`} className="btn btn-sm mt-2">
+            <Link href={`/pos/receipt/${done.id}`} className="btn mt-2 md:min-h-11">
               <Printer aria-hidden className="size-4" /> Cetak struk
             </Link>
           </div>
@@ -202,7 +202,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
                   <p className="text-xs text-muted tabular-nums">{rupiah(l.product.price)} × {l.qty} = {rupiah(l.product.price * l.qty)}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button type="button" className="btn btn-icon" onClick={() => setQty(l.sku, l.qty - 1)} aria-label={`Kurangi ${l.product.name}`}>
+                  <button type="button" className="btn btn-icon md:min-h-11 md:min-w-11" onClick={() => setQty(l.sku, l.qty - 1)} aria-label={`Kurangi ${l.product.name}`}>
                     <Minus aria-hidden className="size-4" />
                   </button>
                   <input
@@ -212,12 +212,12 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
                     value={l.qty}
                     onChange={(e) => setQty(l.sku, Math.floor(Number(e.target.value) || 0))}
                     aria-label={`Jumlah ${l.product.name}`}
-                    className="input w-14 px-1 text-center tabular-nums"
+                    className="input w-14 px-1 text-center tabular-nums md:min-h-11"
                   />
-                  <button type="button" className="btn btn-icon" onClick={() => setQty(l.sku, l.qty + 1)} disabled={l.qty >= stockOf(l.sku)} aria-label={`Tambah ${l.product.name}`}>
+                  <button type="button" className="btn btn-icon md:min-h-11 md:min-w-11" onClick={() => setQty(l.sku, l.qty + 1)} disabled={l.qty >= stockOf(l.sku)} aria-label={`Tambah ${l.product.name}`}>
                     <Plus aria-hidden className="size-4" />
                   </button>
-                  <button type="button" className="btn-ghost btn-icon" onClick={() => setQty(l.sku, 0)} aria-label={`Hapus ${l.product.name}`}>
+                  <button type="button" className="btn-ghost btn-icon md:min-h-11 md:min-w-11" onClick={() => setQty(l.sku, 0)} aria-label={`Hapus ${l.product.name}`}>
                     <Trash2 aria-hidden className="size-4" />
                   </button>
                 </div>
@@ -230,11 +230,11 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="pos-disc" className="label">Diskon (Rp)</label>
-              <input id="pos-disc" name="discount" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d]/g, ""))} placeholder="0" className="input w-full" />
+              <input id="pos-disc" name="discount" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d]/g, ""))} placeholder="0" className="input w-full md:min-h-11" />
             </div>
             <div>
               <label htmlFor="pos-cust" className="label">Pelanggan (opsional)</label>
-              <input id="pos-cust" name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={60} placeholder="Pelanggan umum" className="input w-full" />
+              <input id="pos-cust" name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={60} placeholder="Pelanggan umum" className="input w-full md:min-h-11" />
             </div>
           </div>
 
@@ -252,10 +252,10 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
           {payment === "cash" && (
             <div>
               <label htmlFor="pos-cash" className="label">Uang diterima (Rp)</label>
-              <input id="pos-cash" name="cashReceived" inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(totals.total)} className="input w-full" />
+              <input id="pos-cash" name="cashReceived" inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(totals.total)} className="input w-full md:min-h-11" />
               <div className="mt-2 flex flex-wrap gap-2">
                 {[totals.total, 50000, 100000, 200000].filter((v, i, a) => v > 0 && v >= totals.total && a.indexOf(v) === i).map((v) => (
-                  <button key={v} type="button" className="btn-soft btn-sm" onClick={() => setCash(String(v))}>
+                  <button key={v} type="button" className="btn-soft min-h-11 md:min-h-11" onClick={() => setCash(String(v))}>
                     {v === totals.total ? "Uang pas" : rupiah(v)}
                   </button>
                 ))}
@@ -276,12 +276,26 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
           </dl>
           <PayButton disabled={lines.length === 0 || cashShort} total={totals.total} />
           {lines.length > 0 && (
-            <button type="button" className="btn-ghost w-full" onClick={reset}>
+            <button type="button" className="btn-ghost w-full md:min-h-11" onClick={reset}>
               Kosongkan keranjang
             </button>
           )}
         </div>
       </form>
+
+      {/* Phones and portrait tablets: the cart sits below the product grid, so keep the total in reach. */}
+      {lines.length > 0 && (
+        <a
+          href="#pos-cart"
+          className="no-print fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex min-h-14 items-center justify-between gap-3 rounded-full bg-primary pr-2 pl-5 text-on-primary shadow-lg md:right-6 md:bottom-6 md:left-[120px] lg:hidden"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <ShoppingBasket aria-hidden className="size-5" />
+            {number(lines.reduce((a, l) => a + l.qty, 0))} barang
+          </span>
+          <span className="rounded-full bg-on-primary/15 px-4 py-2 text-base font-semibold tabular-nums">{rupiah(totals.total)}</span>
+        </a>
+      )}
     </div>
   );
 }

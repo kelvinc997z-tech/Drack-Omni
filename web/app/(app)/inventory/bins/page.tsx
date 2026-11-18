@@ -22,9 +22,8 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader
-        title="Lokasi rak"
+        title="Rak gudang"
         subtitle="Kode rak/bin per SKU per gudang, misalnya A-01-03 (lorong-rak-tingkat). Picking list diurutkan berdasarkan kode ini."
-        back={{ href: "/inventory", label: "Stok & Gudang" }}
       />
       <nav aria-label="Pilih gudang" className="mb-4 overflow-x-auto">
         <ul className="seg">
@@ -42,7 +41,7 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
           {rows.length === 0 ? (
             <Empty title="Belum ada produk">Tambahkan produk di halaman Produk.</Empty>
           ) : (
-            <ActionForm action={saveBinsAction}>
+            <ActionForm action={saveBinsAction} inlineError>
               <input type="hidden" name="warehouseId" value={wh.id} />
               <div className="overflow-x-auto">
                 <table className="table">

@@ -1,10 +1,12 @@
 import { jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
+import { PATH_PERMISSION } from "@/lib/auth/roles";
 import { authSecret, SESSION_COOKIE } from "@/lib/auth/secret";
 
 // Optimistic check (cookie signature only). Pages, actions and route handlers re-check via lib/auth/session,
 // and role permissions via lib/auth/access (not here: the cookie's role can be stale after a role change).
-const PROTECTED = ["/dashboard", "/orders", "/products", "/listings", "/inventory", "/reports", "/stores", "/settings", "/api/auth", "/finance", "/pos", "/users", "/akses-ditolak"];
+// Every permission-gated area (returns, packing, purchasing, stocktake, ...) is protected too.
+const PROTECTED = [...new Set(["/dashboard", "/api/auth", "/akses-ditolak", ...PATH_PERMISSION.map(([p]) => p)])];
 
 async function hasSession(token: string | undefined) {
   if (!token) return false;
@@ -28,7 +30,11 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (path === "/login" && signedIn) return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
-  return NextResponse.next();
+  // Tell getDB() (lib/data.ts) which path is being rendered so it can check the path's permission.
+  // Always overwritten here, so a client cannot spoof it.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-drack-path", path);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {

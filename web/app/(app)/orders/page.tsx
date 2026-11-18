@@ -8,6 +8,7 @@ import { getDB } from "@/lib/data";
 import { listTags, MANUAL_STORE_ID, orderChannel, orderStoreName } from "@/lib/fulfilment/common";
 import { number, STATUS_LABEL } from "@/lib/format";
 import type { OrderStatus } from "@/lib/types";
+import { ScrollTabs } from "@/components/scroll-tabs";
 
 const TABS: (OrderStatus | "all")[] = ["all", "unpaid", "to_process", "ready_to_ship", "shipped", "completed", "cancelled"];
 const PAGE_SIZE = 50;
@@ -84,7 +85,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           {filtered.length ? `${number(first)}–${number(last)} dari ${number(filtered.length)} pesanan` : "0 pesanan"}
           {hasFilters ? " (difilter)" : ""}
         </p>
-        <nav aria-label="Status pesanan" className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 py-0.5 md:mx-0 md:max-w-full md:px-0">
+        <ScrollTabs label="Status pesanan" activeKey={status} className="-mx-4 max-w-[calc(100%+2rem)] px-4 py-0.5 md:mx-0 md:max-w-full md:px-0">
           <ul className="seg">
             {TABS.map((t) => {
               const active = status === t;
@@ -99,7 +100,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               );
             })}
           </ul>
-        </nav>
+        </ScrollTabs>
       </div>
 
       <OrdersTable

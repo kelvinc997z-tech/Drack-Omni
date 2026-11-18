@@ -18,7 +18,7 @@
   --color-muted: #556274;
   --color-neutral-strong: #334155;
   --color-border: #e3e8f0;
-  --color-border-strong: #8a94a6;
+  --color-border-strong: #7c879a;
   --color-ring: #1d4ed8;
   --color-overlay: rgb(15 23 42 / 0.45);
 
@@ -89,7 +89,7 @@
   --color-muted: #9aa6bc;
   --color-neutral-strong: #c5cedd;
   --color-border: #24304a;
-  --color-border-strong: #5b6882;
+  --color-border-strong: #64718a;
   --color-ring: #6ea0ff;
   --color-overlay: rgb(0 0 0 / 0.6);
 
@@ -226,7 +226,7 @@
     @apply inline-flex min-w-max items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-xs;
   }
   .seg-item {
-    @apply inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:min-h-8;
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:min-h-8;
   }
   .seg-item[aria-current="page"],
   .seg-item[aria-pressed="true"] {
@@ -241,7 +241,7 @@
 
   /* Inputs: 16px text on phones so iOS does not zoom, 14px from md */
   .input {
-    @apply min-h-11 rounded-md border border-border-strong/70 bg-surface px-3.5 text-base text-fg transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-ring/35 md:min-h-9 md:px-2.5 md:text-sm;
+    @apply min-h-11 rounded-md border border-border-strong bg-surface px-3.5 text-base text-fg transition-colors duration-150 placeholder:text-muted hover:border-neutral-strong focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-ring/35 md:min-h-9 md:px-2.5 md:text-sm;
   }
   .input[type="search"] {
     @apply rounded-full;
@@ -260,8 +260,9 @@
   }
 
   /* Data tables: compact rows, tabular figures, quiet header */
+  /* relative: sr-only labels inside cells stay clipped by the table's scroll wrapper on phones */
   .table {
-    @apply w-full border-separate border-spacing-0 text-left text-sm;
+    @apply relative w-full border-separate border-spacing-0 text-left text-sm;
     font-variant-numeric: tabular-nums;
   }
   .table th {
@@ -269,6 +270,10 @@
   }
   .table td {
     @apply border-b border-border px-3 py-3 align-top;
+  }
+  /* Row headers (first cell of a matrix row) read like body cells, not like the column header */
+  .table tbody th {
+    @apply bg-transparent text-left text-sm font-normal whitespace-normal text-fg;
   }
   .table th:first-child,
   .table td:first-child {
@@ -278,7 +283,8 @@
   .table td:last-child {
     @apply pr-4 md:pr-5;
   }
-  .table tbody tr:last-child td {
+  .table tbody tr:last-child td,
+  .table tbody tr:last-child th {
     @apply border-b-0;
   }
   .table tbody tr {
@@ -330,6 +336,9 @@
   }
   body {
     background: white;
+  }
+  .card {
+    box-shadow: none;
   }
 }
 

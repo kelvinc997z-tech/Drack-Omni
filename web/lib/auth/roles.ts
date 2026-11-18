@@ -87,6 +87,8 @@ export function can(role: Role | null | undefined, perm: Permission) {
  * signed-in role (the dashboard and pages added later without an entry).
  */
 export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
+  // Creating manual orders reserves stock, so it needs the processing permission (first match wins).
+  ["/orders/new", "orders.process"],
   ["/orders", "orders.view"],
   ["/picking", "orders.process"],
   ["/packing", "orders.process"],

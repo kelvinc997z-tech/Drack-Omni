@@ -1,21 +1,52 @@
-import { PageHeader } from "@/components/ui";
+import { FileText, Printer, Tag } from "lucide-react";
+import Link from "next/link";
+import { Empty, PageHeader } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { dateTime } from "@/lib/format";
 import { orderChannel, ORDER_CHANNEL_LABEL, sellerName } from "@/lib/fulfilment/common";
 import { Invoices } from "./invoices";
 import { PrintButton } from "./print-button";
 
-export default async function PrintPage({ searchParams }: { searchParams: Promise<{ ids?: string; type?: string }> }) {
-  const { ids = "", type = "label" } = await searchParams;
+export default async function PrintPage({ searchParams }: { searchParams: Promise<{ ids?: string; type?: string; size?: string }> }) {
+  const { ids = "", type = "label", size: sizeParam } = await searchParams;
   const db = await getDB();
   const wanted = new Set(ids.split(",").filter(Boolean));
   const orders = db.orders.filter((o) => wanted.has(o.id));
 
   if (type === "invoice") {
+    const size = sizeParam === "a5" ? "a5" : "a4";
     return (
       <div className="mx-auto max-w-4xl">
-        <PageHeader title="Invoice" subtitle={`${orders.length} invoice · satu invoice per halaman`} back={{ href: "/orders", label: "Kembali ke pesanan" }} actions={<PrintButton />} />
-        {orders.length === 0 ? <p className="card p-6 text-sm text-muted">Tidak ada pesanan dipilih. Centang pesanan di halaman Pesanan, lalu pilih Invoice.</p> : <Invoices db={db} orders={orders} />}
+        {/* Paper size and margins for the browser print dialog; one invoice per sheet. */}
+        <style>{`@media print { @page { size: ${size === "a5" ? "A5" : "A4"}; margin: ${size === "a5" ? "8mm" : "14mm"}; } }`}</style>
+        <div className="no-print">
+          <PageHeader
+            title="Invoice"
+            subtitle={`${orders.length} invoice · satu invoice per halaman ${size.toUpperCase()}`}
+            back={{ href: "/orders", label: "Kembali ke pesanan" }}
+            actions={
+              orders.length > 0 && (
+                <>
+                  <ul className="seg" aria-label="Ukuran kertas">
+                    {(["a4", "a5"] as const).map((k) => (
+                      <li key={k}>
+                        <Link href={`/orders/print?type=invoice&size=${k}&ids=${encodeURIComponent(ids)}`} aria-current={size === k ? "page" : undefined} className="seg-item">
+                          {k.toUpperCase()}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <PrintButton />
+                </>
+              )
+            }
+          />
+        </div>
+        {orders.length === 0 ? (
+          <NothingSelected icon={<FileText aria-hidden />} what="Invoice" />
+        ) : (
+          <Invoices db={db} orders={orders} size={size} />
+        )}
       </div>
     );
   }
@@ -37,10 +68,10 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           title="Picking List"
           subtitle={`${orders.length} pesanan · dicetak ${dateTime(new Date().toISOString())} · urut gudang lalu SKU`}
           back={{ href: "/orders", label: "Kembali ke pesanan" }}
-          actions={<PrintButton />}
+          actions={lines.length > 0 && <PrintButton />}
         />
         {lines.length === 0 ? (
-          <p className="card p-6 text-sm text-muted">Tidak ada pesanan dipilih. Centang pesanan di halaman Pesanan, lalu pilih Picking list.</p>
+          <NothingSelected icon={<Printer aria-hidden />} what="Picking list" />
         ) : (
         <div className="card overflow-x-auto print:border-0">
         <table className="table">
@@ -62,13 +93,15 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader
-        title="Label pengiriman"
-        subtitle="Label versi ERP. Di mode live, gunakan juga label resmi (AWB) dari marketplace bila diwajibkan kurir."
-        back={{ href: "/orders", label: "Kembali ke pesanan" }}
-        actions={<PrintButton />}
-      />
-      {orders.length === 0 && <p className="card p-6 text-sm text-muted">Tidak ada pesanan dipilih. Centang pesanan di halaman Pesanan, lalu pilih Cetak label.</p>}
+      <div className="no-print">
+        <PageHeader
+          title="Label pengiriman"
+          subtitle="Label versi ERP. Di mode live, gunakan juga label resmi (AWB) dari marketplace bila diwajibkan kurir."
+          back={{ href: "/orders", label: "Kembali ke pesanan" }}
+          actions={orders.length > 0 && <PrintButton />}
+        />
+      </div>
+      {orders.length === 0 && <NothingSelected icon={<Tag aria-hidden />} what="Cetak label" />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
         {orders.map((o) => {
           const ch = orderChannel(db, o);
@@ -94,6 +127,24 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function NothingSelected({ icon, what }: { icon: React.ReactNode; what: string }) {
+  return (
+    <div className="card">
+      <Empty
+        icon={icon}
+        title="Belum ada pesanan dipilih"
+        action={
+          <Link href="/orders" className="btn">
+            Pilih di halaman Pesanan
+          </Link>
+        }
+      >
+        Centang pesanan di halaman Pesanan, lalu pilih {what} di bar aksi bawah.
+      </Empty>
     </div>
   );
 }

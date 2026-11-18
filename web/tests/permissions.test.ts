@@ -144,3 +144,14 @@ describe("server-side enforcement", () => {
     expect(await finance.pullPayoutsAction()).toMatchObject({ ok: true });
   });
 });
+
+describe("manual order page access", () => {
+  it("needs orders.process, so CS can view orders but not create manual ones", async () => {
+    const { canSeePath, permissionForPath } = await import("@/lib/auth/roles");
+    expect(permissionForPath("/orders/new")).toBe("orders.process");
+    expect(permissionForPath("/orders/od_1")).toBe("orders.view");
+    expect(canSeePath("cs", "/orders")).toBe(true);
+    expect(canSeePath("cs", "/orders/new")).toBe(false);
+    expect(canSeePath("gudang", "/orders/new")).toBe(true);
+  });
+});

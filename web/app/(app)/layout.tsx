@@ -1,4 +1,4 @@
-import { MobileNav, Sidebar, type NavCounts } from "@/components/sidebar";
+import { MobileNav, SectionNav, Sidebar, type NavCounts } from "@/components/sidebar";
 import { CommandPalette, TopBar } from "@/components/top-bar";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
@@ -25,9 +25,10 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         Lewati ke konten
       </a>
       <Sidebar counts={counts} role={role} />
-      <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col px-4 md:pr-6 md:pl-0 lg:pr-8">
+      <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col px-4 md:pr-6 md:pl-0 lg:pr-8 print:max-w-none print:px-0">
         <TopBar today={today} mode={MARKETPLACE_MODE} counts={counts} user={user} />
-        <main id="konten" tabIndex={-1} className="min-w-0 flex-1 pt-5 pb-32 outline-none md:pt-7 md:pb-12">
+        <main id="konten" tabIndex={-1} className="min-w-0 flex-1 pt-5 pb-32 outline-none md:pt-7 md:pb-12 print:p-0">
+          <SectionNav role={role} />
           {children}
         </main>
       </div>

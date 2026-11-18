@@ -8,7 +8,7 @@ import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, monthlyExpenseTotals } from "@/lib/finance/expenses";
 import { dateOnly, dayKey, number, rupiah } from "@/lib/format";
-import { FinanceTabs, monthLabel } from "../ui";
+import { monthLabel } from "../ui";
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { role } = await requireAccess("finance.view");
@@ -24,14 +24,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Keuangan" subtitle="Catat biaya operasional agar laba rugi mencerminkan biaya sebenarnya" />
-      <FinanceTabs current="/finance/expenses" />
+      <PageHeader title="Pengeluaran" subtitle="Catat biaya operasional agar laba rugi mencerminkan biaya sebenarnya" />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className="space-y-4">
           {manage && (
             <Card title="Catat pengeluaran">
-              <ActionForm action={addExpenseAction} className="grid gap-3 p-4 md:p-5">
+              <ActionForm action={addExpenseAction} inlineError className="grid gap-3 p-4 md:p-5">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="ex-date" className="label">Tanggal</label>

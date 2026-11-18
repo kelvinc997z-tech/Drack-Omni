@@ -9,6 +9,7 @@ import { dateOnly, number, rupiah } from "@/lib/format";
 import { isLate, poTotal, remainingOf } from "@/lib/inventory/purchasing";
 import { list } from "@/lib/inventory/store";
 import type { PurchaseOrder } from "@/lib/types";
+import { ScrollTabs } from "@/components/scroll-tabs";
 
 const TABS: { key: PurchaseOrder["status"] | "open" | "all"; label: string }[] = [
   { key: "open", label: "Berjalan" },
@@ -34,7 +35,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
 
   return (
     <>
-      <PageHeader title="Pembelian" subtitle="Pesan barang ke pemasok, lalu terima ke gudang. Stok dan HPP ikut diperbarui saat barang diterima." />
+      <PageHeader title="Purchase order" subtitle="Pesan barang ke pemasok, lalu terima ke gudang. Stok dan HPP ikut diperbarui saat barang diterima." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="PO berjalan" value={number(open.length)} />
         <Stat label="Unit dalam perjalanan" value={number(incomingUnits)} />
@@ -44,10 +45,11 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
         <Card
-          title="Purchase order"
+          title="Daftar PO"
           className="xl:col-span-2"
           actions={
-            <ul className="seg max-w-full overflow-x-auto">
+            <ScrollTabs label="Status PO" activeKey={status} className="-mx-1 max-w-[calc(100%+0.5rem)] px-1 py-0.5">
+            <ul className="seg">
               {TABS.map((t) => (
                 <li key={t.key}>
                   <Link href={t.key === "open" ? "/purchasing" : `/purchasing?status=${t.key}`} aria-current={status === t.key ? "page" : undefined} className="seg-item">
@@ -57,6 +59,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
                 </li>
               ))}
             </ul>
+            </ScrollTabs>
           }
         >
           {shown.length === 0 ? (
@@ -98,7 +101,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
           {suppliers.length === 0 ? (
             <Empty title="Belum ada pemasok" action={<Link href="/purchasing/suppliers" className="btn">Tambah pemasok</Link>}>PO butuh pemasok. Tambahkan pemasok dulu.</Empty>
           ) : (
-            <ActionForm action={createPurchaseOrderAction} className="space-y-3 p-4 md:p-5">
+            <ActionForm action={createPurchaseOrderAction} inlineError className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="po-sup" className="label">Pemasok</label>
                 <select id="po-sup" name="supplierId" className="input w-full">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name} (lead time {s.leadTimeDays} hari)</option>)}</select>

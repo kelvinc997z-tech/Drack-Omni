@@ -6,6 +6,7 @@ import { Card, ChannelBadge, Empty, PageHeader } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { pushQty } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
+import { ScrollTabs } from "@/components/scroll-tabs";
 
 export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ store?: string; filter?: string; q?: string }> }) {
   const { store = "", filter = "", q = "" } = await searchParams;
@@ -22,7 +23,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         title="Listing Marketplace"
         subtitle="Hubungkan setiap listing ke master SKU agar stok ikut tersinkron otomatis."
         actions={
-          <nav aria-label="Kondisi listing" className="max-w-full overflow-x-auto py-0.5">
+          <ScrollTabs label="Kondisi listing" activeKey={filter} className="max-w-full py-0.5">
             <ul className="seg">
               {[
                 { v: "", label: "Semua" },
@@ -43,7 +44,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                 );
               })}
             </ul>
-          </nav>
+          </ScrollTabs>
         }
       />
 

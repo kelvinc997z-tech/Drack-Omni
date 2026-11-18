@@ -9,7 +9,8 @@ import { getDB } from "@/lib/data";
 import { FEE_KEYS, FEE_LABEL, feeTotal, filterPayoutRows, missingPayoutCount, PAYOUT_STATUS_LABEL, payoutRows, payoutSummary } from "@/lib/finance/settlement";
 import { dateOnly, number, rupiah } from "@/lib/format";
 import type { PayoutStatus } from "@/lib/types";
-import { FinanceTabs, PayoutStatusBadge } from "../ui";
+import { PayoutStatusBadge } from "../ui";
+import { ScrollTabs } from "@/components/scroll-tabs";
 
 const PAGE_SIZE = 50;
 const TABS: (PayoutStatus | "all")[] = ["all", "mismatch", "pending", "settled"];
@@ -39,7 +40,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        title="Keuangan"
+        title="Pencairan"
         subtitle="Cocokkan dana yang dicairkan marketplace dengan perhitungan per pesanan"
         actions={
           <>
@@ -55,7 +56,6 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
-      <FinanceTabs current="/finance/payouts" />
 
       {missing > 0 && (
         <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
@@ -93,7 +93,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
             </button>
             {(store || sp.q) && <Link href={link({ store: undefined, q: undefined, page: undefined })} className="btn-ghost">Reset filter</Link>}
           </form>
-          <nav aria-label="Status pencairan" className="-mx-3 max-w-[calc(100%+1.5rem)] overflow-x-auto px-3">
+          <ScrollTabs label="Status pencairan" activeKey={status} className="-mx-3 max-w-[calc(100%+1.5rem)] px-3 py-0.5">
             <ul className="seg">
               {TABS.map((t) => (
                 <li key={t}>
@@ -104,7 +104,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
                 </li>
               ))}
             </ul>
-          </nav>
+          </ScrollTabs>
         </div>
 
         {shown.length === 0 ? (
@@ -163,7 +163,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
                             <div className="flex justify-between gap-3 border-t border-border pt-1 font-semibold"><dt>Diharapkan</dt><dd className="tabular-nums">{rupiah(p.expected)}</dd></div>
                           </dl>
                           {manage && p.status !== "settled" && (
-                            <ActionForm action={recordPayoutAction} className="space-y-2 border-t border-border pt-3">
+                            <ActionForm action={recordPayoutAction} inlineError className="space-y-2 border-t border-border pt-3">
                               <input type="hidden" name="id" value={p.id} />
                               <div>
                                 <label htmlFor={`act-${p.id}`} className="label">Nominal yang masuk ke saldo</label>
@@ -173,7 +173,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
                             </ActionForm>
                           )}
                           {manage && p.status === "mismatch" && (
-                            <ActionForm action={resolvePayoutAction} className="space-y-2 border-t border-border pt-3">
+                            <ActionForm action={resolvePayoutAction} inlineError className="space-y-2 border-t border-border pt-3">
                               <input type="hidden" name="id" value={p.id} />
                               <div>
                                 <label htmlFor={`note-${p.id}`} className="label">Penyebab selisih</label>

@@ -26,6 +26,6 @@ export const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export function rupiahField(f: FormData, k: string, label: string) {
   const raw = field(f, k).replace(/[.\s]/g, "").replace(/^Rp/i, "");
   const n = Number(raw);
-  if (!raw || !Number.isInteger(n) || n < 0) throw new Error(`${label} tidak valid`);
+  if (!raw || !Number.isSafeInteger(n) || n < 0) throw new Error(`${label} tidak valid`);
   return n;
 }

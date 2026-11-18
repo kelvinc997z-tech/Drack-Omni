@@ -6,6 +6,7 @@ import { getDB } from "@/lib/data";
 import { listReturns, orderChannel, RETURN_STATUS_LABEL } from "@/lib/fulfilment/common";
 import { dateTime, number, rupiah } from "@/lib/format";
 import type { ReturnStatus } from "@/lib/types";
+import { ScrollTabs } from "@/components/scroll-tabs";
 
 const TABS: (ReturnStatus | "all")[] = ["all", "requested", "received", "completed", "rejected"];
 
@@ -38,7 +39,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         <Stat label="Total refund" value={rupiah(refunded)} hint="Retur selesai" />
       </div>
 
-      <nav aria-label="Status retur" className="-mx-4 mb-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+      <ScrollTabs label="Status retur" activeKey={status} className="-mx-4 mb-4 px-4 py-0.5 md:mx-0 md:px-0">
         <ul className="seg">
           {TABS.map((t) => (
             <li key={t}>
@@ -49,7 +50,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             </li>
           ))}
         </ul>
-      </nav>
+      </ScrollTabs>
 
       <div className="card">
         {rows.length === 0 ? (

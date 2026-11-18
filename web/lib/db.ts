@@ -11,7 +11,7 @@ import type { DB } from "./types";
 const DATA_FILE = process.env.ERP_DATA_FILE ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "db.json");
 
 let cache: DB | null = null;
-let cacheMtime = -1;
+let cacheMtime = "";
 
 function mtimeOf(file: string) {
   try {
@@ -22,21 +22,53 @@ function mtimeOf(file: string) {
 }
 
 /**
+ * Version of the data file: every write renames a new file into place, so the inode changes
+ * even when two writes land within the filesystem's mtime resolution.
+ */
+function versionOf(file: string) {
+  try {
+    const st = fs.statSync(/*turbopackIgnore: true*/ file);
+    return `${st.ino}:${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Load the DB, re-reading the file when another process changed it.
  * Hosts like cPanel (Passenger) may run several Node processes for one app,
  * so an in-memory copy alone would go stale.
  */
 function load(): DB {
-  const mtime = mtimeOf(DATA_FILE);
-  if (cache && mtime === cacheMtime) return cache;
+  const version = versionOf(DATA_FILE);
+  if (cache && version && version === cacheMtime) return cache;
+  let text: string;
   try {
-    cache = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ DATA_FILE, "utf8")) as DB;
-    cacheMtime = mtime;
-  } catch {
-    cache = buildSeed();
-    persist(cache);
+    text = fs.readFileSync(/*turbopackIgnore: true*/ DATA_FILE, "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    // First run: seed demo data. Never overwrite a file that exists but cannot be read or parsed
+    // (that would replace real data with the demo seed); fail loudly instead.
+    seedIfMissing();
+    return load();
   }
+  cache = JSON.parse(text) as DB;
+  cacheMtime = version;
   return cache;
+}
+
+/** Create the data file with the seed unless another process created it first (link fails on EEXIST). */
+function seedIfMissing() {
+  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(DATA_FILE), { recursive: true });
+  const tmp = `${DATA_FILE}.${process.pid}.seed.tmp`;
+  fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(buildSeed()));
+  try {
+    fs.linkSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ DATA_FILE);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+  } finally {
+    fs.rmSync(/*turbopackIgnore: true*/ tmp, { force: true });
+  }
 }
 
 function persist(db: DB) {
@@ -44,7 +76,7 @@ function persist(db: DB) {
   const tmp = `${DATA_FILE}.${process.pid}.tmp`;
   fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(db));
   fs.renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ DATA_FILE);
-  cacheMtime = mtimeOf(DATA_FILE);
+  cacheMtime = versionOf(DATA_FILE);
 }
 
 const LOCK_FILE = `${DATA_FILE}.lock`;
@@ -96,7 +128,7 @@ export function writeDB<T>(fn: (db: DB) => T): T {
     } catch (e) {
       // Drop the half-mutated in-memory copy; the next read reloads the file.
       cache = null;
-      cacheMtime = -1;
+      cacheMtime = "";
       throw e;
     }
   });
@@ -112,5 +144,6 @@ export function resetDB() {
 let idCounter = 0;
 export function newId(prefix: string) {
   idCounter = (idCounter + 1) % 1000;
-  return `${prefix}_${Date.now().toString(36)}${idCounter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  // pid + random suffix keep ids unique when several processes (Passenger workers) create records in the same ms.
+  return `${prefix}_${Date.now().toString(36)}${idCounter.toString(36)}${process.pid.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }

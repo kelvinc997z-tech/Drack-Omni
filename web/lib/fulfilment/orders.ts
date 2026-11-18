@@ -1,8 +1,21 @@
 import "server-only";
 import { newId, writeDB } from "../db";
-import { changeOrderStatus } from "../erp";
-import type { ManualSalesChannel, Order, PaymentStatus, TagColor } from "../types";
+import { setStatus, syncStock } from "../erp";
+import { mergeLines, physicalLines } from "../inventory/bundles";
+import type { DB, ManualSalesChannel, Order, OrderItem, PaymentStatus, TagColor } from "../types";
 import { isManual, MANUAL_STORE_ID, nextNumber, SALES_CHANNEL_LABEL, TAG_COLORS, tagsOf } from "./common";
+
+/**
+ * Throws unless the warehouse has enough free stock (on hand minus reserved) for the items.
+ * Bundles are checked on their components, the same lines setStatus reserves.
+ */
+function assertFree(db: DB, items: Pick<OrderItem, "sku" | "qty" | "components">[], warehouseId: string, where: string) {
+  for (const [sku, qty] of mergeLines(physicalLines(db, items))) {
+    const r = db.stock.find((s) => s.sku === sku && s.warehouseId === warehouseId);
+    const free = r ? r.onHand - r.reserved : 0;
+    if (free < qty) throw new Error(`Stok ${sku} di ${where} tinggal ${Math.max(0, free)}`);
+  }
+}
 
 export type ManualOrderInput = {
   buyerName: string;
@@ -48,15 +61,7 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Order>
     const items = [...merged.values()];
 
     const reserve = input.paymentStatus !== "unpaid";
-    if (reserve) {
-      const need = new Map<string, number>();
-      for (const it of items) need.set(it.sku, (need.get(it.sku) ?? 0) + it.qty);
-      for (const [sku, qty] of need) {
-        const r = db.stock.find((s) => s.sku === sku && s.warehouseId === input.warehouseId);
-        const free = r ? r.onHand - r.reserved : 0;
-        if (free < qty) throw new Error(`Stok ${sku} di gudang ini tinggal ${Math.max(0, free)}`);
-      }
-    }
+    if (reserve) assertFree(db, items, input.warehouseId, "gudang ini");
     const known = new Set(tagsOf(db).map((t) => t.id));
     const subtotal = items.reduce((a, i) => a + i.qty * i.price, 0);
     const now = new Date().toISOString();
@@ -87,28 +92,26 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Order>
       notes: input.note?.trim() ? [{ id: newId("nt"), at: now, author: input.author ?? "Admin", text: input.note.trim() }] : [],
     };
     db.orders.push(o);
-    return o;
+    // Reserve in the same locked write as the stock check, so no other sale can take the units in between.
+    const changed = reserve ? setStatus(db, o, "to_process") : [];
+    return { order: o, changed };
   });
-  if (order.paymentStatus !== "unpaid") await changeOrderStatus([order.id], "to_process");
-  return order;
+  if (order.changed.length) await syncStock(order.changed);
+  return order.order;
 }
 
 /** Buyer of a manual order paid (transfer received): reserve stock and queue it for processing. */
 export async function markManualPaid(id: string) {
-  writeDB((db) => {
+  const changed = writeDB((db) => {
     const o = db.orders.find((x) => x.id === id);
     if (!o) throw new Error("Pesanan tidak ditemukan");
     if (!isManual(o)) throw new Error("Status bayar pesanan marketplace mengikuti marketplace");
     if (o.status !== "unpaid") throw new Error("Pesanan ini sudah dibayar atau diproses");
-    const need = new Map<string, number>();
-    for (const it of o.items) if (it.sku) need.set(it.sku, (need.get(it.sku) ?? 0) + it.qty);
-    for (const [sku, qty] of need) {
-      const r = db.stock.find((s) => s.sku === sku && s.warehouseId === o.warehouseId);
-      if (!r || r.onHand - r.reserved < qty) throw new Error(`Stok ${sku} di gudang pesanan tidak cukup`);
-    }
+    assertFree(db, o.items, o.warehouseId, "gudang pesanan");
     o.paymentStatus = "paid";
+    return setStatus(db, o, "to_process");
   });
-  await changeOrderStatus([id], "to_process");
+  if (changed.length) await syncStock(changed);
 }
 
 export function addOrderNote(id: string, text: string, author: string) {

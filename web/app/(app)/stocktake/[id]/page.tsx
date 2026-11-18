@@ -61,7 +61,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
 
       {counting && (
         <Card title={<span className="inline-flex items-center gap-2"><ScanBarcode aria-hidden className="size-4 text-muted" />Scan barang</span>} description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan." className="mt-4">
-          <ActionForm action={scanCountAction} className="flex flex-wrap items-end gap-3 p-4 md:p-5">
+          <ActionForm action={scanCountAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
             <input type="hidden" name="id" value={st.id} />
             <div className="min-w-56 flex-1">
               <label htmlFor="scan-code" className="label">SKU / barcode</label>
@@ -81,7 +81,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
         title={counting ? "Hitungan" : "Hasil opname"}
         description={counting ? "Urut berdasarkan lokasi rak. Kosongkan untuk melewati SKU; SKU yang tidak dihitung tidak diubah. Selisih dihitung terhadap stok sistem saat ini." : "Selisih terhadap stok saat sesi dibuat."}
       >
-        <ActionForm action={saveCountsAction}>
+        <ActionForm action={saveCountsAction} inlineError>
           <input type="hidden" name="id" value={st.id} />
           <div className="overflow-x-auto">
             <table className="table">

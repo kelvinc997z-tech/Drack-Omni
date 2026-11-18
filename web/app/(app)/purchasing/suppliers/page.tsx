@@ -11,7 +11,7 @@ function SupplierForm({ supplier, products }: { supplier?: Supplier; products: P
   const k = supplier?.id ?? "new";
   const id = (f: string) => `${k}-${f}`;
   return (
-    <ActionForm action={saveSupplierAction} className="grid gap-3 p-4 sm:grid-cols-2 md:p-5">
+    <ActionForm action={saveSupplierAction} inlineError className="grid gap-3 p-4 sm:grid-cols-2 md:p-5">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="sm:col-span-2">
         <label htmlFor={id("name")} className="label">Nama pemasok</label>

@@ -78,7 +78,7 @@ export default async function StoresPage() {
               </div>
             </div>
           ) : (
-            <ActionForm action={addStoreAction} className="flex flex-wrap items-end gap-3 p-4 md:p-5">
+            <ActionForm action={addStoreAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
               <div className="max-sm:w-full">
                 <label htmlFor="st-channel" className="label">Marketplace</label>
                 <select id="st-channel" name="channel" className="input w-full">

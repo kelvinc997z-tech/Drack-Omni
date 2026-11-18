@@ -16,7 +16,7 @@ export default async function SettingsPage() {
       <PageHeader title="Pengaturan" subtitle="Aturan sinkron stok, gudang default, dan integrasi marketplace" />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="Sinkronisasi stok">
-          <ActionForm action={saveSettingsAction} className="space-y-5 p-4 md:p-5">
+          <ActionForm action={saveSettingsAction} inlineError className="space-y-5 p-4 md:p-5">
             <div>
               <label htmlFor="set-push" className="label">Persentase stok yang ditampilkan di marketplace (%)</label>
               <input id="set-push" name="stockPushPercent" type="number" inputMode="numeric" min={0} max={100} defaultValue={s.stockPushPercent} className="input w-32 text-right tabular-nums" aria-describedby="set-push-hint" />

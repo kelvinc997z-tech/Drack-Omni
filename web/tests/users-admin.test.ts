@@ -90,9 +90,25 @@ describe("user management", () => {
     expect(users.demoLoginEnabled()).toBe(true);
   });
 
-  it("env admin and demo account are Owners", async () => {
+  it("env admin and demo account are Owners while enabled", async () => {
     const { access } = await load({ ADMIN_EMAIL: "boss@toko.id", ADMIN_PASSWORD: "super-secret-1" });
     expect(access.resolveRole({ userId: "env-admin", email: "boss@toko.id", name: "Admin", role: "cs" })).toBe("owner");
-    expect(access.resolveRole({ userId: "demo", email: "demo@drack.site", name: "Demo", role: "cs" })).toBe("owner");
+    const demo = await load({ ADMIN_EMAIL: "", ADMIN_PASSWORD: "" });
+    expect(demo.access.resolveRole({ userId: "demo", email: "demo@drack.site", name: "Demo", role: "cs" })).toBe("owner");
+  });
+
+  it("old demo / env-admin cookies lose access once those accounts are switched off", async () => {
+    const demo = { userId: "demo", email: "demo@drack.site", name: "Demo", role: "owner" as const };
+    // A real Owner exists: the public demo password must not keep working through an old cookie.
+    const { admin, access } = await load();
+    admin.createUser({ email: "boss@toko.id", name: "Boss", role: "owner", password: "0123456789" });
+    expect(access.resolveRole(demo)).toBeNull();
+    // Env admin configured: demo is off as well.
+    const withEnv = await load({ ADMIN_EMAIL: "boss@toko.id", ADMIN_PASSWORD: "super-secret-1" });
+    expect(withEnv.access.resolveRole(demo)).toBeNull();
+    // ADMIN_EMAIL changed or removed: the old env-admin cookie stops working.
+    expect(withEnv.access.resolveRole({ userId: "env-admin", email: "old@toko.id", name: "Admin", role: "owner" })).toBeNull();
+    vi.stubEnv("ADMIN_EMAIL", "");
+    expect(withEnv.access.resolveRole({ userId: "env-admin", email: "boss@toko.id", name: "Admin", role: "owner" })).toBeNull();
   });
 });

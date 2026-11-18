@@ -87,7 +87,7 @@ export default async function UsersPage() {
         </Card>
 
         <Card title="Buat akun staf">
-          <ActionForm action={createUserAction} className="grid gap-3 p-4 md:p-5">
+          <ActionForm action={createUserAction} inlineError className="grid gap-3 p-4 md:p-5">
             <div>
               <label htmlFor="u-name" className="label">Nama</label>
               <input id="u-name" name="name" required maxLength={60} autoComplete="off" className="input w-full" />

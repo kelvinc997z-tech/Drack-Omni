@@ -1,6 +1,7 @@
 import "server-only";
 import { newId, readDB, writeDB } from "./db";
 import { affectedSkus, bundleOf, bundleStock, freezeComponents, mergeLines, physicalLines } from "./inventory/bundles";
+import { refreshBundleCosts } from "./inventory/ledger";
 import { adapters, MARKETPLACE_MODE } from "./marketplaces";
 import type { RemoteOrder } from "./marketplaces/types";
 import { makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
@@ -43,7 +44,7 @@ function assertProduct(db: DB, sku: string) {
 }
 
 function assertQty(qty: number, min: number) {
-  if (!Number.isInteger(qty) || qty < min) throw new Error("Jumlah tidak valid");
+  if (!Number.isSafeInteger(qty) || qty < min) throw new Error("Jumlah tidak valid");
 }
 
 function move(db: DB, m: Omit<StockMovement, "id" | "at">) {
@@ -311,7 +312,9 @@ export async function processOrders(ids: string[]) {
   }
   writeDB((db) => {
     for (const r of results) {
-      const o = db.orders.find((x) => x.id === r.id)!;
+      const o = db.orders.find((x) => x.id === r.id);
+      // The order may have been cancelled, shipped or deleted while the marketplace call ran.
+      if (!o || o.status !== "to_process") continue;
       if (r.error) {
         log(db, { storeId: o.storeId, kind: "orders", ok: false, message: `Gagal atur pengiriman ${o.externalOrderId}: ${r.error}` });
         continue;
@@ -421,6 +424,8 @@ export function upsertProduct(p: { sku: string; name: string; category: string; 
       if (!existing) throw new Error(`SKU ${p.sku} tidak ditemukan`);
       Object.assign(existing, p);
     }
+    // A component's new HPP flows into its bundles; a bundle's own HPP always follows its components.
+    refreshBundleCosts(db);
   });
 }
 

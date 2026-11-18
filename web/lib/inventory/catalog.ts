@@ -125,13 +125,16 @@ export function updateVariantOptions(groupId: string, input: { name?: string; op
     const removed = members.filter((p) => !wanted.has(comboKey(options.map((o) => p.options?.[o.name]))));
     for (const p of removed) {
       const hasStock = db.stock.some((s) => s.sku === p.sku && (s.onHand !== 0 || s.reserved !== 0));
-      const used = hasStock || db.listings.some((l) => l.sku === p.sku) || db.orders.some((o) => o.items.some((i) => i.sku === p.sku)) || db.products.some((b) => b.bundle?.some((c) => c.sku === p.sku));
-      if (used) throw new Error(`Varian ${p.sku} masih punya stok, listing, pesanan, atau dipakai bundle; tidak bisa dihapus. Lepas dari grup jika perlu.`);
+      const used = hasStock || db.listings.some((l) => l.sku === p.sku) || db.orders.some((o) => o.items.some((i) => i.sku === p.sku)) || db.products.some((b) => b.bundle?.some((c) => c.sku === p.sku))
+        || (db.purchaseOrders ?? []).some((po) => po.lines.some((l) => l.sku === p.sku))
+        || (db.stocktakes ?? []).some((st) => st.status === "counting" && st.lines.some((l) => l.sku === p.sku));
+      if (used) throw new Error(`Varian ${p.sku} masih punya stok, listing, pesanan, PO, sesi opname, atau dipakai bundle; tidak bisa dihapus. Lepas dari grup jika perlu.`);
     }
     const removedSkus = new Set(removed.map((p) => p.sku));
     db.products = db.products.filter((p) => !removedSkus.has(p.sku));
     db.stock = db.stock.filter((s) => !removedSkus.has(s.sku));
     if (db.bins) db.bins = db.bins.filter((b) => !removedSkus.has(b.sku));
+    for (const sup of db.suppliers ?? []) sup.skus = sup.skus.filter((s) => !removedSkus.has(s));
 
     const template = members.find((p) => !removedSkus.has(p.sku)) ?? members[0];
     let created = 0;

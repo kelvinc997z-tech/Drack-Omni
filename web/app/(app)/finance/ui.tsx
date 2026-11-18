@@ -1,29 +1,5 @@
-import Link from "next/link";
 import { PAYOUT_STATUS_LABEL } from "@/lib/finance/settlement";
 import type { PayoutStatus } from "@/lib/types";
-
-const TABS = [
-  { href: "/finance/payouts", label: "Pencairan" },
-  { href: "/finance/expenses", label: "Pengeluaran" },
-  { href: "/finance/pnl", label: "Laba rugi" },
-];
-
-/** Section tabs shared by the three finance pages. */
-export function FinanceTabs({ current }: { current: string }) {
-  return (
-    <nav aria-label="Bagian keuangan" className="mb-5 -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <ul className="seg">
-        {TABS.map((t) => (
-          <li key={t.href}>
-            <Link href={t.href} aria-current={current === t.href ? "page" : undefined} className="seg-item">
-              {t.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
 
 const TONE: Record<PayoutStatus, string> = {
   pending: "bg-surface-3 text-neutral-strong",

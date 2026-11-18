@@ -54,7 +54,7 @@ export default async function StocktakeListPage() {
         </Card>
 
         <Card title="Sesi baru">
-          <ActionForm action={createStocktakeAction} className="space-y-4 p-4 md:p-5">
+          <ActionForm action={createStocktakeAction} inlineError className="space-y-4 p-4 md:p-5">
             <div>
               <label htmlFor="so-wh" className="label">Gudang</label>
               <select id="so-wh" name="warehouseId" defaultValue={db.settings.defaultWarehouseId} className="input w-full">{db.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>

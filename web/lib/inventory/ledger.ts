@@ -31,7 +31,7 @@ export function requireStockSku(db: DB, sku: string) {
 }
 
 export function requireInt(n: number, min: number, what: string) {
-  if (!Number.isInteger(n) || n < min) throw new Error(`${what} tidak valid`);
+  if (!Number.isSafeInteger(n) || n < min) throw new Error(`${what} tidak valid`);
   return n;
 }
 

@@ -56,7 +56,9 @@ export async function completePacking(orderId: string, counts: PackCounts) {
     throw new Error("Jumlah scan melebihi pesanan");
   }
   writeDB((db) => {
-    const x = db.orders.find((y) => y.id === orderId)!;
+    // Re-check under the lock: the order may have been cancelled or shipped since it was scanned.
+    const x = db.orders.find((y) => y.id === orderId);
+    if (!x || x.status !== o.status) throw new Error("Status pesanan berubah saat dipacking, scan ulang pesanannya");
     x.packedAt = new Date().toISOString();
   });
   let trackingNo = o.trackingNo;

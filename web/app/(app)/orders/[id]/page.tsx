@@ -1,4 +1,4 @@
-import { CircleDollarSign, FileText, MapPin, MessageCircle, Phone, Printer, Trash2, Undo2 } from "lucide-react";
+import { Check, CircleDollarSign, FileText, MapPin, MessageCircle, Phone, Printer, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addOrderNoteAction, createTagAction, deleteOrderNoteAction, deleteTagAction, markManualPaidAction, toggleOrderTagAction } from "@/app/fulfilment-actions";
@@ -111,7 +111,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 ))}
               </ul>
             )}
-            <ActionForm action={addOrderNoteAction} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-end md:px-5">
+            <ActionForm action={addOrderNoteAction} inlineError className="flex flex-col gap-2 p-4 sm:flex-row sm:items-end md:px-5">
               <input type="hidden" name="id" value={o.id} />
               <div className="min-w-0 flex-1">
                 <label htmlFor="note-text" className="label">Catatan baru</label>
@@ -180,8 +180,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       <button
                         type="submit"
                         aria-pressed={on}
-                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${on ? `border-transparent ${TAG_TONE[t.color]}` : "border-border text-muted hover:border-border-strong hover:text-fg"}`}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors md:min-h-9 ${on ? `border-transparent ${TAG_TONE[t.color]}` : "border-border text-muted hover:border-border-strong hover:text-fg"}`}
                       >
+                        {on && <Check aria-hidden className="size-3.5" strokeWidth={2.5} />}
                         {t.name}
                         <span className="sr-only">{on ? " (terpasang)" : ""}</span>
                       </button>
@@ -193,8 +194,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </ul>
             {mayProcess && (
             <details className="border-t border-border px-4 py-3 md:px-5">
-              <summary className="cursor-pointer text-sm font-medium text-primary">Kelola tag</summary>
-              <ActionForm action={createTagAction} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+              <summary className="cursor-pointer py-3 text-sm font-medium text-primary md:py-1">Kelola tag</summary>
+              <ActionForm action={createTagAction} inlineError className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                 <input type="hidden" name="id" value={o.id} />
                 <div className="col-span-2">
                   <label htmlFor="tag-name" className="label">Tag baru</label>

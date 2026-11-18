@@ -5,7 +5,7 @@ import { getDB } from "@/lib/data";
 import { buildPnl, type PnlLine } from "@/lib/finance/pnl";
 import { number, rupiah } from "@/lib/format";
 import { parseRange } from "@/lib/reports";
-import { FinanceTabs, monthLabel } from "../ui";
+import { monthLabel } from "../ui";
 import { ProfitChart } from "./profit-chart";
 
 const LINES: { key: keyof PnlLine; label: string; minus?: boolean; strong?: boolean }[] = [
@@ -34,7 +34,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader
-        title="Keuangan"
+        title="Laba rugi"
         subtitle="Laba bersih = omzet − HPP − biaya marketplace − selisih pencairan − refund retur − pengeluaran"
         actions={
           <a className="btn" href={`/finance/pnl/export?from=${fromKey}&to=${toKey}`} download>
@@ -43,7 +43,6 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
           </a>
         }
       />
-      <FinanceTabs current="/finance/pnl" />
 
       <form action="/finance/pnl" className="card mb-4 flex flex-wrap items-end gap-3 p-3" aria-label="Periode laba rugi">
         <div className="min-w-0 flex-1 sm:flex-none">

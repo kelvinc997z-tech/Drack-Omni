@@ -2,19 +2,22 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { can, normalizeRole, ROLE_LABEL, type Permission, type Role } from "./roles";
 import { assertSession, getSession, requireSession, type Session } from "./session";
-import { loadUsers } from "./users";
+import { demoLoginEnabled, envAdmin, loadUsers } from "./users";
 
 export type Access = { session: Session; role: Role };
 
 /**
  * The role that counts is the one in the user store, not the one in the cookie, so a role
  * change or deactivation takes effect on the next request instead of after the 7-day token.
- * Demo and env-admin accounts are always Owner. A user missing from the store (wiped disk,
+ * Demo and env-admin accounts are Owner while they are still enabled, otherwise treated as deactivated. A user missing from the store (wiped disk,
  * test sessions) keeps the role signed into its token.
  * Returns null for a deactivated account.
  */
 export function resolveRole(session: Session): Role | null {
-  if (session.userId === "demo" || session.userId === "env-admin") return "owner";
+  // Built-in accounts count only while they can still log in: a demo cookie stops working once a
+  // real Owner exists (or in production), an env-admin cookie once ADMIN_EMAIL changes or is removed.
+  if (session.userId === "demo") return demoLoginEnabled() ? "owner" : null;
+  if (session.userId === "env-admin") return envAdmin()?.email === session.email ? "owner" : null;
   const user = loadUsers().find((u) => u.id === session.userId);
   if (!user) return session.role;
   if (user.active === false) return null;

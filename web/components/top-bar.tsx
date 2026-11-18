@@ -1,10 +1,10 @@
 "use client";
 
-import { Bell, CornerDownLeft, Package, ReceiptText, Search, Settings, Store, type LucideIcon } from "lucide-react";
+import { Bell, CornerDownLeft, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Avatar, COUNT_LABEL, isActive, ModeNote, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
+import { activeItem, Avatar, COUNT_LABEL, ModeNote, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
 import { canSeePath, type Role } from "@/lib/auth/roles";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -21,7 +21,7 @@ const POP =
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
-  const item = NAV_ITEMS.find((i) => isActive(path, i.href)) ?? NAV_ITEMS[0]!;
+  const item = activeItem(path) ?? (path === "/akses-ditolak" ? { label: "Akses ditolak", Icon: ShieldX } : NAV_ITEMS[0]!);
   const pending = counts.toProcess + counts.unmapped;
   const notifId = useId();
   const accountId = useId();
@@ -41,7 +41,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
         <button
           type="button"
           onClick={openSearch}
-          className="hidden h-10 w-56 items-center gap-2 rounded-full border border-border bg-surface pr-1.5 pl-3.5 text-left text-sm text-muted shadow-xs transition-colors duration-150 hover:border-border-strong/60 hover:text-fg md:flex lg:w-80"
+          className="hidden h-10 w-56 items-center gap-2 rounded-full border border-border-strong bg-surface pr-1.5 pl-3.5 text-left text-sm text-muted shadow-xs transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-80"
         >
           <Search aria-hidden className="size-4 shrink-0" />
           <span className="flex-1 truncate">Cari halaman, pesanan, SKU…</span>
@@ -140,7 +140,7 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
   const results = useMemo<Result[]>(() => {
     const term = q.trim();
     const lower = term.toLowerCase();
-    const pages: Result[] = NAV_ITEMS.filter((i) => canSeePath(role ?? "owner", i.href)).filter((i) => !lower ||i.label.toLowerCase().includes(lower) || i.short.toLowerCase().includes(lower)).map((i) => ({
+    const pages: Result[] = NAV_ITEMS.filter((i) => canSeePath(role ?? "owner", i.href)).filter((i) => !lower || i.label.toLowerCase().includes(lower) || i.short.toLowerCase().includes(lower)).map((i) => ({
       id: i.href,
       label: i.label,
       hint: "Buka halaman",

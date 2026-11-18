@@ -24,7 +24,7 @@ export function ManualOrderForm({ products, warehouses, tags, defaultWarehouseId
   const set = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   return (
-    <ActionForm action={createManualOrderAction} className="grid gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <ActionForm action={createManualOrderAction} inlineError className="grid gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-4 md:space-y-5">
         <section className="card p-4 md:p-5">
           <h2 className="text-[15px] font-semibold">Pembeli</h2>

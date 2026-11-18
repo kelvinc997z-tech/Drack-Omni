@@ -52,7 +52,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
       {draft ? (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
           <Card title="Barang & harga beli" description="Ubah jumlah ke 0 untuk menghapus baris. Simpan sebelum memesan." className="xl:col-span-2">
-            <ActionForm action={saveDraftAction}>
+            <ActionForm action={saveDraftAction} inlineError>
               <input type="hidden" name="id" value={po.id} />
               {po.lines.length === 0 ? (
                 <Empty icon={<PackagePlus aria-hidden />} title="Belum ada barang">Tambahkan barang dari formulir di samping.</Empty>
@@ -93,7 +93,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
             </ActionForm>
           </Card>
           <Card title="Tambah barang" description={supplier?.skus.length ? `SKU langganan ${supplier.name} tampil paling atas.` : undefined}>
-            <ActionForm action={addPoLineAction} className="space-y-3 p-4 md:p-5">
+            <ActionForm action={addPoLineAction} inlineError className="space-y-3 p-4 md:p-5">
               <input type="hidden" name="id" value={po.id} />
               <div>
                 <label htmlFor="l-sku" className="label">Produk</label>

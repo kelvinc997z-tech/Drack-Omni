@@ -41,7 +41,7 @@ async function runAndGo(perm: Permission, fn: (s: Session) => Promise<Out> | Out
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function int(v: unknown, label: string) {
   const n = Number(v === "" || v === null || v === undefined ? NaN : v);
-  if (!Number.isInteger(n) || n < 0) throw new Error(`${label} tidak valid`);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error(`${label} tidak valid`);
   return n;
 }
 

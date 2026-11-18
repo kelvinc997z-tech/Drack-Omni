@@ -182,7 +182,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                 <p className="code text-base font-semibold">{order.externalOrderId}</p>
                 <p className="text-xs text-muted">{order.storeName} · {order.buyerName}, {order.buyerCity} · {order.courier} · {STATUS_LABEL[order.status]}</p>
               </div>
-              <button type="button" onClick={reset} className="btn-ghost btn-sm">
+              <button type="button" onClick={reset} className="btn-ghost md:min-h-11">
                 <X aria-hidden className="size-4" />
                 Ganti pesanan
               </button>
@@ -210,13 +210,13 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                       <p className="code text-muted">{l.sku}</p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <button type="button" className="btn btn-icon" aria-label={`Kurangi ${l.name}`} disabled={n === 0} onClick={() => adjust(l.key, -1, l.qty)}>
+                      <button type="button" className="btn btn-icon md:min-h-11 md:min-w-11" aria-label={`Kurangi ${l.name}`} disabled={n === 0} onClick={() => adjust(l.key, -1, l.qty)}>
                         <Minus aria-hidden className="size-4" />
                       </button>
                       <span className="w-16 text-center text-lg font-semibold tabular-nums" aria-label={`${n} dari ${l.qty}`}>
                         {n}<span className="text-sm font-normal text-muted">/{l.qty}</span>
                       </span>
-                      <button type="button" className="btn btn-icon" aria-label={`Tambah ${l.name}`} disabled={done} onClick={() => adjust(l.key, 1, l.qty)}>
+                      <button type="button" className="btn btn-icon md:min-h-11 md:min-w-11" aria-label={`Tambah ${l.name}`} disabled={done} onClick={() => adjust(l.key, 1, l.qty)}>
                         <Plus aria-hidden className="size-4" />
                       </button>
                     </div>
@@ -225,7 +225,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
               })}
             </ul>
             <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 md:px-5">
-              <button type="button" className="btn-primary" disabled={!v.complete || pending} onClick={finish}>
+              <button type="button" className="btn-primary min-h-12 px-5 text-base md:min-h-12" disabled={!v.complete || pending} onClick={finish}>
                 <PackageCheck aria-hidden className="size-4" />
                 {order.status === "to_process" ? "Selesai packing & atur pengiriman" : "Selesai packing"}
               </button>

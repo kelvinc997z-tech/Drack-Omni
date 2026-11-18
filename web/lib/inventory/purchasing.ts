@@ -179,7 +179,10 @@ export async function receivePurchaseOrder(id: string, input: { warehouseId: str
     const po = findPo(db, id);
     if (po.status !== "ordered" && po.status !== "partial") throw new Error(po.status === "draft" ? "Pesan PO ke pemasok dulu sebelum menerima barang" : "PO ini sudah ditutup");
     requireWarehouse(db, input.warehouseId);
-    const take = input.lines.filter((l) => l.qty !== 0);
+    // Merge repeated SKUs so two entries cannot each pass the "sisa" check and over-receive together.
+    const merged = new Map<string, number>();
+    for (const l of input.lines) if (l.qty !== 0) merged.set(l.sku, (merged.get(l.sku) ?? 0) + l.qty);
+    const take = [...merged].map(([sku, qty]) => ({ sku, qty }));
     if (!take.length) throw new Error("Isi jumlah barang yang diterima");
     for (const l of take) {
       requireInt(l.qty, 1, `Jumlah diterima ${l.sku}`);

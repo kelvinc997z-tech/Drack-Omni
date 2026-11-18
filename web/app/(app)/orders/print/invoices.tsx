@@ -11,7 +11,7 @@ function payment(db: DB, o: Order) {
 }
 
 /** Printable invoices, one per page. Always black on white so it prints the same in dark mode. */
-export function Invoices({ db, orders }: { db: DB; orders: Order[] }) {
+export function Invoices({ db, orders, size = "a4" }: { db: DB; orders: Order[]; size?: "a4" | "a5" }) {
   return (
     <div className="space-y-6 print:space-y-0">
       {orders.map((o) => {
@@ -19,7 +19,12 @@ export function Invoices({ db, orders }: { db: DB; orders: Order[] }) {
         const wh = db.warehouses.find((w) => w.id === o.warehouseId);
         const paid = payment(db, o);
         return (
-          <article key={o.id} className="mx-auto max-w-3xl not-last:break-after-page rounded-lg border border-border bg-white p-6 text-sm text-black md:p-8 print:rounded-none print:border-0 print:p-0">
+          <article
+            key={o.id}
+            className={`mx-auto not-last:break-after-page rounded-lg border border-border bg-white text-black shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${
+              size === "a5" ? "max-w-[148mm] p-5 text-[12px] print:text-[10.5px]" : "max-w-3xl p-6 text-sm md:p-8"
+            }`}
+          >
             <header className="flex flex-wrap items-start justify-between gap-4 border-b border-black/20 pb-4">
               <div>
                 <p className="text-xl font-semibold">{sellerName(db, o)}</p>
@@ -30,7 +35,7 @@ export function Invoices({ db, orders }: { db: DB; orders: Order[] }) {
                 <p className="font-mono text-xs">INV/{o.createdAt.slice(0, 10).replace(/-/g, "")}/{o.externalOrderId.replace(/[^A-Za-z0-9-]/g, "")}</p>
               </div>
             </header>
-            <section className="grid gap-4 py-4 sm:grid-cols-3">
+            <section className="grid gap-4 py-4 sm:grid-cols-3 print:grid-cols-3">
               <div>
                 <p className="text-xs text-black/60">Ditagihkan kepada</p>
                 <p className="font-semibold">{o.buyerName}</p>
@@ -61,7 +66,7 @@ export function Invoices({ db, orders }: { db: DB; orders: Order[] }) {
               </thead>
               <tbody>
                 {o.items.map((i, k) => (
-                  <tr key={k} className="border-b border-black/10">
+                  <tr key={k} className="break-inside-avoid border-b border-black/10">
                     <td className="py-2 pr-3">{i.name}{i.sku && <span className="block font-mono text-xs text-black/60">{i.sku}</span>}</td>
                     <td className="py-2 text-right tabular-nums">{i.qty}</td>
                     <td className="py-2 text-right tabular-nums whitespace-nowrap">{rupiah(i.price)}</td>

@@ -84,7 +84,7 @@ export default async function VariantGroupPage({ params }: { params: Promise<{ i
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
         <Card title="Opsi varian"><EditVariantGroupForm group={group} /></Card>
         <Card title="Harga semua varian" description="Isi salah satu atau keduanya; yang kosong tidak diubah.">
-          <ActionForm action={groupPricingAction} className="space-y-3 p-4 md:p-5">
+          <ActionForm action={groupPricingAction} inlineError className="space-y-3 p-4 md:p-5">
             <input type="hidden" name="groupId" value={group.id} />
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -100,7 +100,7 @@ export default async function VariantGroupPage({ params }: { params: Promise<{ i
           </ActionForm>
         </Card>
         <Card title="Jadikan SKU lama varian" description="Gabungkan produk satu-SKU yang sudah ada ke grup ini, tanpa mengubah SKU, stok, atau listingnya.">
-          <ActionForm action={attachVariantAction} className="space-y-3 p-4 md:p-5">
+          <ActionForm action={attachVariantAction} inlineError className="space-y-3 p-4 md:p-5">
             <input type="hidden" name="groupId" value={group.id} />
             <div>
               <label htmlFor="at-sku" className="label">Produk</label>

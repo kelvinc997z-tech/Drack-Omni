@@ -28,7 +28,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function int(f: FormData, k: string, { min = 0, label = k } = {}) {
   const raw = f.get(k);
   const n = Number(raw);
-  if (raw === null || String(raw).trim() === "" || !Number.isInteger(n) || n < min) throw new Error(`Nilai "${label}" tidak valid`);
+  if (raw === null || String(raw).trim() === "" || !Number.isSafeInteger(n) || n < min) throw new Error(`Nilai "${label}" tidak valid`);
   return n;
 }
 const optInt = (f: FormData, k: string, label = k) => (str(f, k) === "" ? undefined : int(f, k, { label }));

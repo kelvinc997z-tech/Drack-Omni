@@ -29,7 +29,7 @@ function OptionRows({ prefix, options }: { prefix: string; options?: VariantGrou
 
 export function NewVariantGroupForm() {
   return (
-    <ActionForm action={createVariantGroupAction} className="grid gap-x-3 gap-y-4 p-4 md:grid-cols-4 md:p-5">
+    <ActionForm action={createVariantGroupAction} inlineError className="grid gap-x-3 gap-y-4 p-4 md:grid-cols-4 md:p-5">
       <div className="md:col-span-2">
         <label htmlFor="vg-name" className="label">Nama produk</label>
         <input id="vg-name" name="name" required className="input w-full" placeholder="Kaos Polo Pique" />
@@ -65,7 +65,7 @@ export function NewVariantGroupForm() {
 
 export function EditVariantGroupForm({ group }: { group: VariantGroup }) {
   return (
-    <ActionForm action={updateVariantGroupAction} className="space-y-4 p-4 md:p-5">
+    <ActionForm action={updateVariantGroupAction} inlineError className="space-y-4 p-4 md:p-5">
       <input type="hidden" name="groupId" value={group.id} />
       <div>
         <label htmlFor="vg-edit-name" className="label">Nama produk</label>
@@ -109,7 +109,7 @@ function ComponentRows({ products, components }: { products: Product[]; componen
 
 export function NewBundleForm({ products }: { products: Product[] }) {
   return (
-    <ActionForm action={createBundleAction} className="grid gap-x-3 gap-y-4 p-4 md:grid-cols-4 md:p-5">
+    <ActionForm action={createBundleAction} inlineError className="grid gap-x-3 gap-y-4 p-4 md:grid-cols-4 md:p-5">
       <div>
         <label htmlFor="bd-sku" className="label">SKU bundle</label>
         <input id="bd-sku" name="sku" required className="input w-full font-mono uppercase" placeholder="BDL-KAOS-3" autoComplete="off" />
@@ -137,7 +137,7 @@ export function NewBundleForm({ products }: { products: Product[] }) {
 
 export function EditBundleForm({ product, products }: { product: Product; products: Product[] }) {
   return (
-    <ActionForm action={updateBundleAction} className="space-y-4 p-4 md:p-5">
+    <ActionForm action={updateBundleAction} inlineError className="space-y-4 p-4 md:p-5">
       <input type="hidden" name="sku" value={product.sku} />
       <ComponentRows products={products.filter((p) => p.sku !== product.sku)} components={product.bundle} />
       <p className="hint">Pesanan yang sudah memesan stok tetap memakai komposisi lama.</p>

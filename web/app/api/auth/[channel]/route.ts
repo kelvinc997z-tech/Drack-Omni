@@ -1,12 +1,16 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { getAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { adapters, MARKETPLACE_MODE } from "@/lib/marketplaces";
 
 /** Start the seller OAuth flow: /api/auth/shopee | /api/auth/tiktok | /api/auth/tokopedia */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ channel: string }> }) {
-  if (!(await getSession())) return new Response("Unauthorized", { status: 401 });
+  // Connecting a store is "Kelola toko" (stores.manage); deactivated accounts get no access.
+  const access = await getAccess();
+  if (!access) return new Response("Unauthorized", { status: 401 });
+  if (!can(access.role, "stores.manage")) return new Response("Forbidden", { status: 403 });
   const { channel } = await params;
   if (MARKETPLACE_MODE !== "live") return new Response("OAuth hanya tersedia di MARKETPLACE_MODE=live", { status: 400 });
   if (!Object.hasOwn(adapters, channel)) return new Response("Channel tidak dikenal", { status: 404 });

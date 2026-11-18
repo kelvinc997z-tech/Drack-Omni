@@ -17,7 +17,7 @@ export function ReturnForm({ orderId, lines }: { orderId: string; lines: ReturnL
   const shown = refund ?? goods;
 
   return (
-    <ActionForm action={createReturnAction} className="grid gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <ActionForm action={createReturnAction} inlineError className="grid gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <input type="hidden" name="orderId" value={orderId} />
       <section className="card min-w-0">
         <div className="border-b border-border px-4 py-3.5 md:px-5">

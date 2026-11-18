@@ -1,6 +1,7 @@
 import "server-only";
 import { newId, writeDB } from "../db";
 import { syncStock } from "../erp";
+import { componentsOf } from "../inventory/bundles";
 import type { DB, ReturnCondition, ReturnRequest } from "../types";
 import { nextNumber, pushMovement, returnsOf, stockRow } from "./common";
 
@@ -35,6 +36,8 @@ export function createReturn(input: NewReturnInput): ReturnRequest {
     if (!input.reason.trim()) throw new Error("Alasan retur wajib diisi");
     if (!Number.isInteger(input.refundAmount) || input.refundAmount < 0) throw new Error("Nominal refund tidak valid");
     const done = returnedQty(db, order.id);
+    // The same line listed twice must not get past the "sisa" check by counting each entry alone.
+    const taken = new Map<number, number>();
     const items: ReturnRequest["items"] = [];
     let maxRefund = 0;
     for (const l of input.lines) {
@@ -42,9 +45,10 @@ export function createReturn(input: NewReturnInput): ReturnRequest {
       const line = order.items[l.index];
       if (!line) throw new Error("Baris pesanan tidak ditemukan");
       if (!Number.isInteger(l.qty) || l.qty < 0) throw new Error("Jumlah retur tidak valid");
-      const left = line.qty - (done.get(l.index) ?? 0);
+      const left = line.qty - (done.get(l.index) ?? 0) - (taken.get(l.index) ?? 0);
       if (l.qty > left) throw new Error(`Jumlah retur ${line.sku ?? line.name} melebihi sisa yang bisa diretur (${left})`);
       if (l.condition !== "sellable" && l.condition !== "damaged") throw new Error("Kondisi barang tidak valid");
+      taken.set(l.index, (taken.get(l.index) ?? 0) + l.qty);
       items.push({ line: l.index, sku: line.sku, name: line.name, qty: l.qty, price: line.price, condition: l.condition });
       maxRefund += l.qty * line.price;
     }
@@ -85,9 +89,18 @@ export async function receiveReturn(id: string, conditions?: ReturnCondition[]) 
       const c = conditions?.[k];
       if (c === "sellable" || c === "damaged") it.condition = c;
       if (it.condition !== "sellable" || !it.sku || !db.products.some((p) => p.sku === it.sku)) return;
-      stockRow(db, it.sku, r.warehouseId).onHand += it.qty;
-      pushMovement(db, { sku: it.sku, warehouseId: r.warehouseId, delta: it.qty, reason: "return", note: `Retur ${r.number}${order ? ` (pesanan ${order.externalOrderId})` : ""}` }, newId);
-      changed.push(it.sku);
+      // A returned bundle goes back as its components (the composition frozen on the order line),
+      // never as stock of the bundle SKU itself, which holds no stock.
+      const line = order?.items[it.line];
+      const comps = componentsOf(db, line && line.sku === it.sku ? line : { sku: it.sku });
+      const lines = comps ? comps.map((c) => ({ sku: c.sku, qty: c.qty * it.qty })) : [{ sku: it.sku, qty: it.qty }];
+      const note = `Retur ${r.number}${order ? ` (pesanan ${order.externalOrderId})` : ""}${comps ? ` (bundle ${it.sku})` : ""}`;
+      for (const l of lines) {
+        if (!db.products.some((p) => p.sku === l.sku)) continue;
+        stockRow(db, l.sku, r.warehouseId).onHand += l.qty;
+        pushMovement(db, { sku: l.sku, warehouseId: r.warehouseId, delta: l.qty, reason: "return", note }, newId);
+        changed.push(l.sku);
+      }
     });
     r.status = "received";
     r.receivedAt = new Date().toISOString();
@@ -105,6 +118,9 @@ export function completeReturn(id: string, refundAmount?: number) {
     if (r.status !== "received") throw new Error("Retur harus diterima di gudang dulu");
     if (refundAmount !== undefined) {
       if (!Number.isInteger(refundAmount) || refundAmount < 0) throw new Error("Nominal refund tidak valid");
+      const order = db.orders.find((o) => o.id === r.orderId);
+      const max = r.items.reduce((a, i) => a + i.qty * i.price, 0) + (order?.shippingFee ?? 0);
+      if (refundAmount > max) throw new Error("Refund melebihi nilai barang yang diretur");
       r.refundAmount = refundAmount;
     }
     r.status = "completed";

@@ -6,7 +6,6 @@ import { getDB } from "@/lib/data";
 import { listTags, listWaves } from "@/lib/fulfilment/common";
 import { waveCandidates, waveProgress } from "@/lib/fulfilment/waves";
 import { dateTime, STATUS_LABEL } from "@/lib/format";
-import { PackingTabs } from "../tabs";
 
 export default async function WavesPage() {
   const db = await getDB();
@@ -27,8 +26,7 @@ export default async function WavesPage() {
 
   return (
     <>
-      <PageHeader title="Packing" subtitle="Gabungkan beberapa pesanan dalam satu wave supaya picker cukup sekali jalan ke rak." />
-      <PackingTabs current="waves" waves={waves.filter((w) => w.status === "open").length} />
+      <PageHeader title="Wave picking" subtitle="Gabungkan beberapa pesanan dalam satu wave supaya picker cukup sekali jalan ke rak." />
       <div className="grid gap-4 md:gap-5 xl:grid-cols-2">
         <Card title="Buat wave baru" description="Pesanan Perlu Diproses atau Siap Kirim yang belum masuk wave terbuka">
           <WaveBuilder candidates={candidates} />
