@@ -24,7 +24,77 @@ export type Product = {
   weightGram: number;
   emoji: string;
   createdAt: string;
+  /** Variant group this SKU belongs to (see VariantGroup). Absent = single-SKU product. */
+  groupId?: string;
+  /** Option values of this variant, keyed by option name (e.g. { Ukuran: "M" }). */
+  options?: Record<string, string>;
+  /** Bundle/kit: components consumed per unit sold. A bundle has no stock rows of its own. */
+  bundle?: BundleComponent[];
+  /** Barcode (EAN/UPC) for scanning during stocktake. */
+  barcode?: string;
 };
+
+export type BundleComponent = { sku: string; qty: number };
+
+export type VariantGroup = {
+  id: string;
+  name: string;
+  category: string;
+  /** SKU prefix used when generating variant SKUs. */
+  baseSku: string;
+  options: { name: string; values: string[] }[];
+  createdAt: string;
+};
+
+export type Supplier = {
+  id: string;
+  name: string;
+  contact: string;
+  phone: string;
+  email: string;
+  leadTimeDays: number;
+  /** SKUs this supplier is the preferred source for (used by restock suggestions). */
+  skus: string[];
+  note: string;
+  createdAt: string;
+};
+
+export type PurchaseOrderStatus = "draft" | "ordered" | "partial" | "received" | "cancelled";
+
+export type PurchaseOrderLine = { sku: string; qty: number; unitCost: number; receivedQty: number };
+
+export type PurchaseReceipt = { id: string; at: string; warehouseId: string; note: string; lines: { sku: string; qty: number; unitCost: number }[] };
+
+export type PurchaseOrder = {
+  id: string;
+  number: string;
+  supplierId: string;
+  warehouseId: string;
+  status: PurchaseOrderStatus;
+  createdAt: string;
+  orderedAt: string | null;
+  expectedAt: string | null;
+  closedAt: string | null;
+  note: string;
+  lines: PurchaseOrderLine[];
+  receipts: PurchaseReceipt[];
+};
+
+export type StocktakeLine = { sku: string; /** on-hand when the session was opened */ snapshot: number; counted: number | null };
+
+export type Stocktake = {
+  id: string;
+  number: string;
+  warehouseId: string;
+  status: "counting" | "posted" | "cancelled";
+  createdAt: string;
+  postedAt: string | null;
+  note: string;
+  lines: StocktakeLine[];
+};
+
+/** Rack/bin location of a SKU in a warehouse (e.g. A-01-03). */
+export type BinLocation = { sku: string; warehouseId: string; code: string };
 
 export type Warehouse = { id: string; name: string; city: string };
 
@@ -62,6 +132,8 @@ export type OrderItem = {
   name: string;
   qty: number;
   price: number;
+  /** Bundle components per unit, frozen when stock is first reserved (bundle SKUs only). */
+  components?: BundleComponent[];
 };
 
 export type Order = {
@@ -84,6 +156,124 @@ export type Order = {
   stockReserved: boolean;
   /** Stock has been deducted from on-hand (shipped). */
   stockDeducted: boolean;
+  // ---- Fulfilment (all optional so older db.json files keep loading) ----
+  /** "manual" = created in the ERP (WhatsApp, Instagram, offline); storeId is MANUAL_STORE_ID. Missing = marketplace. */
+  source?: "manual";
+  salesChannel?: ManualSalesChannel;
+  buyerPhone?: string;
+  buyerAddress?: string;
+  paymentStatus?: PaymentStatus;
+  /** OrderTag ids. */
+  tags?: string[];
+  notes?: OrderNote[];
+  /** Set when the packing station verified every item. */
+  packedAt?: string;
+  /** Set on in-store POS sales (a manual "offline" order completed at checkout). */
+  pos?: PosSale;
+};
+
+// ---- Finance & POS (all optional on DB, defaulted on read in lib/finance/store.ts) ----
+
+export type PaymentMethod = "cash" | "qris" | "transfer" | "card";
+
+export type PosSale = {
+  receiptNo: string;
+  cashier: string;
+  payment: PaymentMethod;
+  /** Gross item total before the cart discount. */
+  gross: number;
+  discount: number;
+  cashReceived: number;
+  change: number;
+};
+
+export type PayoutFees = {
+  commission: number;
+  service: number;
+  shippingSubsidy: number;
+  sellerVoucher: number;
+  transaction: number;
+  tax: number;
+};
+
+export type PayoutStatus = "pending" | "settled" | "mismatch";
+
+export type Payout = {
+  id: string;
+  orderId: string;
+  storeId: string;
+  /** Order subtotal the fees are charged against. */
+  gross: number;
+  fees: PayoutFees;
+  expected: number;
+  actual: number | null;
+  status: PayoutStatus;
+  createdAt: string;
+  settledAt: string | null;
+  note: string;
+  /** A mismatch the seller reviewed and accepted (the difference stays visible). */
+  resolved?: boolean;
+};
+
+export type ExpenseCategory = "gaji" | "sewa" | "iklan" | "packaging" | "logistik" | "utilitas" | "lainnya";
+
+export type Expense = {
+  id: string;
+  /** YYYY-MM-DD (Asia/Jakarta). */
+  date: string;
+  category: ExpenseCategory;
+  amount: number;
+  note: string;
+  storeId: string | null;
+  createdAt: string;
+  createdBy: string;
+};
+
+export type ManualSalesChannel = "whatsapp" | "instagram" | "offline" | "website" | "lainnya";
+export type PaymentStatus = "paid" | "unpaid" | "cod";
+
+export type OrderNote = { id: string; at: string; author: string; text: string };
+
+export type TagColor = "primary" | "success" | "warning" | "danger" | "info" | "neutral";
+export type OrderTag = { id: string; name: string; color: TagColor };
+
+export type ReturnStatus = "requested" | "received" | "completed" | "rejected";
+export type ReturnCondition = "sellable" | "damaged";
+export type ReturnItem = {
+  /** Index of the line in Order.items. */
+  line: number;
+  sku: string | null;
+  name: string;
+  qty: number;
+  price: number;
+  condition: ReturnCondition;
+};
+export type ReturnRequest = {
+  id: string;
+  /** Human-facing number, e.g. RT-261118-001. */
+  number: string;
+  orderId: string;
+  createdAt: string;
+  status: ReturnStatus;
+  reason: string;
+  note: string;
+  items: ReturnItem[];
+  refundAmount: number;
+  /** Warehouse that receives the goods (the order's warehouse). */
+  warehouseId: string;
+  receivedAt?: string;
+  closedAt?: string;
+};
+
+export type PickWave = {
+  id: string;
+  number: string;
+  createdAt: string;
+  orderIds: string[];
+  status: "open" | "picked";
+  /** Pick-list line keys (`warehouseId|sku`) already taken from the shelf. */
+  pickedLines: string[];
+  pickedAt?: string;
 };
 
 export type StockMovement = {
@@ -92,7 +282,7 @@ export type StockMovement = {
   sku: string;
   warehouseId: string;
   delta: number;
-  reason: "initial" | "adjust_in" | "adjust_out" | "opname" | "order_shipped" | "transfer";
+  reason: "initial" | "adjust_in" | "adjust_out" | "opname" | "order_shipped" | "transfer" | "return" | "purchase_in";
   note: string;
 };
 
@@ -110,6 +300,8 @@ export type Settings = {
   stockPushPercent: number;
   lowStockThreshold: number;
   defaultWarehouseId: string;
+  /** Seller name printed on invoices for manual orders. */
+  businessName?: string;
 };
 
 export type DB = {
@@ -123,4 +315,17 @@ export type DB = {
   movements: StockMovement[];
   syncLogs: SyncLog[];
   settings: Settings;
+  // Fulfilment collections: optional, defaulted on read (see lib/fulfilment/store.ts).
+  returns?: ReturnRequest[];
+  waves?: PickWave[];
+  orderTags?: OrderTag[];
+  // Inventory & purchasing: optional, defaulted on read (see lib/inventory/store.ts).
+  variantGroups?: VariantGroup[];
+  suppliers?: Supplier[];
+  purchaseOrders?: PurchaseOrder[];
+  stocktakes?: Stocktake[];
+  bins?: BinLocation[];
+  // Finance: optional, defaulted on read (see lib/finance/store.ts).
+  payouts?: Payout[];
+  expenses?: Expense[];
 };

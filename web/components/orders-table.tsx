@@ -1,15 +1,18 @@
 "use client";
 
-import { Ban, CircleCheck, ClipboardList, Inbox, PackageCheck, Printer, TriangleAlert, Truck, User, X } from "lucide-react";
+import { Ban, CircleCheck, ClipboardList, FileText, Inbox, Layers, MessageSquareText, PackageCheck, Printer, TriangleAlert, Truck, User, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { bulkOrderAction, setOrderWarehouseAction } from "@/app/actions";
+import { createWaveAction } from "@/app/fulfilment-actions";
+import type { OrderChannel } from "@/lib/fulfilment/common";
 import { dateTime, rupiah } from "@/lib/format";
-import type { Channel, Order, Warehouse } from "@/lib/types";
+import type { Order, OrderTag, Warehouse } from "@/lib/types";
 import { ActionForm, SubmitButton } from "./action-form";
+import { TagList } from "./fulfilment/bits";
 import { ChannelBadge, Empty, StatusBadge } from "./ui-client";
 
-export type OrderRow = Order & { storeName: string; channel: Channel; warehouseName: string };
+export type OrderRow = Order & { storeName: string; channel: OrderChannel | null; warehouseName: string };
 
 const ic = "size-4 shrink-0";
 
@@ -24,8 +27,10 @@ export function OrdersTable({
   emptyHint,
   resetHref,
   toolbar,
+  tags = [],
 }: {
   toolbar?: React.ReactNode;
+  tags?: OrderTag[];
   rows: OrderRow[];
   warehouses: Warehouse[];
   emptyTitle: string;
@@ -110,9 +115,23 @@ export function OrdersTable({
                       </label>
                     </td>
                     <td className={`${CELL} min-w-0 md:whitespace-nowrap max-md:[grid-area:ord]`}>
-                      <ChannelBadge channel={o.channel} />
-                      <div className="code mt-1 font-medium text-fg">{o.externalOrderId}</div>
+                      {o.channel && <ChannelBadge channel={o.channel} />}
+                      <div className="mt-1">
+                        <Link href={`/orders/${o.id}`} className="code font-medium text-fg hover:text-primary hover:underline">{o.externalOrderId}</Link>
+                      </div>
                       <div className="text-xs text-muted">{o.storeName} · {dateTime(o.createdAt)}</div>
+                      {((o.tags?.length ?? 0) > 0 || (o.notes?.length ?? 0) > 0) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1 md:whitespace-normal">
+                          <TagList ids={o.tags} tags={tags} />
+                          {(o.notes?.length ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-[11px] text-muted" title={o.notes![o.notes!.length - 1].text}>
+                              <MessageSquareText aria-hidden className="size-3" />
+                              {o.notes!.length}
+                              <span className="sr-only"> catatan</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className={`${CELL} min-w-56 max-md:min-w-0 max-md:[grid-area:items]`}>
                       <ul className="space-y-1">
@@ -209,10 +228,22 @@ export function OrdersTable({
                   <ClipboardList aria-hidden className={ic} />
                   Picking list
                 </a>
+                <a className="btn" href={printHref("invoice")} target="_blank" rel="noopener">
+                  <FileText aria-hidden className={ic} />
+                  Invoice
+                </a>
+                <button type="submit" form="wave" className="btn">
+                  <Layers aria-hidden className={ic} />
+                  Buat wave
+                </button>
                 <span aria-hidden className="mx-0.5 w-px self-stretch bg-border" />
                 <SubmitButton name="op" value="cancel" className="btn-danger" icon={<Ban aria-hidden className={ic} />}>Batalkan</SubmitButton>
               </div>
             </div>
+          </ActionForm>
+          {/* Separate form so "Buat wave" posts the selection to the wave action (forms cannot nest). */}
+          <ActionForm action={createWaveAction} id="wave" className="hidden">
+            {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
           </ActionForm>
         </div>
       )}

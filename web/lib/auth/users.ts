@@ -2,13 +2,15 @@ import "server-only";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeRole, type Role } from "./roles";
 
 /**
  * User accounts in a small JSON file (data/users.json, or USERS_FILE).
  * Passwords are hashed with scrypt. Add users with: npm run user:add -- <email> <password> [name]
  */
-export type User = { id: string; email: string; name: string; passwordHash: string; createdAt: string };
-export type PublicUser = Omit<User, "passwordHash">;
+/** `role` and `active` are optional: records written before roles existed are active Owners. */
+export type User = { id: string; email: string; name: string; passwordHash: string; createdAt: string; role?: Role; active?: boolean };
+export type PublicUser = Pick<User, "id" | "email" | "name" | "createdAt">;
 
 const USERS_FILE = process.env.USERS_FILE ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "users.json");
 
@@ -28,6 +30,17 @@ export function verifyPassword(password: string, stored: string) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
+export function loadUsers(): User[] {
+  return load();
+}
+
+export function saveUsers(users: User[]) {
+  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(USERS_FILE), { recursive: true });
+  const tmp = `${USERS_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(users, null, 2), { mode: 0o600 });
+  fs.renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ USERS_FILE);
+}
+
 function load(): User[] {
   try {
     return JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ USERS_FILE, "utf8")) as User[];
@@ -41,7 +54,7 @@ function load(): User[] {
  * persistent disk (Cloud Run / Google AI Studio deploys). Takes part in normal login and
  * disables the demo account.
  */
-function envAdmin() {
+export function envAdmin() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   if (!email || !password) return null;
@@ -55,9 +68,12 @@ function safeEqualText(a: string, b: string) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-/** The demo account works only while no real or env admin account exists, and never in production unless ALLOW_DEMO_LOGIN=1. */
+/**
+ * The demo account works only while no real Owner (active file Owner or env admin) exists, and never in
+ * production unless ALLOW_DEMO_LOGIN=1. Staff accounts created from the demo do not switch it off.
+ */
 export function demoLoginEnabled() {
-  return load().length === 0 && !envAdmin() && (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_LOGIN === "1");
+  return !load().some((u) => u.active !== false && normalizeRole(u.role) === "owner") && !envAdmin() && (process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_LOGIN === "1");
 }
 
 // Unknown emails still pay the scrypt cost, so response time doesn't reveal which emails exist.
@@ -65,11 +81,8 @@ const DUMMY_HASH = hashPassword(crypto.randomBytes(8).toString("hex"));
 
 export function authenticate(email: string, password: string): PublicUser | null {
   const e = email.trim().toLowerCase();
-  if (demoLoginEnabled()) {
-    if (e === DEMO_USER.email && password === DEMO_USER.password) {
-      return { id: "demo", email: DEMO_USER.email, name: "Akun Demo", createdAt: new Date(0).toISOString() };
-    }
-    return null;
+  if (demoLoginEnabled() && e === DEMO_USER.email) {
+    return password === DEMO_USER.password ? { id: "demo", email: DEMO_USER.email, name: "Akun Demo", createdAt: new Date(0).toISOString() } : null;
   }
   const admin = envAdmin();
   if (admin && e === admin.email) {
@@ -77,6 +90,6 @@ export function authenticate(email: string, password: string): PublicUser | null
   }
   const user = load().find((u) => u.email === e);
   const ok = verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !ok) return null;
+  if (!user || !ok || user.active === false) return null;
   return { id: user.id, email: user.email, name: user.name, createdAt: user.createdAt };
 }

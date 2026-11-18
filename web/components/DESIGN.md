@@ -32,6 +32,7 @@ Use these as Tailwind utilities (`bg-surface`, `text-muted`, `border-border`, `b
 | `danger` / `-soft` / `on-danger` | #b42318 / #fdecea / #fff | #f28b80 / #3d1815 / #0b1120 | destructive, out of stock, unmapped |
 | `info` / `-soft` | #0d6a8a / #e3f2f8 | #5bc0e3 / #0e2c38 | in transit |
 | `ch-shopee` / `ch-tiktok` / `ch-tokopedia` | #ee4d2d / #111827 / #06a015 | #ff6a4a / #e6e8ec / #2ec23d | channel marks, chart bars, legend swatches only |
+| `ch-manual` | #64748b | #94a3b8 | mark for orders created in the ERP (WhatsApp, Instagram, offline); neutral slate, not a brand (4.8:1 / 6.8:1) |
 
 `brand-50..700` are kept as legacy aliases of the primary so markup written before the redesign still renders on-brand.
 

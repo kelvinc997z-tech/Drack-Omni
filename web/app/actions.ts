@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { assertSession } from "@/lib/auth/session";
+import { assertPermission } from "@/lib/auth/access";
+import type { Permission } from "@/lib/auth/roles";
 import { resetDB } from "@/lib/db";
 import * as erp from "@/lib/erp";
 import type { Channel, OrderStatus } from "@/lib/types";
@@ -13,7 +14,8 @@ export type ActionResult = { ok: boolean; message: string } | null;
 
 async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
   try {
-    await assertSession();
+    // Signed in and not deactivated; actions of protected areas also call need(perm) first.
+    await assertPermission();
     const message = await fn();
     revalidatePath("/", "layout");
     return { ok: true, message };
@@ -21,6 +23,9 @@ async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
     return { ok: false, message: (e as Error).message };
   }
 }
+
+/** Role check (lib/auth/roles.ts). Call first inside run() so a forbidden call persists nothing. */
+const need = (perm: Permission) => assertPermission(perm);
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 function int(f: FormData, k: string, { min = 0 } = {}) {
@@ -33,6 +38,7 @@ function int(f: FormData, k: string, { min = 0 } = {}) {
 
 export async function pullOrdersAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("orders.process");
     const n = await erp.pullOrders(str(f, "storeId") || undefined);
     return `${n} pesanan ditarik dari marketplace`;
   });
@@ -40,6 +46,7 @@ export async function pullOrdersAction(_: ActionResult, f: FormData) {
 
 export async function bulkOrderAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("orders.process");
     const ids = f.getAll("ids").map(String);
     if (!ids.length) throw new Error("Pilih minimal satu pesanan");
     const op = str(f, "op");
@@ -57,7 +64,8 @@ export async function bulkOrderAction(_: ActionResult, f: FormData) {
 }
 
 export async function setOrderWarehouseAction(_: ActionResult, f: FormData) {
-  return run(() => {
+  return run(async () => {
+    await need("orders.process");
     erp.setOrderWarehouse(str(f, "id"), str(f, "warehouseId"));
     return "Gudang pesanan diubah";
   });
@@ -67,6 +75,7 @@ export async function setOrderWarehouseAction(_: ActionResult, f: FormData) {
 
 export async function adjustStockAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("inventory.adjust");
     const mode = str(f, "mode") as "in" | "out" | "set";
     if (!["in", "out", "set"].includes(mode)) throw new Error("Mode tidak valid");
     await erp.adjustStock({ sku: str(f, "sku"), warehouseId: str(f, "warehouseId"), mode, qty: int(f, "qty"), note: str(f, "note") });
@@ -76,6 +85,7 @@ export async function adjustStockAction(_: ActionResult, f: FormData) {
 
 export async function transferStockAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("inventory.adjust");
     const from = str(f, "from"), to = str(f, "to");
     if (from === to) throw new Error("Gudang asal dan tujuan harus berbeda");
     await erp.transferStock({ sku: str(f, "sku"), from, to, qty: int(f, "qty", { min: 1 }) });
@@ -85,6 +95,7 @@ export async function transferStockAction(_: ActionResult, f: FormData) {
 
 export async function syncAllStockAction() {
   return run(async () => {
+    await need("inventory.adjust");
     const r = await erp.syncStock(undefined, { force: true });
     const failed = r.filter((x) => !x.ok).length;
     return `${r.length - failed} listing disinkronkan${failed ? `, ${failed} gagal` : ""}`;
@@ -94,7 +105,8 @@ export async function syncAllStockAction() {
 // ---- Products & listings ----------------------------------------------------
 
 export async function saveProductAction(_: ActionResult, f: FormData) {
-  return run(() => {
+  return run(async () => {
+    await need("products.edit");
     const sku = str(f, "sku").toUpperCase();
     if (!/^[A-Z0-9-]{3,40}$/.test(sku)) throw new Error("SKU hanya boleh huruf, angka, dan tanda minus (3–40 karakter)");
     const name = str(f, "name");
@@ -110,6 +122,7 @@ export async function saveProductAction(_: ActionResult, f: FormData) {
 
 export async function mapListingAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("products.edit");
     await erp.mapListing(str(f, "listingId"), str(f, "sku") || null);
     return "Mapping disimpan";
   });
@@ -117,13 +130,15 @@ export async function mapListingAction(_: ActionResult, f: FormData) {
 
 export async function copyListingAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("products.edit");
     await erp.copyListing(str(f, "listingId"), str(f, "targetStoreId"));
     return "Listing disalin";
   });
 }
 
 export async function toggleListingAction(_: ActionResult, f: FormData) {
-  return run(() => {
+  return run(async () => {
+    await need("products.edit");
     erp.setListingStatus(str(f, "listingId"), str(f, "status") === "active" ? "active" : "inactive");
     return "Status listing diubah";
   });
@@ -132,7 +147,8 @@ export async function toggleListingAction(_: ActionResult, f: FormData) {
 // ---- Stores & settings ------------------------------------------------------
 
 export async function addStoreAction(_: ActionResult, f: FormData) {
-  return run(() => {
+  return run(async () => {
+    await need("stores.manage");
     const channel = str(f, "channel") as Channel;
     if (!["shopee", "tiktok", "tokopedia"].includes(channel)) throw new Error("Channel tidak valid");
     const name = str(f, "name");
@@ -144,6 +160,7 @@ export async function addStoreAction(_: ActionResult, f: FormData) {
 
 export async function toggleAutoSyncAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("stores.manage");
     const on = str(f, "on") === "1";
     await erp.setAutoSync(str(f, "storeId"), on);
     return on ? "Auto-sync diaktifkan" : "Auto-sync dimatikan";
@@ -151,7 +168,8 @@ export async function toggleAutoSyncAction(_: ActionResult, f: FormData) {
 }
 
 export async function removeStoreAction(_: ActionResult, f: FormData) {
-  return run(() => {
+  return run(async () => {
+    await need("stores.manage");
     erp.removeStore(str(f, "storeId"));
     return "Toko diputus";
   });
@@ -159,6 +177,7 @@ export async function removeStoreAction(_: ActionResult, f: FormData) {
 
 export async function saveSettingsAction(_: ActionResult, f: FormData) {
   return run(async () => {
+    await need("settings.manage");
     const pct = int(f, "stockPushPercent");
     if (pct > 100) throw new Error("Persentase maksimal 100");
     await erp.updateSettings({ stockPushPercent: pct, lowStockThreshold: int(f, "lowStockThreshold"), defaultWarehouseId: str(f, "defaultWarehouseId") });
@@ -167,7 +186,8 @@ export async function saveSettingsAction(_: ActionResult, f: FormData) {
 }
 
 export async function resetDemoAction() {
-  return run(() => {
+  return run(async () => {
+    await need("settings.manage");
     resetDB();
     return "Data demo direset";
   });

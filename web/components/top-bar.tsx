@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar, COUNT_LABEL, isActive, ModeNote, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
+import { canSeePath, type Role } from "@/lib/auth/roles";
 import { ThemeToggle } from "./theme-toggle";
 
 function hidePopover(el: Element | null) {
@@ -85,9 +86,11 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           )}
         </div>
 
-        <Link href="/settings" className="icon-btn max-md:hidden" aria-label="Pengaturan">
-          <Settings aria-hidden className="size-[18px]" />
-        </Link>
+        {canSeePath(user.role ?? "owner", "/settings") && (
+          <Link href="/settings" className="icon-btn max-md:hidden" aria-label="Pengaturan">
+            <Settings aria-hidden className="size-[18px]" />
+          </Link>
+        )}
 
         <button type="button" popoverTarget={accountId} className="rounded-full" aria-label={`Akun: ${user.name || user.email}`}>
           <Avatar user={user} className="size-11 text-sm md:size-10" />
@@ -107,7 +110,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
 type Result = { id: string; label: string; hint: string; href: string; Icon: LucideIcon };
 
 /** Ctrl/Cmd+K palette: jump to a page, or search orders, products and listings by keyword. */
-export function CommandPalette() {
+export function CommandPalette({ role }: { role?: Role } = {}) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
@@ -137,7 +140,7 @@ export function CommandPalette() {
   const results = useMemo<Result[]>(() => {
     const term = q.trim();
     const lower = term.toLowerCase();
-    const pages: Result[] = NAV_ITEMS.filter((i) => !lower || i.label.toLowerCase().includes(lower) || i.short.toLowerCase().includes(lower)).map((i) => ({
+    const pages: Result[] = NAV_ITEMS.filter((i) => canSeePath(role ?? "owner", i.href)).filter((i) => !lower ||i.label.toLowerCase().includes(lower) || i.short.toLowerCase().includes(lower)).map((i) => ({
       id: i.href,
       label: i.label,
       hint: "Buka halaman",
@@ -152,7 +155,7 @@ export function CommandPalette() {
       { id: "listings", label: `Cari listing "${term}"`, hint: "Judul listing marketplace", href: `/listings?q=${enc}`, Icon: Store },
       ...pages,
     ];
-  }, [q]);
+  }, [q, role]);
 
   const go = (r: Result | undefined) => {
     if (!r) return;

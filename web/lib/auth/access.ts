@@ -1,0 +1,48 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { can, normalizeRole, ROLE_LABEL, type Permission, type Role } from "./roles";
+import { assertSession, getSession, requireSession, type Session } from "./session";
+import { loadUsers } from "./users";
+
+export type Access = { session: Session; role: Role };
+
+/**
+ * The role that counts is the one in the user store, not the one in the cookie, so a role
+ * change or deactivation takes effect on the next request instead of after the 7-day token.
+ * Demo and env-admin accounts are always Owner. A user missing from the store (wiped disk,
+ * test sessions) keeps the role signed into its token.
+ * Returns null for a deactivated account.
+ */
+export function resolveRole(session: Session): Role | null {
+  if (session.userId === "demo" || session.userId === "env-admin") return "owner";
+  const user = loadUsers().find((u) => u.id === session.userId);
+  if (!user) return session.role;
+  if (user.active === false) return null;
+  return normalizeRole(user.role);
+}
+
+/** Current session and its live role, or null when signed out or deactivated. */
+export async function getAccess(): Promise<Access | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const role = resolveRole(session);
+  return role ? { session, role } : null;
+}
+
+/** For server actions and route handlers: throws when signed out, deactivated, or not allowed. */
+export async function assertPermission(perm?: Permission): Promise<Access> {
+  const session = await assertSession();
+  const role = resolveRole(session);
+  if (!role) throw new Error("Akun Anda dinonaktifkan. Hubungi Owner toko.");
+  if (perm && !can(role, perm)) throw new Error(`Akses ditolak: peran ${ROLE_LABEL[role]} tidak boleh melakukan aksi ini`);
+  return { session, role };
+}
+
+/** For pages and layouts: login when signed out, sign-out when deactivated, the forbidden page when not allowed. */
+export async function requireAccess(perm?: Permission): Promise<Access> {
+  const session = await requireSession();
+  const role = resolveRole(session);
+  if (!role) redirect("/logout?reason=nonaktif");
+  if (perm && !can(role, perm)) redirect(`/akses-ditolak?perlu=${encodeURIComponent(perm)}`);
+  return { session, role };
+}

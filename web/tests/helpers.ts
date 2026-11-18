@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, vi } from "vitest";
+import { physicalLines } from "@/lib/inventory/bundles";
 import type { DB, Order, OrderStatus } from "@/lib/types";
 
 /**
@@ -67,8 +68,8 @@ export function expectInvariants(db: DB, pushQty: (db: DB, sku: string) => numbe
   for (const o of db.orders) {
     if (!o.stockReserved) continue;
     expect(o.stockDeducted, `${label} order ${o.id} reserved and deducted`).toBe(false);
-    for (const it of o.items) {
-      if (!it.sku) continue;
+    // Bundles reserve their components (frozen composition on the item, else the current one).
+    for (const it of physicalLines(db, o.items)) {
       const k = `${it.sku}|${o.warehouseId}`;
       expected.set(k, (expected.get(k) ?? 0) + it.qty);
     }

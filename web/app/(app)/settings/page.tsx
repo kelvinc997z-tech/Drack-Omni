@@ -3,10 +3,12 @@ import { resetDemoAction, saveSettingsAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, PageHeader } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { MARKETPLACE_MODE } from "@/lib/marketplaces";
 
 export default async function SettingsPage() {
+  await requireAccess("settings.manage");
   const db = await getDB();
   const s = db.settings;
   return (

@@ -16,6 +16,9 @@ Dibangun dengan Next.js 16 (App Router, Server Actions), React 19, dan Tailwind 
 | **Sinkronisasi stok** | Otomatis setiap ada pesanan, pengiriman, pembatalan, atau penyesuaian stok: stok tersedia × % buffer dikirim ke semua listing yang terhubung |
 | **Laporan** | Omzet, biaya platform, HPP, laba kotor per toko & per produk dengan rentang tanggal, export CSV |
 | **Toko terhubung** | Kelola toko, auto-sync on/off per toko, log sinkronisasi, OAuth seller (mode live) |
+| **Keuangan** | Rekonsiliasi pencairan per pesanan (rincian potongan, menunggu/cair/selisih, catat nominal cair, tandai selisih selesai), pengeluaran operasional per bulan, laba rugi per toko & per bulan; export CSV |
+| **Kasir (POS)** | Jual di toko fisik: cari/scan SKU atau barcode, keranjang, diskon, tunai/QRIS/transfer/kartu, kembalian, pilih outlet; stok langsung terpotong, struk 58/80 mm |
+| **Pengguna & peran** | Owner, Admin, Gudang, CS. Izin dicek di server untuk setiap halaman dan aksi (`lib/auth/roles.ts`); menu yang tidak boleh dibuka disembunyikan |
 
 ### Alur stok
 
@@ -43,9 +46,11 @@ Data disimpan di `data/db.json` (otomatis dibuat dengan data contoh pada pertama
 
 Semua halaman aplikasi (`/dashboard`, `/orders`, dst.) butuh login. Pilihan akun:
 
-- **Development:** akun demo `demo@drack.site` / `demo12345` (otomatis nonaktif setelah ada akun asli).
+- **Development:** akun demo `demo@drack.site` / `demo12345` (otomatis nonaktif setelah ada akun Owner asli; akun staf tidak mematikannya).
 - **VPS:** `npm run user:add -- email@kamu.com passwordkamu "Nama"` (disimpan di `data/users.json`, hash scrypt).
 - **Cloud Run / Google AI Studio:** set `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
+
+Akun demo, akun `ADMIN_EMAIL` dan akun dari `npm run user:add` berperan **Owner**. Owner membuat akun staf (Admin, Gudang, CS), mengubah peran dan menonaktifkan akun di halaman **Pengguna**; perubahan berlaku di permintaan berikutnya tanpa login ulang.
 
 Production wajib `AUTH_SECRET` (min. 32 karakter). Daftar lengkap env var ada di [`.env.example`](.env.example).
 

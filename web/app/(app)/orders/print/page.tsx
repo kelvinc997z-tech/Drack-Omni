@@ -1,6 +1,8 @@
 import { PageHeader } from "@/components/ui";
 import { getDB } from "@/lib/data";
-import { CHANNEL_LABEL, dateTime } from "@/lib/format";
+import { dateTime } from "@/lib/format";
+import { orderChannel, ORDER_CHANNEL_LABEL, sellerName } from "@/lib/fulfilment/common";
+import { Invoices } from "./invoices";
 import { PrintButton } from "./print-button";
 
 export default async function PrintPage({ searchParams }: { searchParams: Promise<{ ids?: string; type?: string }> }) {
@@ -8,6 +10,15 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const db = await getDB();
   const wanted = new Set(ids.split(",").filter(Boolean));
   const orders = db.orders.filter((o) => wanted.has(o.id));
+
+  if (type === "invoice") {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader title="Invoice" subtitle={`${orders.length} invoice · satu invoice per halaman`} back={{ href: "/orders", label: "Kembali ke pesanan" }} actions={<PrintButton />} />
+        {orders.length === 0 ? <p className="card p-6 text-sm text-muted">Tidak ada pesanan dipilih. Centang pesanan di halaman Pesanan, lalu pilih Invoice.</p> : <Invoices db={db} orders={orders} />}
+      </div>
+    );
+  }
 
   if (type === "picking") {
     // Aggregate quantities per warehouse + SKU so the picker walks the shelves once.
@@ -60,12 +71,12 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       {orders.length === 0 && <p className="card p-6 text-sm text-muted">Tidak ada pesanan dipilih. Centang pesanan di halaman Pesanan, lalu pilih Cetak label.</p>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
         {orders.map((o) => {
-          const store = db.stores.find((s) => s.id === o.storeId);
+          const ch = orderChannel(db, o);
           return (
             <div key={o.id} className="break-inside-avoid rounded-md border-2 border-dashed border-border-strong bg-white p-4 text-sm text-black">
               <div className="flex items-center justify-between border-b border-black/30 pb-2">
                 <span className="font-bold">{o.courier}</span>
-                <span className="text-xs">{store ? CHANNEL_LABEL[store.channel] : ""}</span>
+                <span className="text-xs">{ch ? ORDER_CHANNEL_LABEL[ch] : ""}</span>
               </div>
               <div className="my-2 text-center">
                 <Barcode value={o.trackingNo ?? o.externalOrderId} />
@@ -73,7 +84,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
               </div>
               <div className="grid grid-cols-2 gap-2 border-y border-black/30 py-2 text-xs">
                 <div><div className="text-black/60">Penerima</div><div className="font-semibold">{o.buyerName}</div><div>{o.buyerCity}</div></div>
-                <div><div className="text-black/60">Pengirim</div><div className="font-semibold">{store?.name}</div><div>{db.warehouses.find((w) => w.id === o.warehouseId)?.city}</div></div>
+                <div><div className="text-black/60">Pengirim</div><div className="font-semibold">{sellerName(db, o)}</div><div>{db.warehouses.find((w) => w.id === o.warehouseId)?.city}</div></div>
               </div>
               <div className="pt-2 text-xs">
                 <div className="mb-1 text-black/60">No. pesanan: <span className="font-mono">{o.externalOrderId}</span></div>

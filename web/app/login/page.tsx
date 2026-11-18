@@ -12,8 +12,8 @@ const POINTS = [
   { Icon: PackageCheck, text: "Atur pengiriman dan cetak label sekaligus" },
 ];
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string }> }) {
+  const { next, reason } = await searchParams;
   const demo = demoLoginEnabled();
   return (
     <main className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -51,10 +51,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div className="card p-6 md:p-8">
             <h1 className="text-[28px] leading-tight font-normal tracking-[-0.02em]">Masuk ke dashboard</h1>
             <p className="mt-1.5 text-sm text-muted">Kelola pesanan dan stok Shopee, TikTok Shop & Tokopedia.</p>
+            {reason === "nonaktif" && (
+              <p role="alert" className="mt-4 rounded-lg bg-danger-soft p-3 text-xs text-danger">Akun Anda dinonaktifkan oleh Owner toko. Hubungi Owner untuk mengaktifkan kembali.</p>
+            )}
             <LoginForm next={next ?? "/dashboard"} />
             {demo && (
               <p className="mt-4 rounded-lg bg-warning-soft p-3 text-xs text-warning">
-                Mode demo: masuk dengan <b>{DEMO_USER.email}</b> / <b>{DEMO_USER.password}</b>. Akun ini otomatis nonaktif setelah akun asli dibuat dengan <code>npm run user:add</code>.
+                Mode demo: masuk dengan <b>{DEMO_USER.email}</b> / <b>{DEMO_USER.password}</b>. Akun ini otomatis nonaktif setelah akun Owner asli dibuat (halaman Pengguna atau <code>npm run user:add</code>).
               </p>
             )}
           </div>

@@ -12,7 +12,8 @@ async function randomWalk(app: App, seed: number, steps: number) {
   const r = rng(seed);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   const db = app.db;
-  const skus = db().products.map((p) => p.sku);
+  // Stock-holding SKUs only: bundles have no rows and refuse direct adjustments.
+  const skus = db().products.filter((p) => !p.bundle?.length).map((p) => p.sku);
   const whs = db().warehouses.map((w) => w.id);
   let t = Date.parse("2026-11-13T03:00:00Z");
   const trace: string[] = [];

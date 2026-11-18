@@ -1,12 +1,16 @@
 import { Copy } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { copyListingAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
+import { EditBundleForm } from "@/components/inventory/catalog-forms";
 import { ProductForm } from "@/components/product-form";
-import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductThumb, Stat } from "@/components/ui";
+import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductCell, ProductThumb, Stat } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
+import { bundleStock } from "@/lib/inventory/bundles";
+import { list } from "@/lib/inventory/store";
 
 export default async function ProductDetail({ params }: { params: Promise<{ sku: string }> }) {
   const { sku } = await params;
@@ -17,12 +21,22 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
   const listings = db.listings.filter((l) => l.sku === p.sku);
   const storesWithout = db.stores.filter((st) => !listings.some((l) => l.storeId === st.id));
   const movements = db.movements.filter((m) => m.sku === p.sku).slice(-15).reverse();
+  const bundle = p.bundle?.length ? p.bundle : null;
+  const group = p.groupId ? list(db, "variantGroups").find((g) => g.id === p.groupId) : undefined;
+  const siblings = group ? db.products.filter((x) => x.groupId === group.id) : [];
+  const usedIn = db.products.filter((b) => b.bundle?.some((c) => c.sku === p.sku));
 
   return (
     <>
       <PageHeader
         title={p.name}
-        subtitle={<span className="code">{p.sku}</span>}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="code">{p.sku}</span>
+            {bundle && <span className="rounded-full bg-primary-soft px-2 py-px text-[11px] font-semibold text-primary">Bundle</span>}
+            {group && <Link href={`/products/groups/${group.id}`} className="rounded-full bg-surface-3 px-2 py-px text-[11px] font-semibold text-neutral-strong hover:text-primary">Varian dari {group.name}: {Object.values(p.options ?? {}).join(" / ")}</Link>}
+          </span>
+        }
         back={{ href: "/products", label: "Semua produk" }}
         leading={<ProductThumb name={p.name} size="lg" />}
       />
@@ -34,6 +48,69 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
       </div>
 
       <Card title="Data produk" className="mt-4"><ProductForm product={p} /></Card>
+
+      {bundle && (
+        <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
+          <Card title="Komponen bundle" description="Stok bundle = paket lengkap yang bisa dirakit. Menjual bundle memesan dan mengurangi stok komponennya.">
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead><tr><th>Komponen</th><th className="num">Per bundle</th><th className="num">Tersedia</th><th className="num">Cukup untuk</th></tr></thead>
+                <tbody>
+                  {bundle.map((c) => {
+                    const cp = db.products.find((x) => x.sku === c.sku);
+                    const cs = stockOf(db, c.sku);
+                    const kits = Math.floor(cs.available / c.qty);
+                    return (
+                      <tr key={c.sku}>
+                        <td className="min-w-48"><ProductCell name={cp?.name ?? c.sku} sku={c.sku} href={`/products/${encodeURIComponent(c.sku)}`} thumb={false} /></td>
+                        <td className="num">× {number(c.qty)}</td>
+                        <td className="num">{number(cs.available)}</td>
+                        <td className={`num font-semibold ${kits === s.available ? "text-warning" : ""}`}>{number(kits)} paket</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t border-border px-4 py-3 text-xs text-muted md:px-5">Komponen bertanda kuning yang membatasi stok bundle. HPP bundle ({rupiah(p.cost)}) mengikuti HPP komponen.</p>
+          </Card>
+          <Card title="Ubah komponen"><EditBundleForm product={p} products={db.products.filter((x) => !x.bundle?.length)} /></Card>
+        </div>
+      )}
+
+      {group && (
+        <Card title={`Varian ${group.name}`} description="Setiap varian punya SKU dan stok sendiri." actions={<CardLink href={`/products/groups/${group.id}`}>Kelola varian</CardLink>} className="mt-4">
+          <div className="overflow-x-auto">
+            <table className="table table-hover">
+              <thead><tr>{group.options.map((o) => <th key={o.name}>{o.name}</th>)}<th>SKU</th><th className="num">Harga</th><th className="num">Tersedia</th></tr></thead>
+              <tbody>
+                {siblings.map((v) => {
+                  const vs = stockOf(db, v.sku);
+                  const me = v.sku === p.sku;
+                  return (
+                    <tr key={v.sku} aria-current={me ? "true" : undefined} className={me ? "[&>td]:bg-primary-soft/70" : ""}>
+                      {group.options.map((o) => <td key={o.name}>{v.options?.[o.name] ?? "-"}</td>)}
+                      <td><Link href={`/products/${encodeURIComponent(v.sku)}`} className="code text-primary hover:underline">{v.sku}</Link></td>
+                      <td className="num">{rupiah(v.price)}</td>
+                      <td className={`num font-semibold ${vs.available === 0 ? "text-danger" : ""}`}>{number(vs.available)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {usedIn.length > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          Dipakai di bundle:{" "}
+          {usedIn.map((b, i) => (
+            <span key={b.sku}>{i > 0 && ", "}<Link href={`/products/${encodeURIComponent(b.sku)}`} className="text-primary hover:underline">{b.name}</Link></span>
+          ))}
+          . Perubahan stok SKU ini ikut mengubah stok bundle tersebut.
+        </p>
+      )}
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <Card title="Listing di marketplace" description={`${listings.length} listing terhubung ke SKU ini`}>
@@ -74,13 +151,13 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
             </ActionForm>
           )}
         </Card>
-        <Card title="Stok per gudang" actions={<CardLink href={`/inventory?sku=${encodeURIComponent(p.sku)}`}>Sesuaikan stok</CardLink>}>
+        <Card title="Stok per gudang" actions={bundle ? undefined : <CardLink href={`/inventory?sku=${encodeURIComponent(p.sku)}`}>Sesuaikan stok</CardLink>}>
           <div className="overflow-x-auto">
             <table className="table">
               <thead><tr><th>Gudang</th><th className="num">Fisik</th><th className="num">Dipesan</th><th className="num">Tersedia</th></tr></thead>
               <tbody>
                 {db.warehouses.map((w) => {
-                  const r = db.stock.find((x) => x.sku === p.sku && x.warehouseId === w.id) ?? { onHand: 0, reserved: 0 };
+                  const r = bundle ? bundleStock(db, bundle, w.id) : db.stock.find((x) => x.sku === p.sku && x.warehouseId === w.id) ?? { onHand: 0, reserved: 0 };
                   return (
                     <tr key={w.id}>
                       <td>{w.name} <span className="text-xs text-muted">({w.city})</span></td>

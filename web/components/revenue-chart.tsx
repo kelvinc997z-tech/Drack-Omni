@@ -1,11 +1,11 @@
-import { CHANNEL_LABEL, rupiah } from "@/lib/format";
-import type { Channel } from "@/lib/types";
+import { ORDER_CHANNEL_LABEL as CHANNEL_LABEL, type OrderChannel as Channel } from "@/lib/fulfilment/common";
+import { rupiah } from "@/lib/format";
 
 type Row = { day: string } & Record<Channel, number>;
-const CHANNELS: Channel[] = ["shopee", "tiktok", "tokopedia"];
+const CHANNELS: Channel[] = ["shopee", "tiktok", "tokopedia", "manual"];
 // Theme-aware channel colors from globals.css, so the chart follows light/dark mode.
-const FILL: Record<Channel, string> = { shopee: "var(--color-ch-shopee)", tiktok: "var(--color-ch-tiktok)", tokopedia: "var(--color-ch-tokopedia)" };
-const SWATCH: Record<Channel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia" };
+const FILL: Record<Channel, string> = { shopee: "var(--color-ch-shopee)", tiktok: "var(--color-ch-tiktok)", tokopedia: "var(--color-ch-tokopedia)", manual: "var(--color-ch-manual)" };
+const SWATCH: Record<Channel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia", manual: "bg-ch-manual" };
 
 /** Stacked bar chart of daily revenue by channel (pure SVG, no client JS). */
 export function RevenueChart({ rows }: { rows: Row[] }) {
@@ -42,12 +42,12 @@ export function RevenueChart({ rows }: { rows: Row[] }) {
           return (
             <g key={r.day}>
               <title>{`${r.day}\n${CHANNELS.map((c) => `${CHANNEL_LABEL[c]}: ${rupiah(r[c])}`).join("\n")}\nTotal: ${rupiah(total)}`}</title>
-              {CHANNELS.map((c, ci) => {
+              {CHANNELS.map((c) => {
                 const y0 = y(acc), y1 = y(acc + r[c]);
                 acc += r[c];
                 // 2px gap between stacked segments
                 return r[c] > 0 ? (
-                  <rect key={c} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - (ci < 2 ? 1 : 0))} fill={FILL[c]} rx={ci === 2 || acc === total ? 2 : 0} />
+                  <rect key={c} x={x} width={bw * 0.7} y={y1} height={Math.max(0, y0 - y1 - (acc < total ? 1 : 0))} fill={FILL[c]} rx={acc === total ? 2 : 0} />
                 ) : null;
               })}
               {(i % Math.ceil(rows.length / 10) === 0 || i === rows.length - 1) && (

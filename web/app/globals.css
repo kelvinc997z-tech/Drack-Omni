@@ -57,6 +57,8 @@
   --color-ch-shopee: #ee4d2d;
   --color-ch-tiktok: #111827;
   --color-ch-tokopedia: #06a015;
+  /* Orders created in the ERP (WhatsApp, Instagram, offline): neutral slate, not a brand */
+  --color-ch-manual: #64748b;
 
   /* Type */
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
@@ -116,6 +118,7 @@
   --color-ch-shopee: #ff6a4a;
   --color-ch-tiktok: #e6e8ec;
   --color-ch-tokopedia: #2ec23d;
+  --color-ch-manual: #94a3b8;
 
   --shadow-xs: 0 0 0 transparent;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);

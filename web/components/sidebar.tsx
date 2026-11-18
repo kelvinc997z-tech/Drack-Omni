@@ -2,19 +2,27 @@
 
 import {
   ChartColumn,
+  ClipboardCheck,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
   Plug,
   ReceiptText,
+  ScanBarcode,
+  ScanLine,
   Search,
   Settings,
+  ShoppingBasket,
   Store,
+  Undo2,
+  Users,
+  Wallet,
   Warehouse,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { canSeePath, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +30,7 @@ import { logoutAction } from "@/app/auth-actions";
 import { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
 
 export type NavCounts = { toProcess: number; unmapped: number };
-export type NavUser = { name: string; email: string };
+export type NavUser = { name: string; email: string; role?: Role };
 
 export type NavItem = { href: string; label: string; short: string; Icon: LucideIcon; count?: keyof NavCounts };
 
@@ -33,7 +41,11 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", short: "Dashboard", Icon: LayoutDashboard },
       { href: "/orders", label: "Pesanan", short: "Pesanan", Icon: ReceiptText, count: "toProcess" },
+      { href: "/packing", label: "Packing & Wave", short: "Packing", Icon: ScanLine },
+      { href: "/returns", label: "Retur", short: "Retur", Icon: Undo2 },
       { href: "/inventory", label: "Stok & Gudang", short: "Stok", Icon: Warehouse },
+      { href: "/stocktake", label: "Stock Opname", short: "Opname", Icon: ClipboardCheck },
+      { href: "/pos", label: "Kasir (POS)", short: "Kasir", Icon: ScanBarcode },
     ],
   },
   {
@@ -41,18 +53,32 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/products", label: "Produk (Master SKU)", short: "Produk", Icon: Package },
       { href: "/listings", label: "Listing Marketplace", short: "Listing", Icon: Store, count: "unmapped" },
+      { href: "/purchasing", label: "Pembelian & Pemasok", short: "Pembelian", Icon: ShoppingBasket },
     ],
   },
-  { label: "Analisis", items: [{ href: "/reports", label: "Laporan", short: "Laporan", Icon: ChartColumn }] },
+  {
+    label: "Analisis",
+    items: [
+      { href: "/reports", label: "Laporan", short: "Laporan", Icon: ChartColumn },
+      { href: "/finance", label: "Keuangan", short: "Keuangan", Icon: Wallet },
+    ],
+  },
   {
     label: "Sistem",
     items: [
       { href: "/stores", label: "Toko Terhubung", short: "Toko", Icon: Plug },
+      { href: "/users", label: "Pengguna", short: "Pengguna", Icon: Users },
       { href: "/settings", label: "Pengaturan", short: "Pengaturan", Icon: Settings },
     ],
   },
 ];
 export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Nav groups without the pages this role cannot open (empty groups dropped). Server actions enforce the same map. */
+export function navGroupsFor(role: Role | undefined) {
+  const r = role ?? "owner";
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => canSeePath(r, i.href)) })).filter((g) => g.items.length);
+}
 const BOTTOM = ["/dashboard", "/orders", "/inventory", "/products"].map((h) => NAV_ITEMS.find((i) => i.href === h)!);
 
 export const COUNT_LABEL: Record<keyof NavCounts, string> = { toProcess: "perlu diproses", unmapped: "belum di-mapping" };
@@ -82,7 +108,7 @@ const RAIL_BTN =
   "group relative grid size-11 place-items-center rounded-full text-rail-fg transition-colors duration-150 hover:bg-rail-hover hover:text-white focus-visible:outline-white";
 
 /** Desktop and tablet (md and up): slim floating dark icon rail. Labels live in tooltips and accessible names. */
-export function Sidebar({ counts }: { counts: NavCounts }) {
+export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
   const path = usePathname();
   return (
     <aside className="no-print fixed top-4 bottom-4 left-4 z-40 hidden w-[72px] flex-col items-center rounded-[28px] border border-rail-line bg-rail py-4 shadow-lg md:flex">
@@ -93,7 +119,7 @@ export function Sidebar({ counts }: { counts: NavCounts }) {
       </Link>
 
       <nav aria-label="Menu utama" className="mt-5 flex flex-1 flex-col items-center">
-        {NAV_GROUPS.map((g, gi) => (
+        {navGroupsFor(role).map((g, gi) => (
           <div key={g.label} className="flex flex-col items-center">
             {gi > 0 && <span aria-hidden className="my-2.5 h-px w-6 bg-rail-line" />}
             <ul className="flex flex-col items-center gap-1.5">
@@ -161,7 +187,10 @@ export function UserBox({ user }: { user: NavUser }) {
       <Avatar user={user} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{user.name || user.email}</p>
-        <p className="truncate text-xs text-muted">{user.email}</p>
+        <p className="truncate text-xs text-muted">
+          {user.email}
+          {user.role && <> · {ROLE_LABEL[user.role]}</>}
+        </p>
       </div>
       <form action={logoutAction}>
         <button type="submit" className="btn btn-sm">
@@ -192,10 +221,10 @@ export function Avatar({ user, className = "size-9 text-xs" }: { user: NavUser; 
   );
 }
 
-function NavList({ path, counts, onNavigate }: { path: string; counts: NavCounts; onNavigate?: () => void }) {
+function NavList({ path, counts, onNavigate, role }: { path: string; counts: NavCounts; onNavigate?: () => void; role?: Role }) {
   return (
     <div className="space-y-5">
-      {NAV_GROUPS.map((g) => (
+      {navGroupsFor(role).map((g) => (
         <div key={g.label}>
           <p className="mb-1.5 px-4 text-[11px] font-semibold text-muted">{g.label}</p>
           <ul className="space-y-1">
@@ -325,7 +354,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
               </div>
             </div>
             <nav aria-label="Menu utama" className="overflow-y-auto px-3 py-3">
-              <NavList path={path} counts={counts} onNavigate={close} />
+              <NavList path={path} counts={counts} onNavigate={close} role={user.role} />
             </nav>
             <div className="space-y-3 border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <UserBox user={user} />

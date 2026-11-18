@@ -1,6 +1,6 @@
 import { MobileNav, Sidebar, type NavCounts } from "@/components/sidebar";
 import { CommandPalette, TopBar } from "@/components/top-bar";
-import { requireSession } from "@/lib/auth/session";
+import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { MARKETPLACE_MODE } from "@/lib/marketplaces";
 
@@ -8,8 +8,9 @@ const TODAY = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric"
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Proxy already redirects signed-out visitors; this is the authoritative check.
-  const session = await requireSession();
-  const user = { name: session.name, email: session.email };
+  // requireAccess also signs out deactivated accounts; the role is read live from the user store.
+  const { session, role } = await requireAccess();
+  const user = { name: session.name, email: session.email, role };
   const db = await getDB();
   // Work-queue counts shown on the nav so staff see pending work from any screen.
   const counts: NavCounts = {
@@ -23,7 +24,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       <a href="#konten" className="sr-only-focusable fixed top-2 left-2 z-50 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
         Lewati ke konten
       </a>
-      <Sidebar counts={counts} />
+      <Sidebar counts={counts} role={role} />
       <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col px-4 md:pr-6 md:pl-0 lg:pr-8">
         <TopBar today={today} mode={MARKETPLACE_MODE} counts={counts} user={user} />
         <main id="konten" tabIndex={-1} className="min-w-0 flex-1 pt-5 pb-32 outline-none md:pt-7 md:pb-12">
@@ -31,7 +32,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         </main>
       </div>
       <MobileNav mode={MARKETPLACE_MODE} counts={counts} user={user} />
-      <CommandPalette />
+      <CommandPalette role={role} />
     </div>
   );
 }

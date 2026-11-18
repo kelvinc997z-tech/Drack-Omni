@@ -2,11 +2,13 @@ import { CircleCheck, CircleX, Plug, RefreshCw, Unplug } from "lucide-react";
 import { addStoreAction, pullOrdersAction, removeStoreAction, toggleAutoSyncAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, ChannelBadge, Empty, PageHeader } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { MARKETPLACE_MODE } from "@/lib/marketplaces";
 import { dateTime, number } from "@/lib/format";
 
 export default async function StoresPage() {
+  await requireAccess("stores.manage");
   const db = await getDB();
   const logs = db.syncLogs.slice(-40).reverse();
   return (

@@ -1,3 +1,6 @@
+import { withFinance } from "./finance/seed";
+import { withFulfilment } from "./fulfilment/seed";
+import { withInventory } from "./inventory/seed";
 import type { DB, Listing, Order, OrderItem, Product, StockRow, Store } from "./types";
 
 /** Deterministic PRNG so the demo data is the same every reset. */
@@ -199,7 +202,7 @@ export function buildSeed(now = new Date()): DB {
     l.lastSyncedAt = syncedAt;
   }
 
-  return {
+  return withFinance(now, withInventory(now, withFulfilment(now, {
     version: 1,
     stores: STORES.map((s) => ({ ...s, lastSyncAt: iso(now.getTime() - 15 * 60 * 1000) })),
     products,
@@ -210,5 +213,5 @@ export function buildSeed(now = new Date()): DB {
     movements,
     syncLogs: [],
     settings: { stockPushPercent: 100, lowStockThreshold: 10, defaultWarehouseId: "wh_jkt" },
-  };
+  })));
 }

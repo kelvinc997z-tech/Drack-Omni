@@ -1,17 +1,21 @@
-import { ArrowLeftRight, History, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, History, MapPin, RefreshCw, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { adjustStockAction, syncAllStockAction, transferStockAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
+import { binOf } from "@/lib/inventory/bins";
 
-const REASON: Record<string, string> = { initial: "Stok awal", adjust_in: "Barang masuk", adjust_out: "Barang keluar", opname: "Stock opname", order_shipped: "Pesanan dikirim", transfer: "Transfer" };
+const REASON: Record<string, string> = { initial: "Stok awal", adjust_in: "Barang masuk", adjust_out: "Barang keluar", opname: "Stock opname", order_shipped: "Pesanan dikirim", transfer: "Transfer", purchase_in: "Terima PO", return: "Retur" };
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ sku?: string }> }) {
   const { sku: focus = "" } = await searchParams;
   const db = await getDB();
-  const totals = db.products.reduce(
+  // Bundles have no stock of their own (availability follows their components); list physical SKUs only.
+  const products = db.products.filter((p) => !p.bundle?.length);
+  const totals = products.reduce(
     (a, p) => { const s = stockOf(db, p.sku); return { units: a.units + s.onHand, value: a.value + s.onHand * p.cost, reserved: a.reserved + s.reserved }; },
     { units: 0, value: 0, reserved: 0 },
   );
@@ -25,9 +29,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         title="Stok & Gudang"
         subtitle={`Stok yang dikirim ke marketplace = ${db.settings.stockPushPercent}% × (stok fisik − dipesan), dijumlah dari semua gudang`}
         actions={
+          <>
+          <Link href="/stocktake" className="btn"><ClipboardCheck aria-hidden className="size-4" />Stock opname</Link>
+          <Link href="/inventory/bins" className="btn"><MapPin aria-hidden className="size-4" />Lokasi rak</Link>
           <ActionForm action={syncAllStockAction}>
             <SubmitButton icon={<RefreshCw aria-hidden className="size-4" />}>Sinkron stok ke semua toko</SubmitButton>
           </ActionForm>
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -39,7 +47,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
         <Card title="Stok per SKU" description={`Angka per gudang: fisik / dipesan. Merah = habis, kuning = di bawah ${threshold}.`} className="xl:col-span-2">
-          {db.products.length === 0 ? (
+          {products.length === 0 ? (
             <Empty title="Belum ada produk">Tambahkan produk di halaman Produk untuk mulai mencatat stok.</Empty>
           ) : (
             <div className="overflow-x-auto">
@@ -58,7 +66,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   </tr>
                 </thead>
                 <tbody>
-                  {db.products.map((p) => {
+                  {products.map((p) => {
                     const s = stockOf(db, p.sku);
                     const focused = focus === p.sku;
                     return (
@@ -69,6 +77,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                           return (
                             <td key={w.id} className="num">
                               {number(r?.onHand ?? 0)} <span className="text-muted">/ {number(r?.reserved ?? 0)}</span>
+                              {binOf(db, p.sku, w.id) && <span className="code block text-[11px] text-muted">Rak {binOf(db, p.sku, w.id)}</span>}
                             </td>
                           );
                         })}
@@ -95,7 +104,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <div>
                 <label htmlFor="adj-sku" className="label">Produk</label>
                 <select id="adj-sku" name="sku" defaultValue={focus} required className="input w-full">
-                  {db.products.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}
+                  {products.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -129,7 +138,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <ActionForm action={transferStockAction} className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="tr-sku" className="label">Produk</label>
-                <select id="tr-sku" name="sku" defaultValue={focus} className="input w-full">{db.products.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}</select>
+                <select id="tr-sku" name="sku" defaultValue={focus} className="input w-full">{products.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}</select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

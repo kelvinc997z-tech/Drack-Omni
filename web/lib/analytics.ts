@@ -1,5 +1,6 @@
 import { dayKey } from "./format";
-import type { Channel, DB, Order } from "./types";
+import { orderChannel, type OrderChannel } from "./fulfilment/common";
+import type { DB, Order } from "./types";
 
 export const countsAsSale = (o: Order) => o.status !== "cancelled" && o.status !== "unpaid";
 
@@ -32,15 +33,16 @@ export function summarize(db: DB, orders: Order[]) {
   };
 }
 
-export function channelOf(db: DB, o: Order): Channel | null {
-  return db.stores.find((s) => s.id === o.storeId)?.channel ?? null;
+/** Marketplace of the order, or "manual" for orders created in the ERP. */
+export function channelOf(db: DB, o: Order): OrderChannel | null {
+  return orderChannel(db, o);
 }
 
 /** Revenue per day per channel for the last `days` days (Asia/Jakarta). */
 export function dailyByChannel(db: DB, days: number, now = new Date()) {
   const keys: string[] = [];
   for (let d = days - 1; d >= 0; d--) keys.push(dayKey(new Date(now.getTime() - d * 86400000)));
-  const rows = keys.map((k) => ({ day: k, shopee: 0, tiktok: 0, tokopedia: 0 }));
+  const rows = keys.map((k) => ({ day: k, shopee: 0, tiktok: 0, tokopedia: 0, manual: 0 }));
   const idx = new Map(keys.map((k, i) => [k, i]));
   for (const o of db.orders) {
     if (!countsAsSale(o)) continue;

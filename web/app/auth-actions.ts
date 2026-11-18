@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, deleteSession } from "@/lib/auth/session";
-import { authenticate } from "@/lib/auth/users";
+import { normalizeRole } from "@/lib/auth/roles";
+import { authenticate, loadUsers } from "@/lib/auth/users";
 
 export type LoginState = { error?: string; email?: string } | null;
 
@@ -40,7 +41,8 @@ export async function loginAction(_: LoginState, f: FormData): Promise<LoginStat
   failures.delete(key);
 
   try {
-    await createSession({ userId: user.id, email: user.email, name: user.name });
+    const role = normalizeRole(loadUsers().find((u) => u.id === user.id)?.role);
+    await createSession({ userId: user.id, email: user.email, name: user.name, role });
   } catch (e) {
     return { error: (e as Error).message, email };
   }

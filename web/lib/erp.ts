@@ -1,5 +1,6 @@
 import "server-only";
 import { newId, readDB, writeDB } from "./db";
+import { affectedSkus, bundleOf, bundleStock, freezeComponents, mergeLines, physicalLines } from "./inventory/bundles";
 import { adapters, MARKETPLACE_MODE } from "./marketplaces";
 import type { RemoteOrder } from "./marketplaces/types";
 import { makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
@@ -10,6 +11,8 @@ import type { DB, Order, OrderStatus, StockMovement, SyncLog } from "./types";
 // ---------------------------------------------------------------------------
 
 export function stockOf(db: DB, sku: string) {
+  const bundle = bundleOf(db, sku);
+  if (bundle) return bundleStock(db, bundle);
   const rows = db.stock.filter((s) => s.sku === sku);
   const onHand = rows.reduce((a, r) => a + r.onHand, 0);
   const reserved = rows.reduce((a, r) => a + r.reserved, 0);
@@ -36,6 +39,7 @@ function assertWarehouse(db: DB, warehouseId: string) {
 
 function assertProduct(db: DB, sku: string) {
   if (!db.products.some((p) => p.sku === sku)) throw new Error(`SKU "${sku}" tidak ditemukan`);
+  if (bundleOf(db, sku)) throw new Error(`${sku} adalah bundle; stoknya mengikuti komponen, ubah stok komponennya`);
 }
 
 function assertQty(qty: number, min: number) {
@@ -51,8 +55,10 @@ function log(db: DB, entry: Omit<SyncLog, "id" | "at">) {
   if (db.syncLogs.length > 500) db.syncLogs.splice(0, db.syncLogs.length - 500);
 }
 
-function skusOf(order: Order) {
-  return order.items.map((i) => i.sku).filter((s): s is string => !!s);
+/** Item SKUs plus the physical SKUs they touch (frozen bundle components included). */
+function skusOf(order: Order, db?: DB) {
+  const skus = order.items.map((i) => i.sku).filter((s): s is string => !!s);
+  return db ? [...new Set([...skus, ...physicalLines(db, order.items).map((l) => l.sku)])] : skus;
 }
 
 /**
@@ -62,35 +68,36 @@ function skusOf(order: Order) {
  *  - cancelled before shipping: release the reservation
  * Returns the SKUs whose stock changed.
  */
-function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
+export function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
   const changed: string[] = [];
   const paid = status === "to_process" || status === "ready_to_ship";
   const out = status === "shipped" || status === "completed";
 
+  // Bundle items act on their components (physicalLines); the composition is frozen on reserve.
   if ((paid || out) && !order.stockReserved && !order.stockDeducted) {
-    for (const it of order.items) if (it.sku) row(db, it.sku, order.warehouseId).reserved += it.qty;
+    freezeComponents(db, order);
+    for (const it of physicalLines(db, order.items)) row(db, it.sku, order.warehouseId).reserved += it.qty;
     order.stockReserved = true;
-    changed.push(...skusOf(order));
+    changed.push(...skusOf(order, db));
   }
   if (out && !order.stockDeducted) {
-    for (const it of order.items) {
-      if (!it.sku) continue;
+    for (const it of physicalLines(db, order.items)) {
       const r = row(db, it.sku, order.warehouseId);
       r.onHand -= it.qty;
       r.reserved = Math.max(0, r.reserved - it.qty);
-      move(db, { sku: it.sku, warehouseId: order.warehouseId, delta: -it.qty, reason: "order_shipped", note: `Pesanan ${order.externalOrderId}` });
+      move(db, { sku: it.sku, warehouseId: order.warehouseId, delta: -it.qty, reason: "order_shipped", note: `Pesanan ${order.externalOrderId}${it.viaBundle ? ` (bundle ${it.viaBundle})` : ""}` });
     }
     order.stockReserved = false;
     order.stockDeducted = true;
-    changed.push(...skusOf(order));
+    changed.push(...skusOf(order, db));
   }
   if (status === "cancelled" && order.stockReserved) {
-    for (const it of order.items) if (it.sku) {
+    for (const it of physicalLines(db, order.items)) {
       const r = row(db, it.sku, order.warehouseId);
       r.reserved = Math.max(0, r.reserved - it.qty);
     }
     order.stockReserved = false;
-    changed.push(...skusOf(order));
+    changed.push(...skusOf(order, db));
   }
   order.status = status;
   return changed;
@@ -106,7 +113,7 @@ function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
  */
 export async function syncStock(skus?: string[], opts: { force?: boolean } = {}) {
   const db = readDB();
-  const target = new Set(skus ?? db.products.map((p) => p.sku));
+  const target = new Set(skus ? affectedSkus(db, skus) : db.products.map((p) => p.sku));
   const jobs = db.listings
     .filter((l) => l.sku && target.has(l.sku) && l.status === "active")
     .map((l) => ({ listing: l, store: db.stores.find((s) => s.id === l.storeId)! }))
@@ -220,36 +227,51 @@ export async function pullOrders(storeId?: string) {
 }
 
 /**
- * Units per SKU the demo marketplaces may still sell: what is advertised and actually
- * free in the default warehouse (where new orders are reserved), minus open unpaid orders.
+ * Units the demo marketplaces may still sell: per listing SKU what is advertised (`adv:`),
+ * and per physical SKU what is free in the default warehouse where new orders are
+ * reserved (`free:`), both minus open unpaid orders. Bundles draw on their components.
  */
 function demoBudget(db: DB) {
   const wh = db.settings.defaultWarehouseId;
   const budget = new Map<string, number>();
   for (const p of db.products) {
+    budget.set(`adv:${p.sku}`, pushQty(db, p.sku));
+    if (bundleOf(db, p.sku)) continue;
     const r = db.stock.find((s) => s.sku === p.sku && s.warehouseId === wh);
-    budget.set(p.sku, Math.min(pushQty(db, p.sku), r ? r.onHand - r.reserved : 0));
+    budget.set(`free:${p.sku}`, r ? r.onHand - r.reserved : 0);
   }
   for (const o of db.orders) {
     if (o.status !== "unpaid" || o.warehouseId !== wh) continue;
-    for (const it of o.items) if (it.sku && budget.has(it.sku)) budget.set(it.sku, budget.get(it.sku)! - it.qty);
+    for (const it of o.items) if (it.sku) budget.set(`adv:${it.sku}`, (budget.get(`adv:${it.sku}`) ?? 0) - it.qty);
+    for (const it of physicalLines(db, o.items)) budget.set(`free:${it.sku}`, (budget.get(`free:${it.sku}`) ?? 0) - it.qty);
   }
   return budget;
+}
+
+function sellable(db: DB, budget: Map<string, number>, sku: string) {
+  let n = budget.get(`adv:${sku}`) ?? 0;
+  for (const c of physicalLines(db, [{ sku, qty: 1 }])) n = Math.min(n, Math.floor((budget.get(`free:${c.sku}`) ?? 0) / c.qty));
+  return n;
+}
+
+function consume(db: DB, budget: Map<string, number>, sku: string, qty: number) {
+  budget.set(`adv:${sku}`, (budget.get(`adv:${sku}`) ?? 0) - qty);
+  for (const c of physicalLines(db, [{ sku, qty }])) budget.set(`free:${c.sku}`, (budget.get(`free:${c.sku}`) ?? 0) - c.qty);
 }
 
 function simulateOrders(db: DB, storeId: string, budget: Map<string, number>): RemoteOrder[] {
   const rnd = makeRng(Date.now() + storeId.length * 7919);
   const store = db.stores.find((s) => s.id === storeId)!;
-  const pool = db.listings.filter((l) => l.storeId === storeId && l.sku && l.status === "active" && (budget.get(l.sku) ?? 0) > 0);
+  const pool = db.listings.filter((l) => l.storeId === storeId && l.sku && l.status === "active" && sellable(db, budget, l.sku) > 0);
   if (!pool.length) return [];
   const n = 1 + Math.floor(rnd() * 3);
   const out: RemoteOrder[] = [];
   for (let k = 0; k < n; k++) {
     const l = pool[Math.floor(rnd() * pool.length)];
-    const left = budget.get(l.sku!) ?? 0;
+    const left = sellable(db, budget, l.sku!);
     const qty = Math.min(rnd() < 0.8 ? 1 : 2, left);
     if (qty <= 0) continue;
-    budget.set(l.sku!, left - qty);
+    consume(db, budget, l.sku!, qty);
     const subtotal = l.price * qty;
     const shippingFee = 9000 + Math.floor(rnd() * 4) * 3000;
     const prefix = store.channel === "shopee" ? "2611" : store.channel === "tiktok" ? "5779" : "INV/2611/";
@@ -276,9 +298,10 @@ export async function processOrders(ids: string[]) {
   const targets = db.orders.filter((o) => ids.includes(o.id) && o.status === "to_process");
   const results: { id: string; trackingNo: string | null; error?: string }[] = [];
   for (const o of targets) {
-    const store = db.stores.find((s) => s.id === o.storeId)!;
+    // Manual orders (storeId "manual") have no marketplace store: the ERP issues the tracking number.
+    const store = db.stores.find((s) => s.id === o.storeId);
     try {
-      const r = MARKETPLACE_MODE === "live"
+      const r = MARKETPLACE_MODE === "live" && store
         ? await adapters[store.channel].shipOrder(store, o)
         : { trackingNo: `${o.courier.split(" ")[0].toUpperCase().slice(0, 3)}${Date.now().toString().slice(-9)}${results.length}` };
       results.push({ id: o.id, trackingNo: r.trackingNo });
@@ -327,13 +350,12 @@ export function setOrderWarehouse(id: string, warehouseId: string) {
     if (!o || o.stockDeducted) return;
     assertWarehouse(db, warehouseId);
     if (o.stockReserved && warehouseId !== o.warehouseId) {
-      const need = new Map<string, number>();
-      for (const it of o.items) if (it.sku) need.set(it.sku, (need.get(it.sku) ?? 0) + it.qty);
-      for (const [sku, qty] of need) {
+      const lines = physicalLines(db, o.items);
+      for (const [sku, qty] of mergeLines(lines)) {
         const t = db.stock.find((s) => s.sku === sku && s.warehouseId === warehouseId);
         if (!t || t.onHand - t.reserved < qty) throw new Error(`Stok ${sku} di gudang tujuan tidak cukup`);
       }
-      for (const it of o.items) if (it.sku) {
+      for (const it of lines) {
         row(db, it.sku, o.warehouseId).reserved -= it.qty;
         row(db, it.sku, warehouseId).reserved += it.qty;
       }

@@ -20,7 +20,7 @@ describe("seed", () => {
     // Seed orders reach back up to 29 days + 20 hours, i.e. 31 Jakarta calendar days.
     const daily = dailyByChannel(db, 31, now);
     expect(daily).toHaveLength(31);
-    expect(daily.reduce((a, d) => a + d.shopee + d.tiktok + d.tokopedia, 0)).toBe(s.revenue);
+    expect(daily.reduce((a, d) => a + d.shopee + d.tiktok + d.tokopedia + d.manual, 0)).toBe(s.revenue);
     const top = topProducts(db, db.orders, 3);
     expect(top).toHaveLength(3);
     expect(top[0].revenue).toBeGreaterThanOrEqual(top[1].revenue);

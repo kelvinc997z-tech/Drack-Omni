@@ -1,21 +1,23 @@
 import type { ReactNode } from "react";
-import { CHANNEL_LABEL, STATUS_LABEL } from "@/lib/format";
-import type { Channel, OrderStatus } from "@/lib/types";
+import { ORDER_CHANNEL_LABEL, type OrderChannel } from "@/lib/fulfilment/common";
+import { STATUS_LABEL } from "@/lib/format";
+import type { OrderStatus } from "@/lib/types";
 
 // Shared by server and client components (no hooks, no "use client" needed).
 
-const CHANNEL_MARK: Record<Channel, string> = {
+const CHANNEL_MARK: Record<OrderChannel, string> = {
   shopee: "bg-ch-shopee",
   tiktok: "bg-ch-tiktok",
   tokopedia: "bg-ch-tokopedia",
+  manual: "bg-ch-manual",
 };
 
 /** Channel identity: brand-colored square mark plus the name, so color is never the only cue. */
-export function ChannelBadge({ channel, compact = false }: { channel: Channel; compact?: boolean }) {
+export function ChannelBadge({ channel, compact = false }: { channel: OrderChannel; compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-neutral-strong">
       <span aria-hidden className={`size-2.5 shrink-0 rounded-[2px] ${CHANNEL_MARK[channel]}`} />
-      {compact ? <span className="sr-only">{CHANNEL_LABEL[channel]}</span> : CHANNEL_LABEL[channel]}
+      {compact ? <span className="sr-only">{ORDER_CHANNEL_LABEL[channel]}</span> : ORDER_CHANNEL_LABEL[channel]}
     </span>
   );
 }

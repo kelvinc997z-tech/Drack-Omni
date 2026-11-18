@@ -3,14 +3,17 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { normalizeRole, type Role } from "./roles";
 import { authSecret, SESSION_COOKIE } from "./secret";
 
 const MAX_AGE_S = 7 * 24 * 3600;
 
-export type Session = { userId: string; email: string; name: string };
+/** `role` is a hint for the UI; lib/auth/access.ts re-reads it from the user store before enforcing. */
+export type Session = { userId: string; email: string; name: string; role: Role };
 
-export async function encrypt(payload: Session) {
-  return new SignJWT(payload)
+/** Tokens signed without a role (older cookies, tests) decode as Owner. */
+export async function encrypt(payload: Omit<Session, "role"> & { role?: Role }) {
+  return new SignJWT({ ...payload, role: normalizeRole(payload.role) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE_S}s`)
@@ -22,13 +25,13 @@ export async function decrypt(token: string | undefined): Promise<Session | null
   try {
     const { payload } = await jwtVerify(token, authSecret(), { algorithms: ["HS256"] });
     if (typeof payload.userId !== "string" || typeof payload.email !== "string") return null;
-    return { userId: payload.userId, email: payload.email, name: String(payload.name ?? "") };
+    return { userId: payload.userId, email: payload.email, name: String(payload.name ?? ""), role: normalizeRole(payload.role) };
   } catch {
     return null;
   }
 }
 
-export async function createSession(s: Session) {
+export async function createSession(s: Omit<Session, "role"> & { role?: Role }) {
   (await cookies()).set(SESSION_COOKIE, await encrypt(s), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

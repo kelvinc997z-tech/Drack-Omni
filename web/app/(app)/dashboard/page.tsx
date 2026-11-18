@@ -8,9 +8,9 @@ import { channelOf, dailyByChannel, ordersInRange, summarize, topProducts } from
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { dayKey, number, rupiah } from "@/lib/format";
-import type { Channel } from "@/lib/types";
+import type { OrderChannel } from "@/lib/fulfilment/common";
 
-const CHANNEL_BAR: Record<Channel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia" };
+const CHANNEL_BAR: Record<OrderChannel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia", manual: "bg-ch-manual" };
 
 export default async function Dashboard() {
   const db = await getDB();
@@ -35,7 +35,7 @@ export default async function Dashboard() {
     .filter(({ s }) => s.available <= db.settings.lowStockThreshold)
     .sort((a, b) => a.s.available - b.s.available);
 
-  const byChannel = (["shopee", "tiktok", "tokopedia"] as Channel[]).map((c) => {
+  const byChannel = (["shopee", "tiktok", "tokopedia", "manual"] as OrderChannel[]).map((c) => {
     const s = summarize(db, last30.filter((o) => channelOf(db, o) === c));
     return { c, ...s, share: s30.revenue ? (s.revenue / s30.revenue) * 100 : 0 };
   });

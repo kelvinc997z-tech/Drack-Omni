@@ -1,16 +1,20 @@
-import { Plus, Search } from "lucide-react";
+import { Boxes, Layers, Plus, Search } from "lucide-react";
 import Link from "next/link";
+import { NewBundleForm, NewVariantGroupForm } from "@/components/inventory/catalog-forms";
 import { ProductForm } from "@/components/product-form";
 import { Card, ChannelBadge, Empty, PageHeader, ProductCell } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { number, rupiah } from "@/lib/format";
+import { list } from "@/lib/inventory/store";
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const db = await getDB();
   const products = db.products.filter((p) => !q || `${p.sku} ${p.name} ${p.category}`.toLowerCase().includes(q.toLowerCase()));
   const threshold = db.settings.lowStockThreshold;
+  const groups = list(db, "variantGroups");
+  const physical = db.products.filter((p) => !p.bundle?.length);
 
   return (
     <>
@@ -25,6 +29,48 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <ProductForm />
         </div>
       </details>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <details className="card group">
+          <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
+            <Layers aria-hidden className="size-4" />
+            Produk bervarian baru
+            <span className="font-normal text-muted">(ukuran, warna)</span>
+          </summary>
+          <div className="border-t border-border"><NewVariantGroupForm /></div>
+        </details>
+        <details className="card group">
+          <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
+            <Boxes aria-hidden className="size-4" />
+            Bundle / paket baru
+          </summary>
+          <div className="border-t border-border"><NewBundleForm products={physical} /></div>
+        </details>
+      </div>
+
+      {groups.length > 0 && !q && (
+        <Card title="Produk bervarian" description="Setiap varian adalah SKU sendiri dengan stok sendiri." className="mb-4">
+          <ul className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-3">
+            {groups.map((g) => {
+              const vs = db.products.filter((p) => p.groupId === g.id);
+              const avail = vs.reduce((a, p) => a + stockOf(db, p.sku).available, 0);
+              return (
+                <li key={g.id} className="bg-surface">
+                  <Link href={`/products/groups/${g.id}`} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2 md:px-5">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{g.name}</span>
+                      <span className="block truncate text-xs text-muted">{g.options.map((o) => `${o.name}: ${o.values.join(", ")}`).join(" · ")}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-xs text-muted">
+                      <span className="block font-semibold text-fg tabular-nums">{number(avail)} tersedia</span>
+                      {number(vs.length)} varian
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <Card
         title={`${number(products.length)} produk`}
@@ -69,7 +115,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   return (
                     <tr key={p.sku}>
                       <td className="min-w-60"><ProductCell name={p.name} sku={p.sku} href={`/products/${encodeURIComponent(p.sku)}`} /></td>
-                      <td className="whitespace-nowrap text-muted">{p.category}</td>
+                      <td className="whitespace-nowrap text-muted">
+                        {p.category}
+                        {p.bundle?.length ? <span className="ml-1.5 rounded-full bg-primary-soft px-2 py-px text-[11px] font-semibold text-primary">Bundle</span> : null}
+                        {p.groupId ? <span className="ml-1.5 rounded-full bg-surface-3 px-2 py-px text-[11px] font-semibold text-neutral-strong">Varian</span> : null}
+                      </td>
                       <td className="num">{rupiah(p.cost)}</td>
                       <td className="num">{rupiah(p.price)}</td>
                       <td className={`num ${margin < 0 ? "text-danger" : ""}`}>{margin}%</td>

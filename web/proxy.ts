@@ -2,8 +2,9 @@ import { jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { authSecret, SESSION_COOKIE } from "@/lib/auth/secret";
 
-// Optimistic check (cookie signature only). Pages, actions and route handlers re-check via lib/auth/session.
-const PROTECTED = ["/dashboard", "/orders", "/products", "/listings", "/inventory", "/reports", "/stores", "/settings", "/api/auth"];
+// Optimistic check (cookie signature only). Pages, actions and route handlers re-check via lib/auth/session,
+// and role permissions via lib/auth/access (not here: the cookie's role can be stale after a role change).
+const PROTECTED = ["/dashboard", "/orders", "/products", "/listings", "/inventory", "/reports", "/stores", "/settings", "/api/auth", "/finance", "/pos", "/users", "/akses-ditolak"];
 
 async function hasSession(token: string | undefined) {
   if (!token) return false;

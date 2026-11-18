@@ -1,11 +1,13 @@
 import { Download } from "lucide-react";
 import { Card, ChannelBadge, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { number, rupiah } from "@/lib/format";
 import { buildReport, parseRange } from "@/lib/reports";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const sp = await searchParams;
+  await requireAccess("reports.view");
   const db = await getDB();
   const { from, to, fromKey, toKey } = parseRange(sp.from, sp.to);
   const r = buildReport(db, from, to);
@@ -45,7 +47,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <Card title="Per toko" className="mt-4">
+      <Card title="Per toko" description="Termasuk pesanan manual (WhatsApp, Instagram, offline)" className="mt-4">
         {r.perStore.length === 0 ? (
           <Empty title="Belum ada toko">Hubungkan toko di halaman Toko Terhubung.</Empty>
         ) : (
@@ -65,6 +67,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <td className="num">{rupiah(s.aov)}</td>
                   </tr>
                 ))}
+                {r.manual.orders + r.manual.cancelled > 0 && (
+                  <tr>
+                    <td className="whitespace-nowrap"><ChannelBadge channel="manual" compact /> <span className="ml-1 font-medium">Pesanan manual</span></td>
+                    <td className="num">{number(r.manual.orders)}</td>
+                    <td className="num">{number(r.manual.units)}</td>
+                    <td className="num">{rupiah(r.manual.revenue)}</td>
+                    <td className="num">{rupiah(r.manual.fees)}</td>
+                    <td className="num">{rupiah(r.manual.cogs)}</td>
+                    <td className={`num font-semibold ${r.manual.profit < 0 ? "text-danger" : ""}`}>{rupiah(r.manual.profit)}</td>
+                    <td className="num">{rupiah(r.manual.aov)}</td>
+                  </tr>
+                )}
+                {r.pos.orders + r.pos.cancelled > 0 && (
+                  <tr>
+                    <td className="whitespace-nowrap"><ChannelBadge channel="manual" compact /> <span className="ml-1 font-medium">Kasir (POS)</span></td>
+                    <td className="num">{number(r.pos.orders)}</td>
+                    <td className="num">{number(r.pos.units)}</td>
+                    <td className="num">{rupiah(r.pos.revenue)}</td>
+                    <td className="num">{rupiah(r.pos.fees)}</td>
+                    <td className="num">{rupiah(r.pos.cogs)}</td>
+                    <td className={`num font-semibold ${r.pos.profit < 0 ? "text-danger" : ""}`}>{rupiah(r.pos.profit)}</td>
+                    <td className="num">{rupiah(r.pos.aov)}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
