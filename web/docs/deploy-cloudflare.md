@@ -56,6 +56,17 @@ Setelah itu setiap push ke `main` yang mengubah `web/` akan di-build dan di-depl
 
 Secret yang di-set di dashboard tetap ada setelah setiap deploy. Var biasa diambil dari `wrangler.jsonc`, jadi ubah var di file itu, bukan di dashboard.
 
+### Cadangan: deploy lewat GitHub Actions
+
+Kalau Workers Builds bermasalah, workflow **"Web – deploy to Cloudflare Workers"** bisa men-deploy dari GitHub. Isi dua secret di GitHub (**Drack-Omni → Settings → Secrets and variables → Actions → New repository secret**):
+
+| Secret | Isi |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | API token Cloudflare dengan izin Workers Scripts Edit + D1 Edit (template "Edit Cloudflare Workers" + D1 Edit) |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID (dashboard Cloudflare → Workers & Pages → kolom kanan "Account ID") |
+
+Lalu **Actions → Web – deploy to Cloudflare Workers → Run workflow**. Setelah itu setiap push yang mengubah `web/` ikut ter-deploy. Pakai salah satu saja (Workers Builds *atau* GitHub Actions) supaya tidak deploy dua kali.
+
 GitHub Actions `Web – build & deploy to cPanel` sekarang hanya jalan manual (tab **Actions** → **Run workflow**).
 
 ## Domain
