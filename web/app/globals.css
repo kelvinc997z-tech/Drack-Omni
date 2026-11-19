@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Drack Omni design tokens (institutional: navy + white, ruled, flat). Full rationale and usage rules: components/DESIGN.md.
+ * Drack Omni design tokens (institutional bento + glass: navy + white, frosted panels on a calm blue wash). Full rationale and usage rules: components/DESIGN.md.
  * Use the semantic tokens below (bg-surface, text-muted, border-border, bg-primary, ...)
  * in all app UI. Tailwind's default palette stays compiled only so older markup keeps
  * rendering; do not use slate/amber/rose/etc. in new code (they ignore dark mode).
@@ -10,14 +10,14 @@
  */
 @theme {
   /* Neutrals: white page, cool grey scale tinted toward the navy */
-  --color-bg: #ffffff;
+  --color-bg: #edf2f9;
   --color-surface: #ffffff;
-  --color-surface-2: #f3f5f8;
-  --color-surface-3: #e7ebf1;
+  --color-surface-2: #eff3f9;
+  --color-surface-3: #e2e8f2;
   --color-fg: #0e1b2e;
   --color-muted: #4f5b6d;
   --color-neutral-strong: #2c3a50;
-  --color-border: #d5dbe4;
+  --color-border: #d3dbe7;
   --color-border-strong: #7a8496;
   /* Statement rule: the dark line above a section or under a table header, like a printed report */
   --color-rule: #0e1b2e;
@@ -71,26 +71,37 @@
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Radius: almost square. 2px tags, 3px controls, 4px panels, 6px dialogs. No pills. */
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
+  /* Radius: moderate. 4px tags, 8px controls, 14px tiles and panels, 16px dialogs and sheets. No pills. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
 
-  /* Elevation: the page is flat. Only layers that cover content (popovers, dialogs, toasts, bulk bar) cast a shadow. */
-  --shadow-xs: 0 0 0 transparent;
-  --shadow-sm: 0 0 0 transparent;
-  --shadow-md: 0 0 0 transparent;
-  --shadow-lg: 0 10px 30px -8px rgb(14 27 46 / 0.28), 0 2px 6px -2px rgb(14 27 46 / 0.14);
+  /* Elevation: tiles float a little above the wash (soft, blue-tinted, low); layers that cover content lift more. */
+  --shadow-xs: 0 1px 2px rgb(14 27 46 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(14 27 46 / 0.04), 0 10px 28px -14px rgb(22 50 110 / 0.22);
+  --shadow-md: 0 1px 2px rgb(14 27 46 / 0.05), 0 14px 34px -14px rgb(22 50 110 / 0.28);
+  --shadow-lg: 0 18px 44px -12px rgb(14 27 46 / 0.32), 0 2px 6px -2px rgb(14 27 46 / 0.12);
+
+  /* Glass: frosted white panels. Opacity stays high (80%+) so text keeps AA on any part of the wash.
+     Opaque equivalent (glass over the darkest wash tone) is --color-glass-solid; sticky headers use it. */
+  --color-glass: rgb(255 255 255 / 0.8);
+  --color-glass-strong: rgb(255 255 255 / 0.9);
+  --color-glass-line: rgb(255 255 255 / 0.85);
+  --color-glass-edge: rgb(22 50 110 / 0.12);
+  --color-glass-solid: #f6f8fc;
+  --glass-filter: blur(16px) saturate(140%);
+  /* Sidebar: deep navy glass */
+  --color-rail-glass: rgb(11 35 80 / 0.94);
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0a1220;
+  --color-bg: #070e1c;
   --color-surface: #0f1a2c;
-  --color-surface-2: #15223a;
+  --color-surface-2: #16243d;
   --color-surface-3: #1d2c47;
   --color-fg: #e4e9f2;
   --color-muted: #9aa7bd;
@@ -131,7 +142,17 @@
   --color-ch-tokopedia: #2ec23d;
   --color-ch-manual: #94a3b8;
 
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.65);
   --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+
+  --color-glass: rgb(16 28 50 / 0.8);
+  --color-glass-strong: rgb(14 25 45 / 0.92);
+  --color-glass-line: rgb(160 185 230 / 0.14);
+  --color-glass-edge: rgb(0 0 0 / 0.35);
+  --color-glass-solid: #101e37;
+  --color-rail-glass: rgb(5 14 34 / 0.9);
 }
 
 :root {
@@ -144,6 +165,27 @@
   }
   body {
     @apply bg-bg font-sans text-fg antialiased;
+  }
+  /* The wash behind the glass: a static, low-contrast blue field with two soft light sources.
+     Fixed so tiles slide over it; pointer-events none; removed under reduced transparency and in print. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 42rem at 4% -14%, #d0dcf1 0%, rgb(208 220 241 / 0) 72%),
+      radial-gradient(46rem 34rem at 100% 10%, #d8e3f5 0%, rgb(216 227 245 / 0) 70%),
+      radial-gradient(70rem 46rem at 58% 115%, #d2def2 0%, rgb(210 222 242 / 0) 72%),
+      linear-gradient(180deg, #f1f5fb 0%, #e6edf7 100%);
+  }
+  :root[data-theme="dark"] body::before {
+    background:
+      radial-gradient(56rem 38rem at 8% -12%, #10244b 0%, rgb(16 36 75 / 0) 70%),
+      radial-gradient(48rem 34rem at 104% 4%, #0d1e40 0%, rgb(13 30 64 / 0) 70%),
+      radial-gradient(64rem 44rem at 62% 112%, #0f2146 0%, rgb(15 33 70 / 0) 70%),
+      linear-gradient(180deg, #08101f 0%, #060c18 100%);
   }
   /* Fieldsets default to min-width: min-content, which pushes forms past a 360px screen */
   fieldset {
@@ -187,19 +229,66 @@
   }
 }
 
+/* Frosted glass surface: high-opacity white (or navy) + backdrop blur + light edge + soft shadow.
+   Only panels get it, never rows, so a page holds a handful of blurred layers at most. */
+@utility glass {
+  background-color: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--color-glass-line);
+  box-shadow: 0 0 0 1px var(--color-glass-edge), var(--shadow-sm);
+}
+/* Bars and layers that sit over scrolling content (top bar, bottom bar, popovers, dialogs) */
+@utility glass-strong {
+  background-color: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* Sidebar: deep navy glass. Navy at 90%+ keeps the rail text pairs at their solid-navy contrast. */
+@utility rail-glass {
+  background-color: var(--color-rail-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 @layer components {
-  /* A panel: hairline box, square corners, no shadow. Used for forms and lists; reports use ruled sections instead. */
+  /* A panel (forms, lists, tables): glass, 14px radius. */
   .card {
-    @apply min-w-0 rounded-lg border border-border bg-surface;
+    @apply glass min-w-0 rounded-lg;
   }
-  /* A panel that is a link: border and title turn blue on hover. No lift. */
+  /* A panel that is a link: edge turns blue on hover. No lift, no scale. */
   .card-lift {
-    @apply transition-colors duration-150 hover:border-primary;
+    @apply transition-shadow duration-150 hover:shadow-[0_0_0_1px_var(--color-primary),var(--shadow-sm)];
+  }
+  /* A bento tile: a padded glass panel. Report blocks (Section) and figures (Stat) are tiles. */
+  .tile {
+    @apply glass min-w-0 rounded-lg p-4 md:p-5;
+  }
+  /* Glass never stacks: a panel inside a tile or panel is a plain white surface with a hairline,
+     so there is one blurred layer per region (cheaper to paint, crisper to read). */
+  :is(.tile, .card, .glass) :is(.card, .tile) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--color-border);
+    box-shadow: none;
+  }
+  /* Phones: scrollable tables and charts inside a tile run to the tile's edges, so the cut-off column reads as scrollable */
+  @media (max-width: 47.99rem) {
+    .tile > .overflow-x-auto {
+      margin-inline: -1rem;
+      padding-inline: 1rem;
+    }
+  }
+  /* Bento grid: 12 columns from lg, 6 from md, one column on phones; one gutter everywhere. */
+  .bento {
+    @apply grid grid-cols-1 gap-3 md:grid-cols-6 md:gap-4 lg:grid-cols-12;
   }
 
-  /* Report section: a dark rule on top, serif heading, no box. */
+  /* Report section heading row inside a tile */
   .section-rule {
-    @apply border-t border-rule pt-3;
+    @apply pb-1;
   }
   .h-section {
     @apply font-serif text-[19px] leading-tight font-semibold tracking-[-0.005em] text-fg;
@@ -209,26 +298,20 @@
     @apply text-[11px] leading-4 font-semibold tracking-[0.06em] text-muted uppercase;
   }
 
-  /* Ruled figure row (StatRow): dark rule above, hairline below and between figures */
+  /* Figure row (StatRow): a row of small glass tiles, one per figure. 1 column below 420px, 2 up to lg, then one row. */
   .stat-row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-top: 1px solid var(--color-rule);
-    border-bottom: 1px solid var(--color-border);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
   }
-  .stat-row > * {
-    border-color: var(--color-border);
-    padding: 0.875rem 1rem;
+  @media (min-width: 26.25rem) {
+    .stat-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
-  @media (max-width: 63.99rem) {
-    .stat-row > :nth-child(2n) {
-      border-left-width: 1px;
-    }
-    .stat-row > :nth-child(n + 3) {
-      border-top-width: 1px;
-    }
-    .stat-row > :nth-child(2n + 1) {
-      padding-left: 0;
+  @media (min-width: 48rem) {
+    .stat-row {
+      gap: 1rem;
     }
   }
   @media (min-width: 64rem) {
@@ -237,17 +320,17 @@
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);
     }
-    .stat-row > * {
-      border-top-width: 0;
-      border-left-width: 0;
-      padding: 1rem 1.25rem;
+  }
+  /* Figures as a 2-column block inside a bento cell (beside a chart) */
+  @media (min-width: 64rem) {
+    .stat-row.stat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: row;
+      align-content: stretch;
     }
-    .stat-row > * + * {
-      border-left-width: 1px;
-    }
-    .stat-row > :first-child {
-      padding-left: 0;
-    }
+  }
+  .stat-row > * {
+    @apply glass min-w-0 rounded-lg px-4 py-3.5 md:px-5 md:py-4;
   }
 
   /* Buttons: rectangles. 44px on touch layouts, 36px from md up */
@@ -341,7 +424,7 @@
     font-variant-numeric: tabular-nums;
   }
   .table thead th {
-    @apply border-b border-rule bg-surface px-3 pt-2.5 pb-2 text-[11px] leading-4 font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase;
+    @apply border-b border-rule bg-transparent px-3 pt-2.5 pb-2 text-[11px] leading-4 font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase;
   }
   .table td {
     @apply border-b border-border px-3 py-2.5 align-top;
@@ -365,9 +448,10 @@
   .table td:last-child {
     @apply pr-4 md:pr-5;
   }
-  /* Flush tables sit on the page, not in a panel: header takes the page colour */
-  .table-flush thead th {
-    @apply bg-bg;
+  /* Sticky headers need an opaque fill: the composited glass colour */
+  .table thead th.sticky,
+  .table thead th[class*="sticky"] {
+    @apply bg-glass-solid;
   }
   /* Flush tables (inside ruled report sections) start at the text edge */
   .table-flush th:first-child,
@@ -382,15 +466,11 @@
   .table tbody tr:last-child th {
     @apply border-b-0;
   }
-  .table-flush tbody tr:last-child td,
-  .table-flush tbody tr:last-child th {
-    @apply border-b border-border;
-  }
   .table tbody tr {
     @apply transition-colors duration-100;
   }
   .table-hover tbody tr:hover td {
-    @apply bg-surface-2;
+    @apply bg-primary-soft/55;
   }
   .num {
     @apply text-right whitespace-nowrap;
@@ -421,6 +501,40 @@
   }
 }
 
+/* Phones: a lighter blur keeps scrolling smooth on mid-range devices; the panels are opaque enough without it. */
+@media (max-width: 47.99rem) {
+  :root {
+    --glass-filter: blur(10px) saturate(130%);
+  }
+}
+
+/* No backdrop-filter support, or the user asked for less transparency: every glass surface becomes solid,
+   the wash goes away. Same specificity as the dark block and later in source, so it wins in both themes. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme="dark"] {
+    --color-glass: var(--color-surface);
+    --color-glass-strong: var(--color-surface);
+    --color-glass-line: var(--color-border);
+    --color-glass-solid: var(--color-surface);
+    --color-rail-glass: var(--color-rail);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="dark"] {
+    --color-glass: var(--color-surface);
+    --color-glass-strong: var(--color-surface);
+    --color-glass-line: var(--color-border);
+    --color-glass-solid: var(--color-surface);
+    --color-rail-glass: var(--color-rail);
+    --glass-filter: none;
+  }
+  body::before,
+  :root[data-theme="dark"] body::before {
+    background: var(--color-bg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -450,8 +564,19 @@
   body {
     background: white;
   }
-  .card {
-    box-shadow: none;
+  body::before {
+    display: none;
+  }
+  .glass,
+  .glass-strong,
+  .card,
+  .tile,
+  .stat-row > * {
+    background: #ffffff !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #999999 !important;
   }
   :root {
     --color-rule: #000000;

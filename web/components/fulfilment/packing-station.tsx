@@ -175,6 +175,23 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
           </div>
         </section>
 
+        {/* Bento: three small figure tiles under the scan tile, from the live queue and this session */}
+        {!order && (
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4">
+            {[
+              { label: "Pesanan di antrean", value: queue.length, note: queue.length >= 100 ? "100 terlama ditampilkan" : "Belum dipacking" },
+              { label: "Unit untuk dipacking", value: queue.reduce((a, q) => a + q.units, 0), note: "Dari pesanan di antrean" },
+              { label: "Dipacking sesi ini", value: log.length, note: "Sejak halaman dibuka" },
+            ].map((f) => (
+              <div key={f.label} className="tile max-sm:p-3">
+                <p className="eyebrow max-sm:text-[10.5px] max-sm:tracking-[0.04em]">{f.label}</p>
+                <p className="mt-1.5 text-xl leading-tight font-semibold tabular-nums sm:text-2xl">{f.value.toLocaleString("id-ID")}</p>
+                <p className="mt-1 text-xs text-muted max-sm:hidden">{f.note}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
         {order && v && (
           <section className="card" aria-label={`Packing ${order.externalOrderId}`}>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 md:px-5">
@@ -192,7 +209,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                 <span className="font-medium">{v.scanned} dari {v.total} unit</span>
                 <span className="text-muted">{v.complete ? "Lengkap" : `${v.total - v.scanned} lagi`}</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
+              <div className="mt-2 h-2 overflow-hidden rounded-sm bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
                 <div className={`h-full transition-[width] duration-200 ${v.complete ? "bg-success" : "bg-primary"}`} style={{ width: `${(v.scanned / Math.max(1, v.total)) * 100}%` }} />
               </div>
             </div>
@@ -247,7 +264,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
             <ul className="max-h-[28rem] divide-y divide-border overflow-y-auto">
               {queue.map((q) => (
                 <li key={q.id}>
-                  <button type="button" onClick={() => loadOrder(q.externalOrderId)} disabled={pending} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-surface-2 md:px-5">
+                  <button type="button" onClick={() => loadOrder(q.externalOrderId)} disabled={pending} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-primary-soft/55 md:px-5">
                     <span className="min-w-0 flex-1">
                       <span className="code block truncate font-medium">{q.externalOrderId}</span>
                       <span className="block truncate text-xs text-muted">{q.buyerName} · {q.status}</span>

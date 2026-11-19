@@ -43,9 +43,8 @@ type Tone = "default" | "warn" | "good" | "danger";
 const TONE_TEXT: Record<Tone, string> = { default: "text-fg", warn: "text-warning", good: "text-success", danger: "text-danger" };
 
 /**
- * One figure in a ruled figure row: label, value, note. No box and no icon: a row of Stats sits
- * inside <StatRow>, which draws the rules, like the summary line of a printed report.
- * `icon` is accepted for older call sites and ignored.
+ * One figure: label, value, note. No icon. Inside <StatRow> each Stat is a small glass tile;
+ * on its own (a bento cell) wrap it in `.tile`. `icon` is accepted for older call sites and ignored.
  */
 export function Stat({
   label,
@@ -53,6 +52,8 @@ export function Stat({
   hint,
   tone = "default",
   href,
+  className = "",
+  size = "md",
 }: {
   label: string;
   value: ReactNode;
@@ -61,25 +62,29 @@ export function Stat({
   icon?: ReactNode;
   /** When set, the figure links to the page behind it. */
   href?: string;
+  /** Extra classes for the figure's box, e.g. `tile md:col-span-3` for a bento cell. */
+  className?: string;
+  /** `lg`: the headline figure of a large tile. */
+  size?: "md" | "lg";
 }) {
   const body = (
     <>
       <div className={`eyebrow ${href ? "group-hover:text-primary group-hover:underline" : ""}`}>{label}</div>
-      <div className={`mt-1.5 text-xl leading-tight font-semibold tabular-nums md:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
+      <div className={`mt-1.5 leading-tight font-semibold tabular-nums ${size === "lg" ? "text-[28px] md:text-[34px] tracking-[-0.01em]" : "text-xl md:text-2xl"} ${TONE_TEXT[tone]}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </>
   );
   // With href the whole figure is the link (a large touch target); the label underlines on hover.
   return href ? (
-    <Link href={href} className="group block min-w-0 hover:bg-surface-2">
+    <Link href={href} className={`group card-lift block min-w-0 ${className}`}>
       {body}
     </Link>
   ) : (
-    <div className="min-w-0">{body}</div>
+    <div className={`min-w-0 ${className}`}>{body}</div>
   );
 }
 
-/** Ruled row of figures: dark rule on top, hairline below, hairline between figures. */
+/** Row of figures, each a small glass tile; 1 column on narrow phones, 2 up to lg, one row from lg. */
 export function StatRow({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div className={`stat-row ${className}`}>{children}</div>
@@ -118,8 +123,9 @@ export function Card({
 }
 
 /**
- * Report section without a box: dark rule, serif heading, optional note and actions.
- * Used where a screen reads as a report (dashboard, reports, finance).
+ * Report block as a bento tile: glass panel, serif heading, optional note and actions.
+ * Used where a screen reads as a report (dashboard, reports, finance). Tables inside use `table-flush`
+ * so they start at the tile's text edge and keep the statement rule under the header.
  */
 export function Section({
   title,
@@ -137,7 +143,7 @@ export function Section({
   id?: string;
 }) {
   return (
-    <section aria-labelledby={id} className={`min-w-0 ${className}`}>
+    <section aria-labelledby={id} className={`tile ${className}`}>
       <div className="section-rule mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 id={id} className="h-section">
@@ -177,7 +183,7 @@ export function ProductThumb({ name, size = "md" }: { name: string; size?: "sm" 
       .join("") || "?";
   const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-9 text-xs";
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md border border-border bg-surface-2 font-semibold text-neutral-strong ${cls}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md border border-border bg-surface font-semibold text-neutral-strong ${cls}`}>
       {initials}
     </span>
   );

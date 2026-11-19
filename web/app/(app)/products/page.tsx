@@ -49,13 +49,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
       {groups.length > 0 && !q && (
         <Card title="Produk bervarian" description="Setiap varian adalah SKU sendiri dengan stok sendiri." className="mb-4">
-          <ul className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-3 p-3 sm:grid-cols-2 md:p-4 xl:grid-cols-3">
             {groups.map((g) => {
               const vs = db.products.filter((p) => p.groupId === g.id);
               const avail = vs.reduce((a, p) => a + stockOf(db, p.sku).available, 0);
               return (
-                <li key={g.id} className="bg-surface">
-                  <Link href={`/products/groups/${g.id}`} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 hover:bg-surface-2 md:px-5">
+                <li key={g.id} className="rounded-md border border-border bg-surface">
+                  <Link href={`/products/groups/${g.id}`} className="flex min-h-16 items-center justify-between gap-3 rounded-md px-4 py-3 hover:bg-primary-soft/55">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{g.name}</span>
                       <span className="block truncate text-xs text-muted">{g.options.map((o) => `${o.name}: ${o.values.join(", ")}`).join(" · ")}</span>

@@ -61,12 +61,14 @@ function FeatureText({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-/** Real screenshot of the app in demo mode, framed by a hairline. */
+/** Real screenshot of the app in demo mode, in a glass frame with a hairline around the image. */
 function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border-strong bg-surface">
+    <div className="glass rounded-xl p-1.5 sm:p-2">
+      <div className="overflow-hidden rounded-[10px] border border-border bg-surface">
       {/* eslint-disable-next-line @next/next/no-img-element -- static file, no optimizer on Workers */}
       <img src={src} alt={alt} width={1440} height={900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="block h-auto w-full" />
+      </div>
     </div>
   );
 }
@@ -134,7 +136,7 @@ export default function LandingPage() {
         Lewati ke konten
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-border bg-surface">
+      <header className="glass-strong sticky top-0 z-40 border-b border-glass-line shadow-[0_1px_0_var(--color-glass-edge)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
           <LandingBrand />
           <nav aria-label="Navigasi halaman" className="flex items-center gap-1">
@@ -180,8 +182,8 @@ export default function LandingPage() {
         </section>
 
         {/* Problem: told through one SKU, the last unit, sold on one channel and still live on two. */}
-        <section aria-labelledby="masalah" className="border-y border-border bg-surface">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
+        <section aria-labelledby="masalah" className="mx-auto max-w-6xl px-4 md:px-6">
+          <div className="tile grid grid-cols-1 gap-10 px-5 py-10 md:p-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:p-12">
             <div>
               <SectionHeading id="masalah" title="Tiga seller center, satu gudang" />
               <div className="mt-6 space-y-5 text-[15px] leading-relaxed text-muted">
@@ -215,7 +217,9 @@ export default function LandingPage() {
               lead="Drack Omni memegang stok di gudang Anda sebagai sumber angka. Marketplace hanya menerima hasilnya."
             />
 
-            <div className="mt-12 grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
+            {/* Bento: the flagship feature spans the full width, the rest sit in tiles sized by weight */}
+            <div className="bento mt-12">
+            <div className="tile grid grid-cols-1 items-start gap-8 md:col-span-6 md:p-8 lg:col-span-12 lg:grid-cols-2 lg:gap-14 lg:p-10">
               <FeatureText title="Sinkron stok otomatis ke semua listing">
                 <p>
                   Setiap pesanan dibayar, dikirim, atau dibatalkan, dan setiap kali stok gudang diubah, Drack Omni menghitung ulang stok tersedia lalu mengirimnya ke semua listing
@@ -230,7 +234,7 @@ export default function LandingPage() {
               </figure>
             </div>
 
-            <div className="mt-20 border-t border-border pt-14">
+              <div className="tile md:col-span-6 md:p-8 lg:col-span-12">
               <div className="max-w-3xl">
                 <FeatureText title="Pesanan terpusat, diproses sekaligus">
                   <p>
@@ -241,8 +245,8 @@ export default function LandingPage() {
                   <StatusFlowMock />
                 </FeatureText>
               </div>
-              <div className="mt-14 grid gap-12 md:grid-cols-2 md:gap-8 lg:gap-14">
-                <div>
+              </div>
+                <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
                   <FeatureText title="Mapping SKU">
                     <p>Satu master SKU bisa dipakai banyak listing di banyak toko, walau judulnya berbeda di tiap marketplace.</p>
                   </FeatureText>
@@ -251,7 +255,7 @@ export default function LandingPage() {
                     <MockCaption>Listing Tokopedia belum dipetakan, jadi stoknya belum ikut sinkron.</MockCaption>
                   </figure>
                 </div>
-                <div>
+                <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
                   <FeatureText title="Label & picking list">
                     <p>
                       Cetak label pengiriman dari pesanan yang dipilih. Picking list menjumlahkan qty per gudang dan SKU, jadi barang yang sama dari beberapa pesanan cukup diambil
@@ -263,10 +267,8 @@ export default function LandingPage() {
                     <MockCaption>Picking list untuk tiga pesanan dari dua gudang.</MockCaption>
                   </figure>
                 </div>
-              </div>
-            </div>
 
-            <div className="mt-20 grid items-center gap-10 border-t border-border pt-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14">
+            <div className="tile grid grid-cols-1 items-center gap-8 md:col-span-6 md:p-8 lg:col-span-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:p-10">
               <figure className="lg:order-1">
                 <Screenshot src="/landing/dashboard.png" alt="Dashboard Drack Omni dengan data demo: baris angka omzet, laba kotor dan pesanan 30 hari, antrian kerja, dan grafik omzet harian." />
                 <MockCaption>Dashboard dalam mode demo. Laba kotor = omzet dikurangi biaya platform dan HPP. Angka berasal dari data contoh.</MockCaption>
@@ -280,20 +282,21 @@ export default function LandingPage() {
                 </FeatureText>
               </div>
             </div>
+            </div>
           </div>
         </section>
 
         {/* How it works: the real setup order, four steps, numbered because order matters. */}
-        <section aria-labelledby="cara-kerja" className="border-y border-border bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-20">
+        <section aria-labelledby="cara-kerja">
+          <div className="mx-auto max-w-6xl px-4 pb-16 md:px-6 md:pb-20">
             <SectionHeading
               id="cara-kerja"
               title="Dari toko terhubung sampai paket dikirim"
               lead="Tiga langkah pertama cukup dilakukan sekali. Setelah itu yang tersisa adalah pekerjaan harian."
             />
-            <ol className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="mt-10 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4">
               {STEPS.map((s, i) => (
-                <li key={s.title} className={`border-t pt-4 ${i === STEPS.length - 1 ? "border-t-2 border-primary" : "border-rule"}`}>
+                <li key={s.title} className={`tile ${i === STEPS.length - 1 ? "shadow-[inset_0_3px_0_var(--color-primary),0_0_0_1px_var(--color-glass-edge),var(--shadow-sm)]" : ""}`}>
                   <div className="flex items-baseline gap-2">
                     <span className="font-serif text-lg font-semibold text-muted tabular-nums">{i + 1}.</span>
                     <h3 className="text-base font-semibold">{s.title}</h3>
@@ -314,7 +317,7 @@ export default function LandingPage() {
             <div className="lg:sticky lg:top-24 lg:self-start">
               <SectionHeading id="faq" title="Pertanyaan yang sering muncul" />
             </div>
-            <div className="divide-y divide-border border-y border-border">
+            <div className="tile divide-y divide-border py-1 md:py-2">
               {FAQ.map((f) => (
                 <details key={f.q} className="group">
                   <summary className="flex min-h-14 list-none items-center justify-between gap-4 py-3 text-base font-medium hover:text-primary [&::-webkit-details-marker]:hidden">
@@ -329,8 +332,8 @@ export default function LandingPage() {
         </section>
 
         {/* Final CTA: for people who already have an account, since sign-up is not open yet. */}
-        <section aria-labelledby="cta-title" className="px-4 pb-16 md:px-6 md:pb-24">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 border-t border-rule pt-8 md:flex-row md:items-center md:justify-between">
+        <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-4 pb-16 md:px-6 md:pb-24">
+          <div className="tile flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between md:p-8">
             <div className="max-w-xl">
               <h2 id="cta-title" className="font-serif text-2xl leading-tight font-semibold tracking-[-0.01em] text-fg sm:text-[28px]">
                 Antrean pesanan hari ini menunggu di dashboard
@@ -342,7 +345,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border bg-surface">
+      <footer className="glass-strong border-t border-glass-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:flex-row md:items-center md:justify-between md:px-6">
           <div>
             <LandingBrand subtitle={false} />

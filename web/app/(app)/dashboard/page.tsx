@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { RevenueChart } from "@/components/revenue-chart";
-import { CardLink, ChannelBadge, Empty, PageHeader, ProductCell, Section, Stat, StatRow } from "@/components/ui";
+import { CardLink, ChannelBadge, Empty, PageHeader, ProductCell, Section, Stat } from "@/components/ui";
 import { channelOf, dailyByChannel, ordersInRange, summarize, topProducts } from "@/lib/analytics";
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
@@ -89,29 +89,37 @@ export default async function Dashboard() {
         }
       />
 
-      <h2 className="sr-only">Ringkasan penjualan</h2>
-      <StatRow>
-        <Stat label="Omzet hari ini" href="/reports" value={rupiah(sToday.revenue)} hint={<Delta now={sToday.revenue} prev={sYesterday.revenue} period="kemarin" />} />
-        <Stat label="Omzet 30 hari" href="/reports" value={rupiah(s30.revenue)} hint={<Delta now={s30.revenue} prev={sPrev.revenue} period="30 hari sebelumnya" />} />
-        <Stat label="Laba kotor 30 hari" href="/reports" value={rupiah(s30.profit)} tone={s30.profit < 0 ? "danger" : "default"} hint={<Delta now={s30.profit} prev={sPrev.profit} period="30 hari sebelumnya" />} />
-        <Stat label="Pesanan 30 hari" href="/orders?status=all" value={number(s30.orders)} hint={<Delta now={s30.orders} prev={sPrev.orders} period="30 hari sebelumnya" />} />
-        <Stat label="Rata-rata per pesanan" href="/reports" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
-      </StatRow>
-      <p className="mt-2 text-xs text-muted">
-        Omzet = subtotal pesanan yang sudah dibayar dan tidak dibatalkan, sebelum ongkir. Laba kotor = omzet − biaya platform − HPP.
-      </p>
+      {/* Bento: tile size follows importance. Trend and work queue lead, figures in medium tiles,
+          the wide statement tables below. One column on phones, 6 columns on tablets, 12 from lg. */}
+      <div className="bento">
+        <Section
+          id="omzet-harian"
+          title="Omzet harian"
+          description="30 hari terakhir, dalam rupiah. Arahkan kursor ke batang untuk rincian per channel."
+          className="md:col-span-6 lg:col-span-8 lg:row-span-2"
+        >
+          <Stat
+            label="Omzet 30 hari"
+            href="/reports"
+            size="lg"
+            value={rupiah(s30.revenue)}
+            hint={<Delta now={s30.revenue} prev={sPrev.revenue} period="30 hari sebelumnya" />}
+            className="-mx-2 mb-4 w-fit rounded-md px-2 py-1"
+          />
+          <RevenueChart rows={dailyByChannel(db, 30, now)} />
+          <p className="mt-2 text-xs text-muted">Sumber: pesanan di Drack Omni per tanggal pesanan (WIB), tanpa Belum Bayar dan Dibatalkan.</p>
+        </Section>
 
-      <div className="mt-9 grid gap-x-10 gap-y-9 lg:grid-cols-12">
-        <Section id="antrian" title="Antrian kerja" description="Pekerjaan yang menunggu tindakan, saat ini" className="lg:col-span-5 xl:col-span-4">
-          <ul className="divide-y divide-border border-b border-border">
+        <Section id="antrian" title="Antrian kerja" description="Pekerjaan yang menunggu tindakan, saat ini" className="md:col-span-6 lg:col-span-4 lg:row-span-2">
+          <ul className="divide-y divide-border">
             {queue.map((q) => (
               <li key={q.label}>
-                <Link href={q.href} className="group flex min-h-14 items-center gap-3 py-2 hover:bg-surface-2 md:-mx-2 md:px-2">
+                <Link href={q.href} className="group -mx-2 flex min-h-16 items-center gap-3 rounded-md px-2 py-2 hover:bg-primary-soft/60">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-fg group-hover:text-primary group-hover:underline">{q.label}</span>
                     <span className="block text-xs text-muted">{q.n ? q.note : "Tidak ada"}</span>
                   </span>
-                  <span className={`text-xl font-semibold tabular-nums ${q.n ? q.tone : "text-muted"}`}>{number(q.n)}</span>
+                  <span className={`text-2xl font-semibold tabular-nums ${q.n ? q.tone : "text-muted"}`}>{number(q.n)}</span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
                 </Link>
               </li>
@@ -119,64 +127,20 @@ export default async function Dashboard() {
           </ul>
         </Section>
 
-        <Section
-          id="omzet-harian"
-          title="Omzet harian"
-          description="30 hari terakhir, dalam rupiah. Arahkan kursor ke batang untuk rincian per channel."
-          className="lg:col-span-7 xl:col-span-8"
-        >
-          <RevenueChart rows={dailyByChannel(db, 30, now)} />
-          <p className="mt-2 text-xs text-muted">Sumber: pesanan di Drack Omni per tanggal pesanan (WIB), tanpa Belum Bayar dan Dibatalkan.</p>
-        </Section>
-
-        <Section id="per-channel" title="Omzet per channel" description="30 hari terakhir" className="lg:col-span-5">
-          <div
-            className="mb-3 flex h-2 w-full bg-surface-3"
-            role="img"
-            aria-label={`Porsi omzet: ${byChannel.map((r) => `${r.c} ${pct.format(r.share)}%`).join(", ")}`}
-          >
-            {byChannel.map((r) => r.share > 0 && <span key={r.c} className={`h-full border-r border-surface last:border-r-0 ${CHANNEL_BAR[r.c]}`} style={{ width: `${r.share}%` }} />)}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="table table-flush">
-              <thead>
-                <tr>
-                  <th>Channel</th>
-                  <th className="num max-sm:hidden">Pesanan</th>
-                  <th className="num">Omzet (Rp)</th>
-                  <th className="num">Porsi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byChannel.map((r) => (
-                  <tr key={r.c}>
-                    <td>
-                      <ChannelBadge channel={r.c} />
-                    </td>
-                    <td className="num max-sm:hidden">{number(r.orders)}</td>
-                    <td className="num">{number(r.revenue)}</td>
-                    <td className="num">{pct.format(r.share)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Total</td>
-                  <td className="num max-sm:hidden">{number(s30.orders)}</td>
-                  <td className="num">{number(s30.revenue)}</td>
-                  <td className="num">100%</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </Section>
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Omzet hari ini" href="/reports" value={rupiah(sToday.revenue)} hint={<Delta now={sToday.revenue} prev={sYesterday.revenue} period="kemarin" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Laba kotor 30 hari" href="/reports" value={rupiah(s30.profit)} tone={s30.profit < 0 ? "danger" : "default"} hint={<Delta now={s30.profit} prev={sPrev.profit} period="30 hari sebelumnya" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Pesanan 30 hari" href="/orders?status=all" value={number(s30.orders)} hint={<Delta now={s30.orders} prev={sPrev.orders} period="30 hari sebelumnya" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Rata-rata per pesanan" href="/reports" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
+        <p className="-mt-1 text-xs text-muted md:col-span-6 lg:col-span-12">
+          Omzet = subtotal pesanan yang sudah dibayar dan tidak dibatalkan, sebelum ongkir. Laba kotor = omzet − biaya platform − HPP.
+        </p>
 
         <Section
           id="terlaris"
           title="Produk terlaris"
           description="30 hari terakhir, diurutkan menurut omzet"
           actions={<CardLink href="/reports">Laporan lengkap</CardLink>}
-          className="lg:col-span-7"
+          className="md:col-span-6 lg:col-span-7 lg:row-span-2"
         >
           {top.length === 0 ? (
             <Empty title="Belum ada penjualan">Produk terlaris muncul setelah ada pesanan dibayar dalam 30 hari terakhir.</Empty>
@@ -219,12 +183,54 @@ export default async function Dashboard() {
           )}
         </Section>
 
+        <Section id="per-channel" title="Omzet per channel" description="30 hari terakhir" className="md:col-span-6 lg:col-span-5">
+          <div
+            className="mb-3 flex h-2 w-full overflow-hidden rounded-sm bg-surface-3"
+            role="img"
+            aria-label={`Porsi omzet: ${byChannel.map((r) => `${r.c} ${pct.format(r.share)}%`).join(", ")}`}
+          >
+            {byChannel.map((r) => r.share > 0 && <span key={r.c} className={`h-full border-r border-surface last:border-r-0 ${CHANNEL_BAR[r.c]}`} style={{ width: `${r.share}%` }} />)}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="table table-flush">
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th className="num max-sm:hidden">Pesanan</th>
+                  <th className="num">Omzet (Rp)</th>
+                  <th className="num">Porsi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byChannel.map((r) => (
+                  <tr key={r.c}>
+                    <td>
+                      <ChannelBadge channel={r.c} />
+                    </td>
+                    <td className="num max-sm:hidden">{number(r.orders)}</td>
+                    <td className="num">{number(r.revenue)}</td>
+                    <td className="num">{pct.format(r.share)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td className="num max-sm:hidden">{number(s30.orders)}</td>
+                  <td className="num">{number(s30.revenue)}</td>
+                  <td className="num">100%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Section>
+
         <Section
           id="stok-menipis"
           title="Stok menipis"
           description={`SKU dengan stok tersedia ${threshold} atau kurang, dari semua gudang. Batas diatur di Pengaturan.`}
           actions={<CardLink href="/inventory">Kelola stok</CardLink>}
-          className="lg:col-span-12"
+          className="md:col-span-6 lg:col-span-5"
         >
           {lowStock.length === 0 ? (
             <Empty title="Semua stok di atas batas">Tidak ada SKU dengan stok tersedia {threshold} atau kurang.</Empty>
@@ -234,8 +240,8 @@ export default async function Dashboard() {
                 <thead>
                   <tr>
                     <th>Produk</th>
-                    <th className="num">Fisik</th>
-                    <th className="num max-sm:hidden">Dipesan</th>
+                    <th className="num lg:max-2xl:hidden">Fisik</th>
+                    <th className="num max-sm:hidden lg:max-2xl:hidden">Dipesan</th>
                     <th className="num">Tersedia</th>
                     <th className="max-sm:hidden">Keterangan</th>
                   </tr>
@@ -246,8 +252,8 @@ export default async function Dashboard() {
                       <td className="min-w-44">
                         <ProductCell name={p.name} sku={p.sku} href={`/inventory?sku=${encodeURIComponent(p.sku)}`} thumb={false} />
                       </td>
-                      <td className="num">{number(s.onHand)}</td>
-                      <td className="num max-sm:hidden">{number(s.reserved)}</td>
+                      <td className="num lg:max-2xl:hidden">{number(s.onHand)}</td>
+                      <td className="num max-sm:hidden lg:max-2xl:hidden">{number(s.reserved)}</td>
                       <td className={`num font-semibold ${s.available === 0 ? "text-danger" : "text-warning"}`}>{number(s.available)}</td>
                       <td className="whitespace-nowrap max-sm:hidden">
                         {s.available === 0 ? <span className="tag bg-danger-soft text-danger">Habis</span> : <span className="tag bg-warning-soft text-warning">Perlu restock</span>}

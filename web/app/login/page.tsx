@@ -18,8 +18,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const setupProblem = loginSetupProblem();
   const demo = !setupProblem && demoLoginEnabled();
   return (
-    <main className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <section aria-hidden className="hidden flex-col justify-between bg-rail p-10 text-white lg:flex xl:p-14">
+    <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <section aria-hidden className="rail-glass hidden flex-col justify-between border-r border-white/10 p-10 text-white lg:flex xl:p-14">
         <p className="font-serif text-xl font-semibold tracking-tight">Drack Omni</p>
         <div>
           <p className="max-w-md font-serif text-[32px] leading-[1.2] font-semibold tracking-[-0.01em]">Back-office untuk seller Shopee, TikTok Shop dan Tokopedia.</p>
@@ -32,18 +32,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </ul>
         </div>
         <div className="flex items-center gap-5 text-xs text-rail-fg">
-          <span className="flex items-center gap-1.5"><span className="size-2.5 bg-ch-shopee" />Shopee</span>
-          <span className="flex items-center gap-1.5"><span className="size-2.5 bg-white" />TikTok Shop</span>
-          <span className="flex items-center gap-1.5"><span className="size-2.5 bg-ch-tokopedia" />Tokopedia</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ch-shopee" />Shopee</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-white" />TikTok Shop</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ch-tokopedia" />Tokopedia</span>
         </div>
       </section>
 
       <div className="grid place-items-center px-4 py-12">
-        <div className="w-full max-w-[400px]">
+        <div className="w-full max-w-[440px]">
           <Link href="/" className="mb-8 block font-serif text-xl font-semibold tracking-tight lg:hidden">
             Drack Omni
           </Link>
-          <div className="border-t border-rule pt-5">
+          <div className="tile p-6 md:p-8">
             <h1 className="font-serif text-[28px] leading-tight font-semibold tracking-[-0.01em]">Masuk ke dashboard</h1>
             <p className="mt-1.5 text-sm text-muted">Gunakan akun Drack Omni yang dibuat oleh Owner toko Anda.</p>
             {reason === "nonaktif" && (
@@ -59,8 +59,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </p>
             )}
           </div>
-          <p className="mt-8 border-t border-border pt-4 text-sm text-muted">
-            <Link href="/" className="hover:text-fg hover:underline">Kembali ke beranda</Link>
+          <p className="mt-4 px-1 text-sm text-muted">
+            <Link href="/" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">Kembali ke beranda</Link>
           </p>
         </div>
       </div>

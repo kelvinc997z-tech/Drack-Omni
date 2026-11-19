@@ -56,18 +56,21 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
         <button className="btn-primary max-sm:w-full">Terapkan</button>
       </form>
 
-      <StatRow>
-        <Stat label="Omzet" value={rupiah(t.revenue)} hint={`${number(t.orders)} pesanan`} />
-        <Stat label="Laba kotor" value={rupiah(t.grossProfit)} hint="Setelah HPP dan biaya marketplace" />
-        <Stat label="Pengeluaran & refund" value={rupiah(t.expenses + t.refunds)} hint={`Refund ${rupiah(t.refunds)}`} />
-        <Stat label="Laba bersih" value={rupiah(t.net)} hint={`Margin ${margin}%`} tone={t.net < 0 ? "danger" : "good"} />
-      </StatRow>
+      {/* Bento: the four figures as a 2×2 block beside the monthly chart */}
+      <div className="bento">
+        <StatRow className="stat-grid md:col-span-6 lg:col-span-5">
+          <Stat label="Omzet" value={rupiah(t.revenue)} hint={`${number(t.orders)} pesanan`} />
+          <Stat label="Laba kotor" value={rupiah(t.grossProfit)} hint="Setelah HPP dan biaya marketplace" />
+          <Stat label="Pengeluaran & refund" value={rupiah(t.expenses + t.refunds)} hint={`Refund ${rupiah(t.refunds)}`} />
+          <Stat label="Laba bersih" value={rupiah(t.net)} hint={`Margin ${margin}%`} tone={t.net < 0 ? "danger" : "good"} />
+        </StatRow>
 
-      <Card title="Laba bersih per bulan" description="Arahkan kursor ke batang untuk omzet dan laba bulan itu" className="mt-4">
-        <div className="p-4 md:p-5">
-          <ProfitChart rows={p.monthly} />
-        </div>
-      </Card>
+        <Card title="Laba bersih per bulan" description="Arahkan kursor ke batang untuk omzet dan laba bulan itu" className="md:col-span-6 lg:col-span-7">
+          <div className="p-4 md:p-5">
+            <ProfitChart rows={p.monthly} />
+          </div>
+        </Card>
+      </div>
 
       <Card title="Laba rugi per toko" description="Pengeluaran tanpa toko masuk kolom Umum" className="mt-4">
         <div className="overflow-x-auto">

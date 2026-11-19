@@ -13,10 +13,10 @@ function hidePopover(el: Element | null) {
 }
 
 const POP =
-  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-border bg-surface p-0 text-fg shadow-lg md:right-4 lg:right-6";
+  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-glass-line glass-strong p-0 text-fg shadow-[0_0_0_1px_var(--color-glass-edge),var(--shadow-lg)] md:right-4 lg:right-6";
 
 /**
- * Top bar: a white strip with a hairline under it. Left: hub and page (a breadcrumb), demo flag.
+ * Top bar: a frosted strip (glass-strong) with a hairline under it, so content scrolls under it. Left: hub and page (a breadcrumb), demo flag.
  * Right: date, search field (Ctrl/Cmd+K), work-queue notifications, settings and the account menu.
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
@@ -28,7 +28,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
   const accountId = useId();
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-border bg-surface">
+    <header className="no-print sticky top-0 z-30 border-b border-glass-line glass-strong shadow-[0_1px_0_var(--color-glass-edge)]">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/dashboard" className="flex min-h-11 items-center font-serif text-base font-semibold tracking-tight md:hidden">
@@ -184,7 +184,7 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
       onClick={(e) => {
         if (e.target === e.currentTarget) dialog.current?.close();
       }}
-      className="no-print m-auto mt-[12vh] w-[min(36rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-border bg-surface p-0 text-fg shadow-lg backdrop:bg-overlay"
+      className="no-print m-auto mt-[12vh] w-[min(36rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-glass-line glass-strong p-0 text-fg shadow-[0_0_0_1px_var(--color-glass-edge),var(--shadow-lg)] backdrop:bg-overlay"
     >
       <div className="flex items-center gap-3 border-b border-border px-4">
         <Search aria-hidden className="size-5 shrink-0 text-muted" />

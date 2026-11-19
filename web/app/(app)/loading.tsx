@@ -1,4 +1,4 @@
-// Shown while a page's server data streams in. Mirrors the real page shape (header, ruled figure row, table)
+// Shown while a page's server data streams in. Mirrors the real page shape (header, figure tiles, table panel)
 // so content lands where the skeleton was instead of jumping.
 export default function Loading() {
   const bar = "rounded-sm bg-surface-3 motion-safe:animate-[skeleton_1.4s_ease-in-out_infinite]";
@@ -18,8 +18,8 @@ export default function Loading() {
             </div>
           ))}
         </div>
-        <div className="mt-8 border-t border-rule">
-          <div className="border-b border-border py-3"><div className={`h-4 w-40 ${bar}`} /></div>
+        <div className="card mt-4 px-4 md:px-5">
+          <div className="border-b border-rule py-3"><div className={`h-4 w-40 ${bar}`} /></div>
           <div className="divide-y divide-border">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center gap-4 py-3">

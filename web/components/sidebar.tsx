@@ -182,7 +182,7 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
   const isOpen = (id: string) => manual[id] ?? id === currentHub;
 
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-rail-line bg-rail md:flex lg:w-60">
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-white/10 rail-glass md:flex lg:w-60">
       <Link
         href="/dashboard"
         aria-label="Drack Omni, ke Dashboard"
@@ -452,7 +452,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
 
   return (
     <>
-      <nav aria-label="Navigasi cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Navigasi cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-glass-line glass-strong shadow-[0_-1px_0_var(--color-glass-edge)] pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, minmax(0, 1fr))` }}>
           {bottom.map(({ href, short, Icon, count }) => {
             const active = inBottom(href);
@@ -490,7 +490,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl bg-surface p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
+        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl glass-strong p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
       >
         {open && (
           <div className="flex max-h-[88dvh] flex-col">
