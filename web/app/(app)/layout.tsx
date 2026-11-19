@@ -1,4 +1,4 @@
-import { MobileNav, SectionNav, Sidebar, type NavCounts } from "@/components/sidebar";
+import { MobileNav, SectionNav, type NavCounts } from "@/components/sidebar";
 import { CommandPalette, TopBar } from "@/components/top-bar";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
@@ -20,13 +20,12 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   // Formatted on the server (Jakarta time) so the client renders the same string.
   const today = TODAY.format(new Date());
   return (
-    <div className="min-h-dvh md:pl-16 lg:pl-60 print:pl-0">
+    <div className="min-h-dvh">
       <a href="#konten" className="sr-only-focusable fixed top-2 left-2 z-50 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
         Lewati ke konten
       </a>
-      <Sidebar counts={counts} role={role} />
       <TopBar today={today} mode={MARKETPLACE_MODE} counts={counts} user={user} />
-      <div className="mx-auto w-full max-w-[1600px] min-w-0 px-4 md:px-6 lg:px-8 print:max-w-none print:px-0">
+      <div className="mx-auto w-full max-w-[1520px] min-w-0 px-4 md:px-6 lg:px-8 print:max-w-none print:px-0">
         <main id="konten" tabIndex={-1} className="min-w-0 pt-5 pb-28 outline-none md:pt-7 md:pb-14 print:p-0">
           <SectionNav role={role} />
           {children}

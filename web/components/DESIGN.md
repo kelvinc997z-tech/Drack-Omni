@@ -8,13 +8,13 @@ Source of truth for the tokens is `app/globals.css` (`@theme` plus the `[data-th
 
 **What the screens must do.** Show what needs doing now (Perlu diproses, Siap kirim, unmapped listings, low stock), let staff clear it in bulk, and give the Owner money figures they can trust: omzet, laba kotor, pencairan, laba rugi. Density, scan-ability and speed matter more than decoration. Copy is Bahasa Indonesia.
 
-**Direction: institutional bento + soft UI (neumorphism).** The Owner asked for a bento grid in Neumorphism / Soft UI, blue and white. Executed as a bank or treasury operations console: one cool blue-grey base (`#ecf0f7`) for the page and every tile, tiles extruded by a light shadow top-left and a dark one bottom-right, wells (inputs, search, selected tabs, progress tracks, icon chips) pressed in with inner shadows, a light soft sidebar on the same surface whose current item is pressed in with blue text and icon, Titillium Web headings, tabular figures and the statement rule inside every table. One accent tile per report screen is a navy-to-blue gradient (`#17357a` → `#1e4fc2`) with white text; the same gradient carries the login column. List, detail and form screens keep dense flat tables inside raised panels.
+**Direction: institutional bento + soft UI (neumorphism).** The Owner asked for a bento grid in Neumorphism / Soft UI, blue and white. Executed as a bank or treasury operations console: one cool blue-grey base (`#ecf0f7`) for the page and every tile, tiles extruded by a light shadow top-left and a dark one bottom-right, wells (inputs, search, selected tabs, progress tracks, icon chips) pressed in with inner shadows, a top navigation bar on the same surface whose current hub tab is pressed in with blue text, Titillium Web headings, tabular figures and the statement rule inside every table. One accent tile per report screen is a navy-to-blue gradient (`#17357a` → `#1e4fc2`) with white text; the same gradient carries the login column. List, detail and form screens keep dense flat tables inside raised panels.
 
 Reading this as: operations back-office and financial report for seller staff and owners, institutional bento + soft UI, dial **ENERGY 2 / RHYTHM 3 / MOTION 1**.
 
 - ENERGY 2: depth from paired shadows on one base colour, one solid blue accent tile. No gradients, glows, glass, neon, purple or blobs.
 - RHYTHM 3: bento tiles of deliberately different sizes (Dashboard: large blue revenue tile, tall work-queue tile, four figure tiles, wide top-products table, channel and low-stock tiles; P&L: 2×2 figures beside the chart; Packing: wide scan tile, tall queue, small figure tiles). 20/24px gutters so shadows have room.
-- MOTION 1: hover outlines, press = inset (150ms), the phone menu sheet, toasts, bulk bar, sidebar chevron. No scale or lift. All of it stops under `prefers-reduced-motion`.
+- MOTION 1: hover outlines, press = inset (150ms), the phone menu sheet, toasts, bulk bar, hub-tab dropdown chevron. No scale or lift. All of it stops under `prefers-reduced-motion`.
 
 **Focal point per screen.** Dashboard: the figure row, then Antrian kerja. Orders: the table. Packing and POS: the scan field. Finance: the figure row and the statement table.
 
@@ -40,7 +40,7 @@ The 2026-11 bento + soft UI restyle brings back raised panels and shadows becaus
 
 ### Soft UI and bento rules (2026-11 restyle)
 
-- **One base**: page, tiles, panels, bars and the sidebar share `surface` (`#ecf0f7`; dark `#1c2538`). Depth is only shadow: `--shadow-raise` (`-8px -8px 16px` white 95% + `8px 8px 16px` `#c5cfdf`; 5px offsets on phones), `--shadow-raise-sm` for buttons, `--shadow-inset`/`-inset-sm` for wells. Dark mode pairs `rgb(46 59 86 / .6)` with `rgb(10 14 24 / .75)`.
+- **One base**: page, tiles, panels, bars and menus share `surface` (`#ecf0f7`; dark `#1c2538`). Depth is only shadow: `--shadow-raise` (`-8px -8px 16px` white 95% + `8px 8px 16px` `#c5cfdf`; 5px offsets on phones), `--shadow-raise-sm` for buttons, `--shadow-inset`/`-inset-sm` for wells. Dark mode pairs `rgb(46 59 86 / .6)` with `rgb(10 14 24 / .75)`.
 - **Utilities**: `soft` (raised surface + faint light edge), `soft-inset` (well: `--color-inset` fill + inner shadows), `soft-bar` (base colour for bars, popovers, dialogs, toasts).
 - **Neumorphism's failures, fixed on purpose**: text stays dark (AA on base and inset, below); the primary button is solid blue with a blue-tinted shadow, never same-colour extruded; inputs, secondary buttons and the segmented control keep a 1px `border-strong` outline (3.9:1 on base, 3.6:1 on inset) so they read without the shadow (WCAG 1.4.11); focus is a 3px ring with 2px offset; status keeps colour plus text; tables inside tiles stay flat and dense, no shadow per row.
 - **Soft UI never stacks**: a `.card`/`.tile` inside another tile becomes flat with a hairline.
@@ -68,7 +68,7 @@ Use these as Tailwind utilities (`bg-surface`, `text-muted`, `border-rule`, `tex
 | `border-strong` | #66718a | #7a88a3 | control outlines (3:1 non-text) |
 | `rule` | #0e1b2e | #8996ad | statement rule: top of report sections, under table headers, above totals |
 | `primary` / `-hover` / `-soft` / `on-primary` | #1e4fc2 / #17357a / #d8e2f6 / #fff | #8aaeff / #a3c0ff / #22345c / #0a1220 | actions, links, current tab, focus ring (`ring`), chart (`chart-1`) |
-| `rail*` | (unused by the sidebar since 2026-11) | | the sidebar now uses `surface`, `neutral-strong`, `muted` and a pressed-in `inset` current item with `primary` text |
+| `rail*` | (unused since 2026-11) | | navigation is the top bar on `surface`; the current hub is a pressed-in `inset` tab with `primary` text |
 | `success` / `-soft` / `on-success` | #0f6e47 / #e6f4ec / #fff | #4cc587 / #10301f / #0a1220 | done, settled, positive change |
 | `warning` / `-soft` / `on-warning` | #8a5300 / #fcf0db / #fff | #edb052 / #382a0f / #0a1220 | needs action now (Perlu diproses, low stock) |
 | `danger` / `-soft` / `on-danger` | #b3261e / #fcebe9 / #fff | #f28b80 / #3d1815 / #0a1220 | destructive, out of stock, unmapped, negative change |
@@ -108,7 +108,7 @@ Numbers: `tabular-nums` everywhere, right-aligned (`.num`), unit in the column h
 - Radius: `sm` 6px (tags, count tags), `md` 12px (buttons, inputs, segmented control, list items), `lg` 20px (panels), `xl` 24px (bento tiles, dialogs, popovers, sheets, bulk bar, toasts, screenshot frames). Icon chips, the top-bar search and icon buttons are round. No pills. The only round shapes are the auto-sync switch and timeline dots.
 - Elevation: soft UI pairs (see rules above); `shadow-lg` for layers that cover content.
 - Spacing: 4px grid. Inside components 4/8/12; bento gutter 20px (phone) / 24px; tile padding 20/24px. Table rows 10px vertical padding.
-- Layout: light soft sidebar 240px (same surface, raised edge shadow) from `lg`, 64px icon column from `md` to `lg`, soft bottom bar below `md`. The top bar is a 56px soft strip (`soft-bar`) with a downward shadow, sticky; its search field is an inset well. Content max 1600px with 16/24/32px gutters.
+- Layout: no sidebar. A 64px sticky soft top bar with hub tabs from `lg`, menu button + sheet from `md` to `lg`, soft bottom bar below `md`. Content uses the full width up to 1520px, centred, with 16/24/32px gutters.
 
 ## Component classes (`@layer components`)
 
@@ -136,7 +136,7 @@ Numbers: `tabular-nums` everywhere, right-aligned (`.num`), unit in the column h
 | `.tag` | status or label tag (square-cornered, tinted, always text) |
 | `.code` | identifier text |
 
-React building blocks: `Sidebar` (labeled soft column, collapsible groups), `SectionNav` (section tabs, current one inset), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `ThemeToggle`, `ThemeCycleButton`, `toast()`, `RevenueChart`.
+React building blocks: `HubTabs` (top-bar hub tabs with dropdowns, `components/top-nav.tsx`), `SectionNav` (section tabs, current one inset), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `ThemeToggle`, `ThemeCycleButton`, `toast()`, `RevenueChart`.
 
 ## Icons
 
@@ -149,10 +149,10 @@ React building blocks: `Sidebar` (labeled soft column, collapsible groups), `Sec
 - Touch targets: 44px below `md` (buttons, inputs, nav rows, checkbox cells, bottom bar), and at every width on the touch stations (POS, packing, wave pick list).
 - Theme: Terang / Gelap / Sistem, stored in `localStorage["drack-omni-theme"]`, applied before paint by `components/theme-script.ts`. Print always uses the light palette.
 - Navigation is one model, `NAV_HUBS` in `components/sidebar.tsx`: seven hubs. Pages a role cannot open are filtered with `canSeePath` (same map the server enforces); empty hubs disappear.
-  - Sidebar (`lg`): single-page hubs are rows; multi-page hubs are groups whose header button (`aria-expanded`) collapses them. The group holding the current page starts open, so the list fits a 768px-tall laptop. Collapsed groups show their pending count. Current page: pressed in (inset well), blue text and icon, blue bar on the left edge. Search (Ctrl K) and theme at the bottom.
-  - Icon column (`md` to `lg`): one icon per hub with a tooltip on hover and focus; the same left-bar marker.
+  - Top navigation (`lg` and up, since 2026-11 the only desktop navigation; the left sidebar is gone): a 64px sticky soft bar with the wordmark, the demo tag and the hub tabs (`HubTabs` in `components/top-nav.tsx`). Single-page hubs (Dashboard, Kasir) are links; hubs with several pages are buttons that open a dropdown of their pages (`aria-expanded`/`aria-controls`; Enter/Space toggle, ArrowDown opens and focuses the first link, arrows/Home/End move, Escape closes and returns focus, focus leaving or a click outside closes, mouse hover opens after 120ms). The current hub tab is pressed in (inset, blue, bold); pending counts stay on the tabs (Pesanan, Katalog). From `lg` to `xl` (1024–1279px) the hubs after Katalog fold into a "Lainnya" menu so the bar never scrolls; from `xl` all seven show.
+  - Tablet (`md` to `lg`): a menu button at the left of the top bar opens the same `<dialog>` sheet as the phone Menu (`openMenu()`), and the bar shows the current page name.
   - Section tabs above the page title on a hub's list pages (text tabs; the current one is pressed in, blue and bold). Detail pages show a back link instead. A create form opts out with `tab: false`.
-  - Top bar: hub › page breadcrumb, "Mode demo" tag in demo mode, date (Asia/Jakarta, from `xl`), search field opening the Ctrl/Cmd+K palette, notifications popover with the work queue counts, Pengaturan, account popover (theme, mode, Keluar).
+  - Right side of the top bar: date (Asia/Jakarta, from 1800px), search (field from 1400px, icon below; both open the Ctrl/Cmd+K palette, which replaced the sidebar's Cari entry), notifications popover with the work queue counts, Pengaturan, account popover (theme toggle, mode, Keluar).
   - Phones: white bottom bar (Dashboard, Pesanan, Stok, Produk, Menu), active item blue with a top bar marker, and a native `<dialog>` sheet with every hub and page; Escape closes it and focus returns to Menu. `main` has bottom padding so the bar never covers content.
 - Dashboard is a report in a bento grid: dated subtitle ("Per Kamis, 19 November 2026 pukul 08.02 WIB"), trend tile with the 30-day headline figure, work-queue tile, figure tiles with change against a named period (▲/▼ plus colour for direction only, "Belum ada data …" when there is no comparison), definitions under the row, work queue list, chart with legend and source line, statement tables with totals rows.
 - Orders: segmented status control with counts, filters at the top of the table panel, floating bulk action bar on selection, sticky table header on desktop; below `md` each row reflows into a card (same markup, grid areas).

@@ -86,17 +86,17 @@ export function OrdersTable({
           {emptyHint}
         </Empty>
       ) : (
-        <div className="relative max-lg:overflow-x-auto">
+        <div className="relative max-xl:overflow-x-auto">
           <table className="table max-md:block">
             <thead className="max-md:hidden">
               <tr>
-                <th className="w-10 lg:sticky lg:top-0 lg:z-10"><span className="sr-only">Pilih</span></th>
-                <th className="lg:sticky lg:top-0 lg:z-10">Pesanan</th>
-                <th className="lg:sticky lg:top-0 lg:z-10">Produk & pembeli</th>
-                <th className="num lg:sticky lg:top-0 lg:z-10">Total</th>
-                <th className="lg:sticky lg:top-0 lg:z-10">Status</th>
-                <th className="lg:sticky lg:top-0 lg:z-10">Pengiriman</th>
-                <th className="lg:sticky lg:top-0 lg:z-10">Gudang</th>
+                <th className="w-10 xl:sticky xl:top-16 xl:z-10"><span className="sr-only">Pilih</span></th>
+                <th className="xl:sticky xl:top-16 xl:z-10">Pesanan</th>
+                <th className="xl:sticky xl:top-16 xl:z-10">Produk & pembeli</th>
+                <th className="num xl:sticky xl:top-16 xl:z-10">Total</th>
+                <th className="xl:sticky xl:top-16 xl:z-10">Status</th>
+                <th className="xl:sticky xl:top-16 xl:z-10">Pengiriman</th>
+                <th className="xl:sticky xl:top-16 xl:z-10">Gudang</th>
               </tr>
             </thead>
             <tbody className="max-md:block">
@@ -205,7 +205,7 @@ export function OrdersTable({
         <div
           role="region"
           aria-label="Tindakan massal"
-          className="no-print fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-[calc(50%+2rem)] md:w-max md:max-w-[calc(100vw-7rem)] md:-translate-x-1/2 lg:left-[calc(50%+7.5rem)] lg:max-w-[calc(100vw-18rem)]"
+          className="no-print fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-1/2 md:w-max md:max-w-[calc(100vw-3rem)] md:-translate-x-1/2"
         >
           <ActionForm action={bulkOrderAction} id="bulk" className="rounded-xl border border-soft-line soft-bar p-2 shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)]">
             {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}

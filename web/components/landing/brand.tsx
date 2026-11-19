@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Serif wordmark, the same as the app sidebar (no logo mark has been supplied), linking back to the landing page. */
+/** Serif wordmark, the same as the app top bar (no logo mark has been supplied), linking back to the landing page. */
 export function LandingBrand({ subtitle = true }: { subtitle?: boolean }) {
   return (
     <Link href="/" className="flex min-h-11 flex-col justify-center rounded-sm leading-tight">

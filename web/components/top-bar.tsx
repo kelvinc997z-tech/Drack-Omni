@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, ChevronRight, CornerDownLeft, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, CornerDownLeft, Menu, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { activeItem, Avatar, COUNT_LABEL, ModeNote, NAV_HUBS, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
+import { activeItem, Avatar, COUNT_LABEL, ModeNote, NAV_HUBS, NAV_ITEMS, openMenu, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
+import { HubTabs } from "./top-nav";
 import { canSeePath, type Role } from "@/lib/auth/roles";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -13,11 +14,14 @@ function hidePopover(el: Element | null) {
 }
 
 const POP =
-  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-soft-line soft-bar p-0 text-fg shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)] md:right-4 lg:right-6";
+  "no-print fixed inset-auto top-16 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-soft-line soft-bar p-0 text-fg shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)] md:right-4 lg:right-6";
 
 /**
- * Top bar: a soft strip (soft-bar) with a hairline under it, so content scrolls under it. Left: hub and page (a breadcrumb), demo flag.
- * Right: date, search field (Ctrl/Cmd+K), work-queue notifications, settings and the account menu.
+ * Top bar, the app's only navigation chrome on desktop: a soft strip, sticky, so content scrolls under it.
+ * Left: wordmark, demo flag, then the hub tabs (lg and up; dropdowns for hubs with several pages).
+ * Tablet (md to lg): a menu button that opens the same sheet as the phone Menu, and the current page name.
+ * Right: date (very wide screens), search (field from 1400px, icon below; Ctrl/Cmd+K), work-queue
+ * notifications, settings and the account menu (theme, mode, Keluar).
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
@@ -29,12 +33,16 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-soft-line soft-bar shadow-[0_10px_20px_-14px_var(--neu-dark)]">
-      <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href="/dashboard" className="flex min-h-11 items-center font-serif text-base font-semibold tracking-tight md:hidden">
+      <div className="mx-auto flex h-16 max-w-[1520px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 lg:gap-4">
+          <button type="button" onClick={openMenu} className="icon-btn -ml-2 max-md:hidden lg:hidden" aria-label="Buka menu" aria-haspopup="dialog">
+            <Menu aria-hidden className="size-5" />
+          </button>
+          <Link href="/dashboard" className="flex min-h-11 shrink-0 items-center font-serif text-[18px] font-bold tracking-tight" aria-label="Drack Omni, ke Dashboard">
             Drack Omni
           </Link>
-          <p className="flex min-w-0 items-center gap-1.5 text-sm max-md:hidden">
+          {mode === "demo" && <span className="tag shrink-0 bg-warning-soft text-warning">Mode demo</span>}
+          <p className="flex min-w-0 items-center gap-1.5 text-sm max-md:hidden lg:hidden">
             {hub && hub.label !== item.label && (
               <>
                 <span className="text-muted">{hub.label}</span>
@@ -43,21 +51,21 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
             )}
             <span className="truncate font-semibold text-fg">{item.label}</span>
           </p>
-          {mode === "demo" && <span className="tag bg-warning-soft text-warning">Mode demo</span>}
+          <HubTabs counts={counts} role={user.role} />
         </div>
 
         <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
-          <p className="mr-2 text-xs text-muted tabular-nums max-xl:hidden">{today}</p>
+          <p className="mr-2 text-xs whitespace-nowrap text-muted tabular-nums max-[1800px]:hidden">{today}</p>
           <button
             type="button"
             onClick={openSearch}
-            className="soft-inset mr-1 hidden h-10 w-56 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-72"
+            className="soft-inset mr-1 hidden h-10 w-64 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg min-[1400px]:flex"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
             <kbd className="rounded-sm border border-border px-1.5 font-sans text-[12px] font-semibold text-neutral-strong">Ctrl K</kbd>
           </button>
-          <button type="button" onClick={openSearch} className="icon-btn md:hidden" aria-label="Cari">
+          <button type="button" onClick={openSearch} className="icon-btn min-[1400px]:hidden" aria-label="Cari (Ctrl+K)" title="Cari (Ctrl K)">
             <Search aria-hidden className="size-[18px]" />
           </button>
 

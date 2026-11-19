@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Factory,
   FilePlus,
-  ChevronDown,
   Grid3x3,
   Layers,
   LayoutDashboard,
@@ -35,17 +34,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/auth-actions";
-import { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
+import { ThemeToggle } from "./theme-toggle";
 
 export type NavCounts = { toProcess: number; unmapped: number };
 export type NavUser = { name: string; email: string; role?: Role };
 
 /** `tab: false` keeps a page (a create form with its own back link) out of the section tabs. */
 export type NavItem = { href: string; label: string; short: string; Icon: LucideIcon; count?: keyof NavCounts; tab?: false };
-/** A rail entry. Its pages open from a flyout on the rail, the section tabs above the page title, and the phone menu. */
+/** A top-bar hub tab. Its pages open from the tab's dropdown, the section tabs above the page title, and the phone menu. */
 export type NavHub = { id: string; label: string; Icon: LucideIcon; items: NavItem[] };
 
-// Seven hubs so the rail fits a 768px-tall laptop screen. Daily work first, setup last.
+// Seven hubs, daily work first, setup last. From lg to xl the last three fold into "Lainnya" in the top bar.
 export const NAV_HUBS: NavHub[] = [
   { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, items: [{ href: "/dashboard", label: "Dashboard", short: "Dashboard", Icon: LayoutDashboard }] },
   {
@@ -129,35 +128,14 @@ const BOTTOM_HREFS = ["/dashboard", "/orders", "/inventory", "/products"];
 export const COUNT_LABEL: Record<keyof NavCounts, string> = { toProcess: "perlu diproses", unmapped: "belum di-mapping" };
 const COUNT_TONE: Record<keyof NavCounts, string> = { toProcess: "bg-warning-soft text-warning", unmapped: "bg-danger-soft text-danger" };
 
-function hubCount(hub: NavHub, counts: NavCounts) {
+/** Pending work for a hub (sum of its pages' counts) and the count kind that sets its tone. */
+export function hubCount(hub: NavHub, counts: NavCounts) {
   const keys = new Set(hub.items.map((i) => i.count).filter((k): k is keyof NavCounts => !!k));
   return { n: [...keys].reduce((sum, k) => sum + counts[k], 0), key: [...keys][0] };
 }
 
-/** Opens the command palette mounted in the top bar (rail, top bar and phone menu share it). */
-export function openSearch() {
-  window.dispatchEvent(new Event("drack:search"));
-}
-
-/** Tooltip for the icon-only column (md to lg). Pure CSS, shown on hover and keyboard focus. */
-function Tip({ children }: { children: React.ReactNode }) {
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 rounded-md bg-fg px-2 py-1 text-xs font-medium whitespace-nowrap text-bg opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:hidden"
-    >
-      {children}
-    </span>
-  );
-}
-
-// Current page: pressed in (inset well), blue text and icon, and a blue bar on the left edge, so the marker
-// survives the icon-only column and does not rely on color alone.
-const ROW = "group relative flex items-center gap-3 rounded-md text-[14.5px] transition-[color,box-shadow] duration-150";
-const ROW_OFF = "text-neutral-strong hover:text-fg hover:shadow-[var(--shadow-raise-sm)]";
-const ROW_ON = "soft-inset font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary";
-
-function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
+/** Count tag with its meaning for screen readers ("6 perlu diproses"). */
+export function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
   return (
     <span className={`min-w-5 rounded-sm px-1 text-center text-[12px] leading-[18px] font-bold tabular-nums ${COUNT_TONE[k]}`}>
       {n > 99 ? "99+" : n}
@@ -166,121 +144,14 @@ function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
   );
 }
 
-/**
- * Desktop (lg and up): a labeled navy column. Each hub with several pages is a group whose header
- * collapses it (aria-expanded); the group holding the current page starts open, so the list fits a
- * 768px-tall laptop. Tablet (md to lg): the same column at icon width, one icon per hub, with
- * tooltips; the section tabs above the page title reach the other pages of the hub.
- */
-export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
-  const path = usePathname();
-  const hubs = navHubsFor(role);
-  const current = activeItem(path, hubs.flatMap((h) => h.items));
-  const currentHub = hubs.find((h) => h.items.some((i) => i.href === current?.href))?.id;
-  // Groups the user opened or closed by hand; everything else follows the current page.
-  const [manual, setManual] = useState<Record<string, boolean>>({});
-  const isOpen = (id: string) => manual[id] ?? id === currentHub;
+/** Opens the command palette mounted in the top bar (top bar and phone menu share it). */
+export function openSearch() {
+  window.dispatchEvent(new Event("drack:search"));
+}
 
-  return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-soft-line bg-surface shadow-[8px_0_22px_-10px_var(--neu-dark)] md:flex lg:w-60">
-      <Link
-        href="/dashboard"
-        aria-label="Drack Omni, ke Dashboard"
-        className="group relative flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4 text-fg focus-visible:-outline-offset-2 max-lg:justify-center lg:px-5"
-      >
-        <span aria-hidden className="font-serif text-[17px] font-semibold tracking-tight lg:hidden">DO</span>
-        <span aria-hidden className="leading-tight max-lg:hidden">
-          <span className="block font-serif text-[17px] font-semibold tracking-tight">Drack Omni</span>
-          <span className="block text-[12px] text-muted">ERP Shopee · TikTok Shop · Tokopedia</span>
-        </span>
-        <Tip>Drack Omni</Tip>
-      </Link>
-
-      <nav aria-label="Menu utama" className="min-h-0 flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:thin] lg:px-3">
-        <ul className="space-y-0.5">
-          {hubs.map((h) => {
-            const single = h.items.length === 1;
-            const { n, key } = hubCount(h, counts);
-            const hubActive = h.id === currentHub;
-            const open = isOpen(h.id);
-            const listId = `nav-${h.id}`;
-            return (
-              <li key={h.id} className={!single ? "lg:pt-2" : ""}>
-                {/* Icon-only column: one entry per hub */}
-                <Link
-                  href={h.items[0]!.href}
-                  aria-current={hubActive ? (path === h.items[0]!.href ? "page" : "true") : undefined}
-                  aria-label={n > 0 && key ? `${h.label}, ${n} ${COUNT_LABEL[key]}` : h.label}
-                  className={`${ROW} ${hubActive ? ROW_ON : ROW_OFF} h-11 justify-center lg:hidden`}
-                >
-                  <h.Icon aria-hidden className="size-[18px]" strokeWidth={hubActive ? 2.1 : 1.75} />
-                  {n > 0 && key && (
-                    <span aria-hidden className={`absolute top-1 right-1 min-w-4 rounded-sm px-0.5 text-center text-[11px] leading-4 font-bold tabular-nums ${COUNT_TONE[key]}`}>
-                      {n > 99 ? "99+" : n}
-                    </span>
-                  )}
-                  <Tip>{h.label}</Tip>
-                </Link>
-
-                {/* Labeled column */}
-                {single ? (
-                  <Link
-                    href={h.items[0]!.href}
-                    aria-current={hubActive && path === h.items[0]!.href ? "page" : undefined}
-                    className={`${ROW} ${hubActive ? ROW_ON : ROW_OFF} min-h-[38px] px-3 max-lg:hidden`}
-                  >
-                    <h.Icon aria-hidden className="size-4 shrink-0" strokeWidth={hubActive ? 2.1 : 1.75} />
-                    <span className="flex-1">{h.label}</span>
-                  </Link>
-                ) : (
-                  <div className="max-lg:hidden">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      aria-controls={listId}
-                      onClick={() => setManual((m) => ({ ...m, [h.id]: !open }))}
-                      className="flex min-h-8 w-full items-center gap-2 rounded-sm px-3 text-left text-[12px] font-semibold tracking-[0.06em] text-muted uppercase hover:text-fg"
-                    >
-                      <span className="flex-1">{h.label}</span>
-                      {!open && n > 0 && key && <CountTag k={key} n={n} />}
-                      <ChevronDown aria-hidden className={`size-3.5 shrink-0 transition-transform duration-150 ${open ? "" : "-rotate-90"}`} />
-                    </button>
-                    <ul id={listId} hidden={!open} className="space-y-0.5">
-                      {h.items.map((i) => {
-                        const on = current?.href === i.href;
-                        const c = i.count ? counts[i.count] : 0;
-                        return (
-                          <li key={i.href}>
-                            <Link href={i.href} aria-current={on && path === i.href ? "page" : undefined} className={`${ROW} ${on ? ROW_ON : ROW_OFF} min-h-[38px] px-3`}>
-                              <i.Icon aria-hidden className="size-4 shrink-0" strokeWidth={on ? 2.1 : 1.75} />
-                              <span className="flex-1">{i.label}</span>
-                              {c > 0 && i.count && <CountTag k={i.count} n={c} />}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-2 py-2 lg:px-3">
-        <button type="button" onClick={openSearch} aria-label="Cari (Ctrl+K)" className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`}>
-          <Search aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-          <span className="flex-1 text-left max-lg:hidden">Cari</span>
-          <kbd className="font-sans text-[12px] text-muted max-lg:hidden">Ctrl K</kbd>
-          <Tip>Cari</Tip>
-        </button>
-        <ThemeCycleButton className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`} withLabel>
-          <Tip>Ganti tema</Tip>
-        </ThemeCycleButton>
-      </div>
-    </aside>
-  );
+/** Opens the menu sheet (MobileNav) from the tablet top bar. */
+export function openMenu() {
+  window.dispatchEvent(new Event("drack:menu"));
 }
 
 /**
@@ -421,12 +292,24 @@ function NavList({ path, counts, onNavigate, role }: { path: string; counts: Nav
   );
 }
 
-/** Phones (below md): a white bottom bar for the daily screens, full menu in a sheet. */
+/** Phones (below md): a soft bottom bar for the daily screens. The full menu sheet also opens from the
+ * top-bar menu button on tablets (md to lg) through the `drack:menu` event (openMenu). */
 export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Whatever opened the sheet (bottom-bar Menu on phones, the top-bar menu button on tablets) gets focus back.
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onOpen = () => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setOpen(true);
+    };
+    window.addEventListener("drack:menu", onOpen);
+    return () => window.removeEventListener("drack:menu", onOpen);
+  }, []);
 
   useEffect(() => {
     const d = dialog.current;
@@ -437,7 +320,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
 
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
+    (opener.current ?? trigger.current)?.focus();
   };
   const bottom = BOTTOM_HREFS.filter((h) => canSeePath(user.role ?? "owner", h)).map((h) => NAV_ITEMS.find((i) => i.href === h)!);
   const current = activeItem(path);
@@ -475,7 +358,10 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
             );
           })}
           <li>
-            <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} className={cell(moreActive)}>
+            <button ref={trigger} type="button" onClick={() => {
+                opener.current = trigger.current;
+                setOpen(true);
+              }} aria-haspopup="dialog" aria-expanded={open} className={cell(moreActive)}>
               <Menu aria-hidden className="size-5" strokeWidth={1.75} />
               Menu
             </button>
@@ -490,7 +376,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl soft-bar p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
+        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl soft-bar p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:mx-auto md:max-w-xl lg:hidden"
       >
         {open && (
           <div className="flex max-h-[88dvh] flex-col">
