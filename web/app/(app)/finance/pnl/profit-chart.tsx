@@ -35,7 +35,7 @@ export function ProfitChart({ rows }: { rows: { month: string; net: number; reve
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />
-            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">{short(t)}</text>
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--color-muted)">{short(t)}</text>
           </g>
         ))}
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--color-border-strong)" />
@@ -50,9 +50,9 @@ export function ProfitChart({ rows }: { rows: { month: string; net: number; reve
               <rect x={pad.l + i * bw} y={pad.t} width={bw} height={H - pad.t - pad.b} fill="transparent" />
               {h > 0 && <rect x={cx - barW / 2} y={Math.min(y0, y1)} width={barW} height={h} rx={3} fill={r.net < 0 ? "var(--color-danger)" : "var(--color-primary)"} />}
               {labels && (
-                <text x={cx} y={r.net < 0 ? y1 + 14 : y1 - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-fg)">{short(r.net)}</text>
+                <text x={cx} y={r.net < 0 ? y1 + 14 : y1 - 6} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--color-fg)">{short(r.net)}</text>
               )}
-              <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--color-muted)">{monthLabel(r.month)}</text>
+              <text x={cx} y={H - 8} textAnchor="middle" fontSize="12" fill="var(--color-muted)">{monthLabel(r.month)}</text>
             </g>
           );
         })}

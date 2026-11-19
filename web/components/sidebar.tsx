@@ -151,15 +151,15 @@ function Tip({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Current page: white text, pressed-in (inset) deeper navy fill and a white bar on the left edge, so the marker
+// Current page: pressed in (inset well), blue text and icon, and a blue bar on the left edge, so the marker
 // survives the icon-only column and does not rely on color alone.
-const ROW = "group relative flex items-center gap-3 rounded-sm text-[13.5px] transition-colors duration-150 focus-visible:outline-white";
-const ROW_OFF = "text-rail-fg hover:bg-rail-hover hover:text-white";
-const ROW_ON = "bg-rail-active font-semibold text-white shadow-[inset_3px_3px_7px_rgb(0_0_0/0.5),inset_-2px_-2px_6px_rgb(255_255_255/0.07)] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-white";
+const ROW = "group relative flex items-center gap-3 rounded-md text-[14.5px] transition-[color,box-shadow] duration-150";
+const ROW_OFF = "text-neutral-strong hover:text-fg hover:shadow-[var(--shadow-raise-sm)]";
+const ROW_ON = "soft-inset font-semibold text-primary before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary";
 
 function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
   return (
-    <span className={`min-w-5 rounded-sm px-1 text-center text-[11px] leading-[18px] font-bold tabular-nums ${COUNT_TONE[k]}`}>
+    <span className={`min-w-5 rounded-sm px-1 text-center text-[12px] leading-[18px] font-bold tabular-nums ${COUNT_TONE[k]}`}>
       {n > 99 ? "99+" : n}
       <span className="sr-only"> {COUNT_LABEL[k]}</span>
     </span>
@@ -182,16 +182,16 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
   const isOpen = (id: string) => manual[id] ?? id === currentHub;
 
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-white/10 bg-rail md:flex lg:w-60">
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-soft-line bg-surface shadow-[8px_0_22px_-10px_var(--neu-dark)] md:flex lg:w-60">
       <Link
         href="/dashboard"
         aria-label="Drack Omni, ke Dashboard"
-        className="group relative flex h-14 shrink-0 items-center gap-2.5 border-b border-rail-line px-4 text-white focus-visible:outline-white focus-visible:-outline-offset-2 max-lg:justify-center lg:px-5"
+        className="group relative flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4 text-fg focus-visible:-outline-offset-2 max-lg:justify-center lg:px-5"
       >
         <span aria-hidden className="font-serif text-[17px] font-semibold tracking-tight lg:hidden">DO</span>
         <span aria-hidden className="leading-tight max-lg:hidden">
           <span className="block font-serif text-[17px] font-semibold tracking-tight">Drack Omni</span>
-          <span className="block text-[11px] text-rail-dim">ERP Shopee · TikTok Shop · Tokopedia</span>
+          <span className="block text-[12px] text-muted">ERP Shopee · TikTok Shop · Tokopedia</span>
         </span>
         <Tip>Drack Omni</Tip>
       </Link>
@@ -215,7 +215,7 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
                 >
                   <h.Icon aria-hidden className="size-[18px]" strokeWidth={hubActive ? 2.1 : 1.75} />
                   {n > 0 && key && (
-                    <span aria-hidden className={`absolute top-1 right-1 min-w-4 rounded-sm px-0.5 text-center text-[10px] leading-4 font-bold tabular-nums ${COUNT_TONE[key]}`}>
+                    <span aria-hidden className={`absolute top-1 right-1 min-w-4 rounded-sm px-0.5 text-center text-[11px] leading-4 font-bold tabular-nums ${COUNT_TONE[key]}`}>
                       {n > 99 ? "99+" : n}
                     </span>
                   )}
@@ -239,7 +239,7 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
                       aria-expanded={open}
                       aria-controls={listId}
                       onClick={() => setManual((m) => ({ ...m, [h.id]: !open }))}
-                      className="flex min-h-8 w-full items-center gap-2 rounded-sm px-3 text-left text-[11px] font-semibold tracking-[0.06em] text-rail-dim uppercase hover:text-white focus-visible:outline-white"
+                      className="flex min-h-8 w-full items-center gap-2 rounded-sm px-3 text-left text-[12px] font-semibold tracking-[0.06em] text-muted uppercase hover:text-fg"
                     >
                       <span className="flex-1">{h.label}</span>
                       {!open && n > 0 && key && <CountTag k={key} n={n} />}
@@ -268,11 +268,11 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
         </ul>
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-0.5 border-t border-rail-line px-2 py-2 lg:px-3">
+      <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-2 py-2 lg:px-3">
         <button type="button" onClick={openSearch} aria-label="Cari (Ctrl+K)" className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`}>
           <Search aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
           <span className="flex-1 text-left max-lg:hidden">Cari</span>
-          <kbd className="font-sans text-[11px] text-rail-dim max-lg:hidden">Ctrl K</kbd>
+          <kbd className="font-sans text-[12px] text-muted max-lg:hidden">Ctrl K</kbd>
           <Tip>Cari</Tip>
         </button>
         <ThemeCycleButton className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`} withLabel>
@@ -307,7 +307,7 @@ export function SectionNav({ role }: { role?: Role }) {
               <Link
                 href={i.href}
                 aria-current={on ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-md px-3.5 text-[13.5px] whitespace-nowrap transition-shadow duration-150 md:min-h-10 ${
+                className={`inline-flex min-h-11 items-center rounded-md px-3.5 text-[14.5px] whitespace-nowrap transition-shadow duration-150 md:min-h-10 ${
                   on ? "soft-inset font-semibold text-primary" : "text-muted hover:text-fg hover:shadow-[var(--shadow-raise-sm)]"
                 }`}
               >
@@ -379,7 +379,7 @@ export function initials(user: NavUser) {
 /** Initials in a square navy tile (no photo: none was supplied). */
 export function Avatar({ user, className = "size-9 text-xs" }: { user: NavUser; className?: string }) {
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md bg-rail font-semibold text-white ${className}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-primary font-semibold text-on-primary ${className}`}>
       {initials(user)}
     </span>
   );
@@ -446,7 +446,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
 
   // Active: blue text, heavier glyph and a 2px bar on the top edge.
   const cell = (active: boolean) =>
-    `relative flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] ${
+    `relative flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[12px] ${
       active ? "font-semibold text-primary before:absolute before:inset-x-3 before:top-0 before:h-[2px] before:bg-primary" : "font-medium text-muted"
     }`;
 
@@ -463,7 +463,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
                   <span className="relative">
                     <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.75} />
                     {n > 0 && (
-                      <span className={`absolute -top-1.5 left-3.5 min-w-4 rounded-sm px-0.5 text-center text-[10px] leading-4 font-bold tabular-nums ${COUNT_TONE[count!]}`}>
+                      <span className={`absolute -top-1.5 left-3.5 min-w-4 rounded-sm px-0.5 text-center text-[11px] leading-4 font-bold tabular-nums ${COUNT_TONE[count!]}`}>
                         {n > 99 ? "99+" : n}
                         <span className="sr-only"> {COUNT_LABEL[count!]}</span>
                       </span>

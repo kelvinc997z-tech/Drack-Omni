@@ -101,7 +101,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
                           <option value="">Pilih pemasok</option>
                           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                         </select>
-                        <span className="text-[11px] text-muted">Lead time {r.leadTimeDays} hr{r.supplierId ? "" : ` (bawaan ${DEFAULT_LEAD_TIME})`}</span>
+                        <span className="text-[12px] text-muted">Lead time {r.leadTimeDays} hr{r.supplierId ? "" : ` (bawaan ${DEFAULT_LEAD_TIME})`}</span>
                       </td>
                       <td className="num">
                         <label className="sr-only" htmlFor={`qty-${r.sku}`}>Jumlah pesan {r.sku}</label>

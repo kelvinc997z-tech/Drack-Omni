@@ -184,7 +184,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
               { label: "Dipacking sesi ini", value: log.length, note: "Sejak halaman dibuka" },
             ].map((f) => (
               <div key={f.label} className="tile max-sm:p-3">
-                <p className="eyebrow max-sm:text-[10.5px] max-sm:tracking-[0.04em]">{f.label}</p>
+                <p className="eyebrow max-sm:text-[11.5px] max-sm:tracking-[0.04em]">{f.label}</p>
                 <p className="mt-1.5 text-xl leading-tight font-semibold tabular-nums sm:text-2xl">{f.value.toLocaleString("id-ID")}</p>
                 <p className="mt-1 text-xs text-muted max-sm:hidden">{f.note}</p>
               </div>

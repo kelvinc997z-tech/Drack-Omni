@@ -29,7 +29,7 @@ export function PageHeader({
         <div className="flex min-w-0 items-center gap-3">
           {leading}
           <div className="min-w-0">
-            <h1 className="font-serif text-[24px] leading-[1.15] font-semibold tracking-[-0.01em] md:text-[28px]">{title}</h1>
+            <h1 className="font-serif text-[26px] leading-[1.1] font-bold tracking-[-0.015em] md:text-[32px]">{title}</h1>
             {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted">{subtitle}</p>}
           </div>
         </div>
@@ -209,7 +209,7 @@ export function ProductThumb({ name, size = "md" }: { name: string; size?: "sm" 
       .slice(0, 2)
       .map((w) => w[0]!.toUpperCase())
       .join("") || "?";
-  const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-9 text-xs";
+  const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[12px]" : "size-9 text-xs";
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-full soft-inset font-semibold text-neutral-strong ${cls}`}>
       {initials}

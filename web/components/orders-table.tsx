@@ -124,7 +124,7 @@ export function OrdersTable({
                         <div className="mt-1 flex flex-wrap items-center gap-1 md:whitespace-normal">
                           <TagList ids={o.tags} tags={tags} />
                           {(o.notes?.length ?? 0) > 0 && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] text-muted" title={o.notes![o.notes!.length - 1].text}>
+                            <span className="inline-flex items-center gap-0.5 text-[12px] text-muted" title={o.notes![o.notes!.length - 1].text}>
                               <MessageSquareText aria-hidden className="size-3" />
                               {o.notes!.length}
                               <span className="sr-only"> catatan</span>

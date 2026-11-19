@@ -36,12 +36,12 @@ export function RevenueChart({ rows }: { rows: Row[] }) {
         role="img"
         aria-label={`Grafik batang omzet harian, ${rows.length} hari. Total ${rupiah(grand)}, rata-rata ${rupiah(Math.round(avg))} per hari. Tertinggi ${rupiah(max)}.`}
       >
-        <text x={pad.l - 6} y={10} textAnchor="end" fontSize="10.5" fill="var(--color-muted)">Rp</text>
+        <text x={pad.l - 6} y={10} textAnchor="end" fontSize="11.5" fill="var(--color-muted)">Rp</text>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--color-rule)" : "var(--color-border)"} />
             {t > 0 && (
-              <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">
+              <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--color-muted)">
                 {short(t)}
               </text>
             )}
@@ -63,7 +63,7 @@ export function RevenueChart({ rows }: { rows: Row[] }) {
                   <rect x={x} width={w} y={y(total)} height={Math.max(0, y(0) - y(total))} fill="var(--color-chart-1)" />
                 ))}
               {(i % 5 === 0 || i === last) && (
-                <text x={x + w / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--color-muted)">
+                <text x={x + w / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="var(--color-muted)">
                   {r.day.slice(8)}/{r.day.slice(5, 7)}
                 </text>
               )}

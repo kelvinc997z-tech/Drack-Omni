@@ -58,7 +58,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                     {db.warehouses.map((w) => (
                       <th key={w.id} className="num">
                         {w.name}
-                        <span className="block text-[11px] font-normal">fisik / dipesan</span>
+                        <span className="block text-[12px] font-normal">fisik / dipesan</span>
                       </th>
                     ))}
                     <th className="num">Tersedia</th>
@@ -77,7 +77,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                           return (
                             <td key={w.id} className="num">
                               {number(r?.onHand ?? 0)} <span className="text-muted">/ {number(r?.reserved ?? 0)}</span>
-                              {binOf(db, p.sku, w.id) && <span className="code block text-[11px] text-muted">Rak {binOf(db, p.sku, w.id)}</span>}
+                              {binOf(db, p.sku, w.id) && <span className="code block text-[12px] text-muted">Rak {binOf(db, p.sku, w.id)}</span>}
                             </td>
                           );
                         })}

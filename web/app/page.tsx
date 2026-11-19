@@ -166,7 +166,7 @@ export default function LandingPage() {
         <section aria-labelledby="hero-title" className="overflow-hidden">
           <div className="mx-auto max-w-6xl px-4 pt-12 pb-14 md:px-6 md:pt-20 md:pb-20">
             <div className="max-w-3xl">
-              <h1 id="hero-title" className="font-serif text-[32px] leading-[1.12] font-semibold tracking-[-0.015em] sm:text-[42px] lg:text-[50px]">
+              <h1 id="hero-title" className="font-serif text-[34px] leading-[1.06] font-bold tracking-[-0.02em] sm:text-[46px] lg:text-[56px]">
                 Semua pesanan Shopee, TikTok Shop, dan Tokopedia dalam satu antrean. Stoknya ikut benar.
               </h1>
               <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">

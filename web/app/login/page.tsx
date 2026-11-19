@@ -19,19 +19,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const demo = !setupProblem && demoLoginEnabled();
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <section aria-hidden className="bg-rail hidden flex-col justify-between border-r border-white/10 p-10 text-white lg:flex xl:p-14">
+      <section aria-hidden className="accent-gradient hidden flex-col justify-between p-10 text-white lg:flex xl:p-14">
         <p className="font-serif text-xl font-semibold tracking-tight">Drack Omni</p>
         <div>
           <p className="max-w-md font-serif text-[32px] leading-[1.2] font-semibold tracking-[-0.01em]">Back-office untuk seller Shopee, TikTok Shop dan Tokopedia.</p>
-          <ul className="mt-8 max-w-md divide-y divide-rail-line border-y border-rail-line">
+          <ul className="mt-8 max-w-md divide-y divide-white/20 border-y border-white/20">
             {POINTS.map((text) => (
-              <li key={text} className="py-3 text-sm text-rail-fg">
+              <li key={text} className="py-3 text-[15px] text-[#dbe6ff]">
                 {text}
               </li>
             ))}
           </ul>
         </div>
-        <div className="flex items-center gap-5 text-xs text-rail-fg">
+        <div className="flex items-center gap-5 text-[14px] text-[#dbe6ff]">
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ch-shopee" />Shopee</span>
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-white" />TikTok Shop</span>
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ch-tokopedia" />Tokopedia</span>
@@ -44,7 +44,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Drack Omni
           </Link>
           <div className="tile p-6 md:p-8">
-            <h1 className="font-serif text-[28px] leading-tight font-semibold tracking-[-0.01em]">Masuk ke dashboard</h1>
+            <h1 className="font-serif text-[30px] leading-[1.1] font-bold tracking-[-0.015em]">Masuk ke dashboard</h1>
             <p className="mt-1.5 text-sm text-muted">Gunakan akun Drack Omni yang dibuat oleh Owner toko Anda.</p>
             {reason === "nonaktif" && (
               <p role="alert" className="mt-4 rounded-md bg-danger-soft p-3 text-sm text-danger">Akun Anda dinonaktifkan oleh Owner toko. Hubungi Owner untuk mengaktifkan kembali.</p>

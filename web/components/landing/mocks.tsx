@@ -55,7 +55,7 @@ export function OversellMock() {
               </span>
             </span>
             <span className="text-right">
-              <span className="block text-[11px] text-muted">Stok tampil</span>
+              <span className="block text-[12px] text-muted">Stok tampil</span>
               <span className={`text-base font-semibold tabular-nums ${r.bad ? "text-danger" : "text-fg"}`}>{r.shown}</span>
             </span>
           </li>
@@ -74,7 +74,7 @@ function Term({ label, value, hint, accent = false }: { label: string; value: st
     <div className={`min-w-0 rounded-md border px-2.5 py-2 sm:px-3 sm:py-2.5 ${accent ? "border-primary bg-primary-soft" : "border-border bg-surface"}`}>
       <div className={`text-xs ${accent ? "font-medium text-primary" : "text-muted"}`}>{label}</div>
       <div className={`text-lg font-semibold tabular-nums sm:text-xl ${accent ? "text-primary" : "text-fg"}`}>{value}</div>
-      {hint && <div className="text-[11px] text-muted">{hint}</div>}
+      {hint && <div className="text-[12px] text-muted">{hint}</div>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function StockSyncMock() {
             </span>
             <span className="shrink-0 text-right">
               <span className="block text-sm font-semibold tabular-nums">30</span>
-              <span className="text-[11px] font-medium text-success">Tersinkron</span>
+              <span className="text-[12px] font-medium text-success">Tersinkron</span>
             </span>
           </li>
         ))}
@@ -168,7 +168,7 @@ export function MappingMock() {
   return (
     <div aria-hidden className="card overflow-hidden select-none">
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-2 text-[11px] font-semibold text-neutral-strong">HZ</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-2 text-[12px] font-semibold text-neutral-strong">HZ</span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">Hoodie Zipper Abu - XL</span>
           <span className="code block text-muted">HDY-ZIP-ABU-XL</span>
@@ -217,7 +217,7 @@ export function PickingMock() {
         <span className="text-right">Qty</span>
         <span />
       </div>
-      <ul className="text-[13px]">
+      <ul className="text-[14px]">
         {rows.map((r) => (
           <li key={r.sku} className="grid grid-cols-[minmax(0,1fr)_2.5rem_1.25rem] items-center gap-x-3 border-b border-border px-4 py-2.5 last:border-b-0">
             <span className="min-w-0">

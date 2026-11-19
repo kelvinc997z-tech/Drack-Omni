@@ -49,7 +49,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       </div>
       <article
         style={{ width: WIDTHS[width] }}
-        className={`mx-auto bg-white p-3 font-mono text-black shadow-sm ring-1 ring-border print:p-[3mm] print:shadow-none print:ring-0 ${width === "58" ? "text-[10px] leading-[1.35]" : "text-[11.5px] leading-[1.4]"}`}
+        className={`mx-auto bg-white p-3 font-mono text-black shadow-sm ring-1 ring-border print:p-[3mm] print:shadow-none print:ring-0 ${width === "58" ? "text-[11px] leading-[1.35]" : "text-[11.5px] leading-[1.4]"}`}
       >
         <header className="text-center">
           <p className="text-[1.25em] font-bold">{sellerName(db, o)}</p>

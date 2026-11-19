@@ -55,7 +55,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
-            <kbd className="rounded-sm border border-border px-1.5 font-sans text-[11px] font-semibold text-neutral-strong">Ctrl K</kbd>
+            <kbd className="rounded-sm border border-border px-1.5 font-sans text-[12px] font-semibold text-neutral-strong">Ctrl K</kbd>
           </button>
           <button type="button" onClick={openSearch} className="icon-btn md:hidden" aria-label="Cari">
             <Search aria-hidden className="size-[18px]" />
@@ -64,7 +64,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           <button type="button" popoverTarget={notifId} className="icon-btn" aria-label={pending ? `Notifikasi, ${pending} perlu tindakan` : "Notifikasi"}>
             <Bell aria-hidden className="size-[18px]" />
             {pending > 0 && (
-              <span aria-hidden className="absolute top-1 right-0.5 min-w-4 rounded-sm bg-danger px-0.5 text-center text-[10px] leading-4 font-bold text-on-danger tabular-nums md:top-0 md:-right-0.5">
+              <span aria-hidden className="absolute top-1 right-0.5 min-w-4 rounded-sm bg-danger px-0.5 text-center text-[11px] leading-4 font-bold text-on-danger tabular-nums md:top-0 md:-right-0.5">
                 {pending > 99 ? "99+" : pending}
               </span>
             )}
@@ -215,7 +215,7 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
           placeholder="Ketik nama halaman, no. pesanan, atau SKU…"
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <kbd className="hidden rounded-sm border border-border px-1.5 font-sans text-[11px] font-semibold text-muted sm:block">Esc</kbd>
+        <kbd className="hidden rounded-sm border border-border px-1.5 font-sans text-[12px] font-semibold text-muted sm:block">Esc</kbd>
       </div>
       <ul id={listId} role="listbox" aria-label="Hasil" className="max-h-[50vh] overflow-y-auto py-1">
         {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Tidak ada halaman dengan nama itu.</li>}

@@ -15,7 +15,7 @@ export const TAG_TONE: Record<TagColor, string> = {
 
 export function TagChip({ tag, className = "" }: { tag: OrderTag; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TAG_TONE[tag.color]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${TAG_TONE[tag.color]} ${className}`}>
       <Tag aria-hidden className="size-3" />
       {tag.name}
     </span>

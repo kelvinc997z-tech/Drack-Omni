@@ -11,29 +11,29 @@
 @theme {
   /* Neutrals: white page, cool grey scale tinted toward the navy */
   /* One soft base for page and tiles: depth comes from paired light/dark shadows, not from colour */
-  --color-bg: #e6ecf5;
-  --color-surface: #e6ecf5;
-  --color-surface-2: #dde5f0;
-  --color-surface-3: #d3dce9;
+  --color-bg: #ecf0f7;
+  --color-surface: #ecf0f7;
+  --color-surface-2: #e3e9f3;
+  --color-surface-3: #d8e0ec;
   /* Inset wells: inputs, selected tabs, tracks, icon chips */
-  --color-inset: #dce4ef;
-  --color-fg: #0e1b2e;
+  --color-inset: #e1e7f1;
+  --color-fg: #0f1d33;
   --color-muted: #46526a;
   --color-neutral-strong: #2c3a50;
-  --color-border: #c6d0de;
-  --color-border-strong: #6b7588;
+  --color-border: #cbd4e2;
+  --color-border-strong: #66718a;
   /* Statement rule: the dark line above a section or under a table header, like a printed report */
-  --color-rule: #0e1b2e;
-  --color-ring: #1a47b8;
+  --color-rule: #0f1d33;
+  --color-ring: #1e4fc2;
   --color-overlay: rgb(14 27 46 / 0.5);
 
   /* Primary: one working blue for actions, links, focus and the chart */
-  --color-primary: #1a47b8;
-  --color-primary-hover: #133a99;
-  --color-primary-soft: #d9e3f6;
+  --color-primary: #1e4fc2;
+  --color-primary-hover: #17357a;
+  --color-primary-soft: #d8e2f6;
   --color-on-primary: #ffffff;
   /* Chart: monochrome blue for a single measured series */
-  --color-chart-1: #1a47b8;
+  --color-chart-1: #1e4fc2;
   /* Legacy aliases: older markup used brand-*; they resolve to the primary. */
   --color-brand-50: var(--color-primary-soft);
   --color-brand-100: var(--color-primary-soft);
@@ -50,28 +50,36 @@
   --color-rail-line: #1d3a72;
 
   /* Semantic states (text color on surface and on its -soft tint both pass AA) */
-  --color-success: #12704a;
+  --color-success: #0f6e47;
   --color-success-soft: #e6f4ec;
   --color-on-success: #ffffff;
   --color-warning: #8a5300;
   --color-warning-soft: #fcf0db;
   --color-on-warning: #ffffff;
-  --color-danger: #b42318;
+  --color-danger: #b3261e;
   --color-danger-soft: #fcebe9;
   --color-on-danger: #ffffff;
   --color-info: #0d6a8a;
   --color-info-soft: #e3f2f8;
 
   /* Channel marks: brand hues, only where channels are compared (marks, legends, channel bars) */
-  --color-ch-shopee: #ee4d2d;
-  --color-ch-tiktok: #111827;
-  --color-ch-tokopedia: #06a015;
+  --color-ch-shopee: #d94e2c;
+  --color-ch-tiktok: #1b2333;
+  --color-ch-tokopedia: #178a33;
   /* Orders created in the ERP (WhatsApp, Instagram, offline): neutral slate, not a brand */
-  --color-ch-manual: #64748b;
+  --color-ch-manual: #6b7a90;
 
   /* Type: serif for document headings, hyperlegible sans for UI, hyperlegible mono for identifiers */
-  --font-serif: var(--font-source-serif), "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  /* One family (Titillium Web) for UI and headings; font-serif is kept as an alias so headings need no markup change */
+  --font-serif: var(--font-titillium), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-titillium), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Titillium has no 500: medium maps to 600 */
+  --font-weight-medium: 600;
+  /* Titillium is narrow with a small x-height: small sizes one step up */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Radius: 6px tags, 12px controls, 20px panels, 24px bento tiles, dialogs and sheets. No pills. */
@@ -82,48 +90,49 @@
 
   /* Soft UI elevation: a light shadow top-left and a dark one bottom-right on the base colour.
      raise = tiles and panels, raise-sm = buttons and small parts, inset = wells (inputs, pressed, selected). */
-  --neu-light: rgb(255 255 255 / 0.9);
-  --neu-dark: rgb(163 177 198 / 0.6);
+  --neu-light: rgb(255 255 255 / 0.95);
+  --neu-dark: rgb(197 207 223 / 0.95);
   --shadow-raise: -8px -8px 16px var(--neu-light), 8px 8px 16px var(--neu-dark);
   --shadow-raise-sm: -4px -4px 9px var(--neu-light), 4px 4px 9px var(--neu-dark);
   --shadow-inset: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light);
   --shadow-inset-sm: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
   /* The blue accent tile and primary buttons cast a blue-tinted shadow instead of grey */
-  --shadow-accent: -6px -6px 14px var(--neu-light), 10px 12px 24px -4px rgb(26 71 184 / 0.42);
-  --shadow-accent-sm: -3px -3px 8px var(--neu-light), 4px 5px 10px -2px rgb(26 71 184 / 0.45);
+  --shadow-accent: -6px -6px 14px var(--neu-light), 10px 14px 26px -6px rgb(23 53 122 / 0.45);
+  --shadow-accent-sm: -3px -3px 8px var(--neu-light), 4px 5px 10px -3px rgb(23 53 122 / 0.5);
   --shadow-xs: var(--shadow-raise-sm);
   --shadow-sm: var(--shadow-raise-sm);
   --shadow-md: var(--shadow-raise);
   --shadow-lg: 12px 14px 32px -6px rgb(73 92 128 / 0.45), -6px -6px 16px var(--neu-light);
   --color-soft-line: rgb(255 255 255 / 0.55);
-  --color-soft-edge: rgb(163 177 198 / 0.55);
+  --color-soft-edge: rgb(197 207 223 / 0.95);
   /* Accent tile: solid working blue with white text */
-  --color-accent-tile: #1a47b8;
+  --color-accent-tile: #1e4fc2;
+  --accent-gradient: linear-gradient(135deg, #17357a 0%, #1e4fc2 100%);
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #1b2436;
-  --color-surface: #1b2436;
-  --color-surface-2: #212b40;
-  --color-surface-3: #151d2c;
-  --color-inset: #171f2f;
-  --color-fg: #e4e9f2;
+  --color-bg: #1c2538;
+  --color-surface: #1c2538;
+  --color-surface-2: #222c42;
+  --color-surface-3: #161e2f;
+  --color-inset: #171f30;
+  --color-fg: #e6ebf3;
   --color-muted: #aab6ca;
   --color-neutral-strong: #c5cedd;
   --color-border: #2c3852;
   --color-border-strong: #7a88a3;
   --color-rule: #8996ad;
-  --color-ring: #7fa6ff;
+  --color-ring: #8aaeff;
   --color-overlay: rgb(0 0 0 / 0.6);
 
-  --color-primary: #7fa6ff;
+  --color-primary: #8aaeff;
   --color-primary-hover: #a3c0ff;
   --color-primary-soft: #22345c;
   --color-on-primary: #0a1220;
-  --color-chart-1: #7fa6ff;
+  --color-chart-1: #8aaeff;
 
   --color-rail: #07142e;
   --color-rail-fg: #c3cee3;
@@ -132,31 +141,32 @@
   --color-rail-active: #030c22;
   --color-rail-line: #142a58;
 
-  --color-success: #4cc587;
+  --color-success: #5ccb92;
   --color-success-soft: #10301f;
   --color-on-success: #0a1220;
-  --color-warning: #edb052;
+  --color-warning: #efb459;
   --color-warning-soft: #382a0f;
   --color-on-warning: #0a1220;
-  --color-danger: #f28b80;
+  --color-danger: #f2918a;
   --color-danger-soft: #3d1815;
   --color-on-danger: #0a1220;
-  --color-info: #5bc0e3;
+  --color-info: #62c4e6;
   --color-info-soft: #0e2c38;
 
   --color-ch-shopee: #ff6a4a;
   --color-ch-tiktok: #e6e8ec;
-  --color-ch-tokopedia: #2ec23d;
+  --color-ch-tokopedia: #34c24a;
   --color-ch-manual: #94a3b8;
 
-  --neu-light: rgb(48 61 88 / 0.55);
-  --neu-dark: rgb(8 12 22 / 0.7);
+  --neu-light: rgb(46 59 86 / 0.6);
+  --neu-dark: rgb(10 14 24 / 0.75);
   --shadow-accent: -6px -6px 14px var(--neu-light), 10px 12px 24px -4px rgb(0 0 0 / 0.6);
   --shadow-accent-sm: -3px -3px 8px var(--neu-light), 4px 5px 10px -2px rgb(0 0 0 / 0.55);
   --shadow-lg: 12px 14px 32px -6px rgb(0 0 0 / 0.65), -4px -4px 12px var(--neu-light);
   --color-soft-line: rgb(255 255 255 / 0.04);
   --color-soft-edge: rgb(0 0 0 / 0.4);
-  --color-accent-tile: #2554c4;
+  --color-accent-tile: #2a58c8;
+  --accent-gradient: linear-gradient(135deg, #1d3d8f 0%, #2a58c8 100%);
 }
 
 :root {
@@ -224,6 +234,11 @@
   background-color: var(--color-surface);
 }
 /* Inset well: inputs, pressed buttons, selected tabs, progress tracks, icon chips */
+/* The navy-to-blue brand gradient (accent tile, login column) */
+@utility accent-gradient {
+  background-color: var(--color-accent-tile);
+  background-image: var(--accent-gradient);
+}
 @utility soft-inset {
   background-color: var(--color-inset);
   box-shadow: var(--shadow-inset-sm);
@@ -246,6 +261,7 @@
      Colour tokens are re-pointed inside it so charts, tables and links follow. */
   .tile-accent {
     background-color: var(--color-accent-tile);
+    background-image: var(--accent-gradient);
     border-color: rgb(255 255 255 / 0.18);
     box-shadow: var(--shadow-accent);
     --color-fg: #ffffff;
@@ -256,14 +272,14 @@
     --color-primary: #ffffff;
     --color-primary-hover: #ffffff;
     --color-primary-soft: rgb(255 255 255 / 0.14);
-    --color-chart-1: #b4ccff;
+    --color-chart-1: #c6d8ff;
     --color-ring: #ffffff;
     --color-success: #a6f0c8;
     --color-danger: #ffd0ca;
     --color-surface-3: rgb(255 255 255 / 0.2);
     --color-inset: rgb(8 30 90 / 0.35);
     --neu-light: rgb(255 255 255 / 0.12);
-    --neu-dark: rgb(5 20 70 / 0.45);
+    --neu-dark: rgb(8 22 60 / 0.45);
     color: var(--color-fg);
   }
   /* Icon chip in a tile header: an icon in a small inset circle */
@@ -298,11 +314,11 @@
     @apply pb-1;
   }
   .h-section {
-    @apply font-serif text-[19px] leading-tight font-semibold tracking-[-0.005em] text-fg;
+    @apply font-serif text-[20px] leading-[1.15] font-semibold tracking-[-0.005em] text-fg;
   }
   /* Column and figure labels: small, uppercase, lightly tracked, because staff scan them across wide tables. */
   .eyebrow {
-    @apply text-[11px] leading-4 font-semibold tracking-[0.06em] text-muted uppercase;
+    @apply text-[12px] leading-4 font-semibold tracking-[0.07em] text-muted uppercase;
   }
 
   /* Figure row (StatRow): a row of small raised tiles, one per figure. 1 column below 420px, 2 up to lg, then one row. */
@@ -367,7 +383,7 @@
     @apply border-transparent bg-transparent font-medium text-muted hover:text-fg hover:shadow-[var(--shadow-raise-sm)] active:shadow-[var(--shadow-inset-sm)];
   }
   .btn-sm {
-    @apply min-h-11 px-3 text-sm md:min-h-8 md:px-2.5 md:text-[13px];
+    @apply min-h-11 px-3 text-sm md:min-h-8 md:px-2.5 md:text-[14px];
   }
   .btn-icon {
     @apply min-w-11 px-0 md:min-w-9;
@@ -391,14 +407,14 @@
     @apply inline-flex min-w-max items-stretch gap-1 rounded-md border border-border-strong bg-surface p-1 shadow-[var(--shadow-raise-sm)];
   }
   .seg-item {
-    @apply inline-flex h-full min-h-11 items-center gap-2 rounded-[9px] px-3.5 text-[13px] font-medium whitespace-nowrap text-neutral-strong transition-shadow duration-150 hover:text-fg md:min-h-8 md:px-3;
+    @apply inline-flex h-full min-h-11 items-center gap-2 rounded-[9px] px-3.5 text-[14px] font-medium whitespace-nowrap text-neutral-strong transition-shadow duration-150 hover:text-fg md:min-h-8 md:px-3;
   }
   .seg-item[aria-current="page"],
   .seg-item[aria-pressed="true"] {
     @apply soft-inset font-semibold text-primary hover:text-primary;
   }
   .seg-count {
-    @apply text-[12px] font-semibold tabular-nums text-muted;
+    @apply text-[13px] font-semibold tabular-nums text-muted;
   }
   .seg-item[aria-current="page"] .seg-count,
   .seg-item[aria-pressed="true"] .seg-count {
@@ -416,7 +432,7 @@
     @apply text-muted;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-semibold text-fg;
+    @apply mb-1.5 block text-[14px] font-semibold text-fg;
   }
   .hint {
     @apply mt-1.5 text-xs text-muted;
@@ -430,7 +446,7 @@
     font-variant-numeric: tabular-nums;
   }
   .table thead th {
-    @apply border-b border-rule bg-transparent px-3 pt-2.5 pb-2 text-[11px] leading-4 font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase;
+    @apply border-b border-rule bg-transparent px-3 pt-2.5 pb-2 text-[12px] leading-4 font-semibold tracking-[0.07em] whitespace-nowrap text-muted uppercase;
   }
   .table td {
     @apply border-b border-border px-3 py-2.5 align-top;
@@ -494,7 +510,7 @@
 
   /* Marketplace identifiers (order no., SKU, resi, shop ID) always read as code */
   .code {
-    @apply font-mono text-[12.5px];
+    @apply font-mono text-[13px];
   }
 
   /* Status and tag labels: square-cornered, tinted, always with text */
@@ -582,6 +598,7 @@
   .soft-inset,
   .chip,
   .tile-accent,
+  .accent-gradient,
   .card,
   .tile,
   .stat-row > * {
