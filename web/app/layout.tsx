@@ -24,6 +24,9 @@ const atkinsonMono = Atkinson_Hyperlegible_Mono({
 export const metadata: Metadata = {
   title: "Drack Omni: Shopee, TikTok Shop & Tokopedia",
   description: "ERP omnichannel: pesanan, stok, produk & laporan untuk Shopee, TikTok Shop dan Tokopedia dalam satu dashboard.",
+  applicationName: "Drack Omni",
+  authors: [{ name: "PT Dracks Thing Indonesia" }],
+  publisher: "PT Dracks Thing Indonesia",
 };
 
 export const viewport: Viewport = {

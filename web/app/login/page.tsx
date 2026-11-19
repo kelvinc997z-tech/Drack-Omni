@@ -62,6 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-4 px-1 text-sm text-muted">
             <Link href="/" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">Kembali ke beranda</Link>
           </p>
+          <p className="mt-2 px-1 text-xs text-muted">© {new Date().getFullYear()} PT Dracks Thing Indonesia</p>
         </div>
       </div>
     </main>
