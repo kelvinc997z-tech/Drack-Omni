@@ -356,7 +356,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:flex-row md:items-center md:justify-between md:px-6">
           <div>
             <LandingBrand subtitle={false} />
-            <p className="mt-1 text-xs text-muted">© {year} PT Dracks Thing Indonesia. Drack Omni adalah ERP omnichannel untuk seller Shopee, TikTok Shop, dan Tokopedia.</p>
+            <p className="mt-1 text-xs text-muted">© {year} PT Drack Things Indonesia. Drack Omni adalah ERP omnichannel untuk seller Shopee, TikTok Shop, dan Tokopedia.</p>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <nav aria-label="Tautan footer">
