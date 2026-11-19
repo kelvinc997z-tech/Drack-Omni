@@ -638,3 +638,222 @@
     opacity: 0.55;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Landing hero board (components/landing/board.tsx): soft-UI hardware. */
+@layer components {
+  .board {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-soft-line);
+    box-shadow: var(--shadow-raise);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgb(15 29 51 / 0.07) 1px, transparent 0);
+    background-size: 18px 18px;
+  }
+  /* Recessed bay the modules sit in (phones and tablets) */
+  .board-bay {
+    background-color: var(--color-inset);
+    box-shadow: var(--shadow-inset-sm);
+  }
+  /* Silkscreen and small labels: mono, uppercase */
+  .board-mono {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .board-led {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-border);
+  }
+  .board-screw {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background:
+      linear-gradient(45deg, transparent 44%, var(--color-border-strong) 44%, var(--color-border-strong) 56%, transparent 56%),
+      var(--color-inset);
+    box-shadow: var(--shadow-inset-sm);
+  }
+  /* Small dark display on modules and the chip readout */
+  .board-display,
+  .board-readout {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+    background: #12203a;
+    color: #b8cfff;
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: inset 2px 2px 5px rgb(0 0 0 / 0.45), inset -1px -1px 2px rgb(255 255 255 / 0.08);
+  }
+  .board-display {
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  @media (min-width: 40rem) {
+    .board-display {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+  }
+  .board-readout {
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .board-readout-text {
+    animation: readout-in 260ms var(--ease-out);
+  }
+  .board-pins {
+    background: repeating-linear-gradient(90deg, var(--color-border-strong) 0 2px, transparent 2px 7px);
+    opacity: 0.45;
+    border-radius: 1px;
+  }
+  .board-vents {
+    width: 140px;
+    height: 18px;
+    background: repeating-linear-gradient(90deg, var(--color-inset) 0 8px, transparent 8px 14px);
+    border-radius: 4px;
+    box-shadow: var(--shadow-inset-sm);
+  }
+  /* Traces: a groove with a thin wire in it, packets in the working blue */
+  .board-traces {
+    overflow: visible;
+  }
+  .board-groove {
+    fill: none;
+    stroke: var(--color-surface-3);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .board-wire {
+    fill: none;
+    stroke: var(--color-border-strong);
+    stroke-opacity: 0.55;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .board-node {
+    fill: var(--color-surface);
+    stroke: var(--color-border-strong);
+    stroke-width: 1.5;
+  }
+  .board-packet {
+    fill: var(--color-primary);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+  }
+  /* Vertical connector between stacked parts (below lg) */
+  .board-vconn {
+    position: relative;
+    width: 6px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--color-surface-3);
+    box-shadow: var(--shadow-inset-sm);
+  }
+  .board-vpacket {
+    position: absolute;
+    left: -1px;
+    top: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-primary);
+    opacity: 0;
+  }
+  [data-live="true"] .board-vpacket {
+    animation: vpacket 1.6s linear infinite;
+  }
+  /* The chip: raised plate with a ring, a step above every other module */
+  .board-chip {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-soft-line);
+    box-shadow:
+      0 0 0 6px var(--color-surface),
+      0 0 0 7px var(--color-border),
+      var(--shadow-raise),
+      14px 18px 36px -12px var(--neu-dark);
+  }
+  .board-slot {
+    background: #12203a;
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.7);
+  }
+  /* Paper label: prints out of the slot once on load; with reduced motion it is simply there */
+  .board-label {
+    /* Paper stays white in dark mode too, so its button uses the light-theme blue */
+    --color-primary: #1e4fc2;
+    --color-primary-hover: #17357a;
+    --color-on-primary: #ffffff;
+    --color-ring: #1e4fc2;
+    background: #ffffff;
+    box-shadow: 0 10px 20px -10px rgb(15 29 51 / 0.35);
+    animation: label-print 1.1s 0.5s var(--ease-out) both;
+  }
+  .board-barcode {
+    background: repeating-linear-gradient(
+      90deg,
+      #0f1d33 0 2px,
+      transparent 2px 4px,
+      #0f1d33 4px 5px,
+      transparent 5px 8px,
+      #0f1d33 8px 11px,
+      transparent 11px 12px
+    );
+  }
+}
+
+@keyframes label-print {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes vpacket {
+  0% {
+    top: -4px;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 32px;
+    opacity: 0;
+  }
+}
+@keyframes readout-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-packet,
+  .board-vpacket {
+    display: none;
+  }
+  .board-label {
+    animation: none;
+  }
+}
+@media print {
+  .board-label {
+    animation: none;
+  }
+}

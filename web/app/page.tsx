@@ -1,14 +1,33 @@
-import { ChartColumn, ChevronDown, Link2, ListChecks, LogIn, Printer, RefreshCw } from "lucide-react";
+import {
+  ChartColumn,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  FileSpreadsheet,
+  Link2,
+  LogIn,
+  PackageCheck,
+  Plug,
+  Printer,
+  RefreshCw,
+  ScanBarcode,
+  ShoppingBasket,
+  Undo2,
+  Users,
+  Warehouse,
+} from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LandingBrand } from "@/components/landing/brand";
-import { MappingMock, MockCaption, OversellMock, PickingMock, StatusFlowMock, StockSyncMock } from "@/components/landing/mocks";
+import { Chip as BoardChip, HeroBoard, PrintedLabel } from "@/components/landing/board";
+import { ChannelMarks, MappingVignette, OrdersVignette, ProfitVignette, StockVignette, SyncCard } from "@/components/landing/vignettes";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const TITLE = "Drack Omni: pesanan dan stok Shopee, TikTok Shop & Tokopedia dalam satu dashboard";
+const TITLE = "Drack Omni: back office untuk seller Shopee, TikTok Shop & Tokopedia";
 const DESCRIPTION =
-  "ERP omnichannel untuk seller marketplace Indonesia. Pesanan dari semua toko dalam satu antrean, stok multi-gudang yang tersinkron otomatis ke setiap listing, label pengiriman, picking list, dan laporan laba per toko.";
+  "Satu back office untuk pesanan, stok multi-gudang, packing, kasir, dan laporan laba dari Shopee, TikTok Shop, dan Tokopedia. Stok dihitung dari gudang yang sama dan dikirim ke setiap listing.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://drack.online"),
@@ -22,13 +41,14 @@ export const metadata: Metadata = {
     locale: "id_ID",
     title: TITLE,
     description: DESCRIPTION,
+    images: [{ url: "/landing/dashboard.webp", width: 2160, height: 1350, alt: "Dashboard Drack Omni dalam mode demo" }],
   },
-  twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/landing/dashboard.webp"] },
 };
 
 const NAV = [
   { href: "#fitur", label: "Fitur" },
-  { href: "#cara-kerja", label: "Penyiapan" },
+  { href: "#cara-kerja", label: "Cara kerja" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -41,97 +61,233 @@ function LoginButton({ className = "" }: { className?: string }) {
   );
 }
 
-function SectionHeading({ id, title, lead }: { id?: string; title: ReactNode; lead?: ReactNode }) {
+function Chip({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className="max-w-2xl">
-      <h2 id={id} className="scroll-mt-24 font-serif text-[26px] leading-tight font-semibold tracking-[-0.01em] sm:text-[32px]">
+    <span aria-hidden className={`chip [&>svg]:size-[18px] ${className}`}>
+      {children}
+    </span>
+  );
+}
+
+function SectionHeading({ id, eyebrow, title, lead, center = false }: { id: string; eyebrow: string; title: ReactNode; lead?: ReactNode; center?: boolean }) {
+  return (
+    <div className={`max-w-2xl ${center ? "mx-auto text-center" : ""}`}>
+      <p className="board-mono font-semibold text-primary">{eyebrow}</p>
+      <h2 id={id} className="mt-2 scroll-mt-24 text-[30px] leading-[1.1] font-bold tracking-[-0.015em] text-fg sm:text-[38px]">
         {title}
       </h2>
-      {lead && <p className="mt-3 text-base leading-relaxed text-muted">{lead}</p>}
+      {lead && <p className="mt-4 text-[17px] leading-relaxed text-muted">{lead}</p>}
     </div>
   );
 }
 
-function FeatureText({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
-  return (
-    <div>
-      <div className="flex items-center gap-3">
-        {icon && (
-          <span aria-hidden className="chip [&>svg]:size-[18px]">
-            {icon}
-          </span>
-        )}
-        <h3 className="font-serif text-xl leading-snug font-semibold tracking-[-0.005em]">{title}</h3>
-      </div>
-      <div className="mt-2.5 space-y-3 text-[15px] leading-relaxed text-muted">{children}</div>
-    </div>
-  );
-}
-
-/** Real screenshot of the app in demo mode, in a raised soft frame with a hairline around the image. */
-function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
+/** Real screenshot of the app in demo mode, in a raised soft frame with an inset bezel. */
+function Shot({ src, alt, width = 2160, height = 1350, priority = false, sizes = "(min-width: 1024px) 640px, 100vw" }: { src: string; alt: string; width?: number; height?: number; priority?: boolean; sizes?: string }) {
   return (
     <div className="soft rounded-xl p-2 sm:p-3">
       <div className="overflow-hidden rounded-[14px] border border-border-strong/40 bg-white shadow-[var(--shadow-inset-sm)]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- static file, no optimizer on Workers */}
-      <img src={src} alt={alt} width={1440} height={900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="block h-auto w-full" />
+        <Image
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          sizes={sizes}
+          priority={priority}
+          loading={priority ? undefined : "lazy"}
+          // Static files: Cloudflare Workers has no image optimizer, the WebP files are already sized.
+          unoptimized
+          className="block h-auto w-full"
+        />
       </div>
     </div>
   );
 }
 
+/** Section divider drawn like a board trace: a groove with nodes. Decorative. */
+function TraceDivider() {
+  return (
+    <div aria-hidden className="mx-auto mb-16 flex max-w-6xl items-center gap-3 px-4 md:mb-24 md:px-6">
+      <span className="board-led bg-primary" />
+      <span className="board-vconn h-1.5! w-auto! flex-1" />
+      <span className="board-mono text-muted">DO-1</span>
+      <span className="board-vconn h-1.5! w-auto! flex-1" />
+      <span className="board-led bg-primary" />
+    </div>
+  );
+}
+
+type Feature = { icon: ReactNode; title: string; body: ReactNode; span: string; extra?: ReactNode; accent?: boolean };
+
+const FEATURES: Feature[] = [
+  {
+    icon: <ClipboardList />,
+    title: "Pesanan semua toko, satu antrean",
+    body: "Pesanan Shopee, TikTok Shop, Tokopedia, dan pesanan manual (WhatsApp, Instagram) masuk ke satu daftar dengan tab per status. Centang beberapa, lalu atur pengiriman, serahkan ke kurir, atau batalkan sekaligus.",
+    span: "md:col-span-6 lg:col-span-7",
+    extra: <OrdersVignette />,
+  },
+  {
+    icon: <RefreshCw />,
+    title: "Stok yang dikirim ke listing selalu dihitung ulang",
+    body: "Tersedia = fisik dikurangi dipesan, dijumlah dari semua gudang. Buffer persen menyisakan cadangan, dan angka barunya dikirim ke setiap listing yang terhubung.",
+    span: "md:col-span-6 lg:col-span-5",
+    extra: <StockVignette />,
+  },
+  {
+    icon: <Printer />,
+    title: "Label, picking list, scan packing",
+    body: "Cetak label dan invoice A4/A5, picking list per gudang dan rak, wave picking untuk banyak pesanan, dan scan barcode per barang sebelum paket ditutup.",
+    span: "md:col-span-3 lg:col-span-4",
+  },
+  {
+    icon: <Warehouse />,
+    title: "Multi-gudang, rak, stock opname",
+    body: "Stok per gudang dan lokasi rak, transfer antar gudang, penyesuaian dengan catatan, dan opname dengan scan. Semua tercatat di log mutasi.",
+    span: "md:col-span-3 lg:col-span-4",
+  },
+  {
+    icon: <Undo2 />,
+    title: "Retur",
+    body: "Ajukan retur dari pesanan, terima barang di gudang, lalu putuskan: barang layak jual kembali ke stok, refund tercatat di laba rugi.",
+    span: "md:col-span-3 lg:col-span-4",
+  },
+  {
+    icon: <Link2 />,
+    title: "Master SKU, varian, bundle, mapping",
+    body: "Satu SKU induk untuk banyak listing di banyak toko. Varian ukuran dan warna, bundle yang memotong stok komponennya, dan tanda merah untuk listing yang belum dipetakan.",
+    span: "md:col-span-3 lg:col-span-4",
+    extra: <MappingVignette />,
+  },
+  {
+    icon: <ShoppingBasket />,
+    title: "Purchase order, saran restock, pemasok",
+    body: "Saran restock dari penjualan dan stok tersisa, PO ke pemasok, dan penerimaan barang yang langsung menambah stok gudang.",
+    span: "md:col-span-3 lg:col-span-4",
+  },
+  {
+    icon: <ScanBarcode />,
+    title: "Kasir (POS) untuk toko fisik",
+    body: "Scan atau cari SKU, pilih tunai, QRIS, transfer, atau kartu, lalu cetak struk 58 atau 80 mm. Stok outlet langsung terpotong dan listing ikut disinkronkan.",
+    span: "md:col-span-3 lg:col-span-4",
+  },
+  {
+    icon: <ChartColumn />,
+    title: "Laporan laba, pencairan, pengeluaran",
+    body: "Omzet, HPP, biaya marketplace, dan laba per toko dan per produk. Cocokkan dana yang dicairkan marketplace dengan perhitungan per pesanan, catat pengeluaran, dan lihat laba rugi per bulan.",
+    span: "md:col-span-6 lg:col-span-6",
+    extra: <ProfitVignette />,
+    accent: true,
+  },
+  {
+    icon: <Users />,
+    title: "Peran pengguna",
+    body: "Owner, Admin, Gudang, dan CS. Setiap peran hanya melihat menu yang boleh dibukanya, dan server memeriksa izin yang sama.",
+    span: "md:col-span-3 lg:col-span-3",
+  },
+  {
+    icon: <FileSpreadsheet />,
+    title: "Export CSV",
+    body: "Laporan penjualan, laba rugi, dan pencairan bisa diunduh ke CSV untuk Excel atau Google Sheets.",
+    span: "md:col-span-3 lg:col-span-3",
+  },
+];
+
+type Dive = { id: string; icon: ReactNode; eyebrow: string; title: string; body: string; facts: string[]; src: string; alt: string; height?: number };
+
+const DIVES: Dive[] = [
+  {
+    id: "alur-pesanan",
+    icon: <PackageCheck />,
+    eyebrow: "Pesanan",
+    title: "Dari pesanan masuk sampai diserahkan ke kurir",
+    body: "Tarik pesanan dari semua toko, pilih gudang, atur pengiriman, cetak label, lalu tandai diserahkan. Stok fisik berkurang saat paket keluar.",
+    facts: ["Tab status dengan jumlah: Belum Bayar, Perlu Diproses, Siap Kirim, Dalam Pengiriman", "Aksi massal untuk banyak pesanan sekaligus", "Cari dengan nomor pesanan, resi, nama pembeli, atau SKU"],
+    src: "/landing/pesanan.webp",
+    alt: "Halaman Pesanan Drack Omni dalam mode demo: tab status dengan jumlah, filter toko, dan daftar pesanan Shopee, TikTok Shop dan manual berstatus Perlu Diproses.",
+  },
+  {
+    id: "alur-stok",
+    icon: <RefreshCw />,
+    eyebrow: "Stok",
+    title: "Stok yang tetap benar di semua toko",
+    body: "Drack Omni memegang stok gudang sebagai sumber angka. Marketplace hanya menerima hasilnya, jadi unit terakhir tidak terjual dua kali.",
+    facts: ["Fisik, dipesan, dan tersedia per gudang dan per SKU", "Buffer persen untuk pesanan yang masuk hampir bersamaan", "Dikirim otomatis setelah pesanan dibayar, dikirim, dibatalkan, atau stok diubah"],
+    src: "/landing/stok.webp",
+    alt: "Halaman Stok & Gudang dalam mode demo: total unit, nilai persediaan, unit dipesan, dan tabel stok per SKU per gudang.",
+  },
+  {
+    id: "alur-gudang",
+    icon: <ScanBarcode />,
+    eyebrow: "Gudang",
+    title: "Pekerjaan gudang yang bisa dicek",
+    body: "Wave picking mengumpulkan beberapa pesanan dalam satu pick list yang diurutkan menurut lokasi rak. Scan packing memastikan isi paket sesuai pesanan.",
+    facts: ["Pick list diurut menurut rak, lalu SKU", "Satu scan, satu unit; paket lengkap langsung ditandai dipacking", "Stock opname dengan scan, selisih masuk log mutasi"],
+    src: "/landing/wave.webp",
+    alt: "Detail wave picking dalam mode demo: pick list Gudang Utama diurut menurut rak dengan SKU dan jumlah, dan daftar pesanan di wave.",
+    height: 900,
+  },
+  {
+    id: "alur-laba",
+    icon: <ChartColumn />,
+    eyebrow: "Keuangan",
+    title: "Laba per toko dan per produk, bukan hanya omzet",
+    body: "Laba rugi memotong HPP, biaya marketplace, selisih pencairan, refund retur, dan pengeluaran. Owner melihat toko mana yang benar-benar menghasilkan.",
+    facts: ["Laba rugi per toko dan per bulan", "Pencairan dicocokkan dengan perhitungan per pesanan, selisih ditandai", "Pengeluaran dicatat per bulan dan per toko"],
+    src: "/landing/laba.webp",
+    alt: "Halaman Laba rugi dalam mode demo: omzet, laba kotor, pengeluaran dan laba bersih, grafik laba bersih per bulan, dan tabel laba rugi per toko.",
+  },
+];
+
+const ROLES_TEAM: { role: string; does: string; sees: string }[] = [
+  { role: "Owner", does: "Melihat laba per toko, mencocokkan pencairan, mengelola pengguna.", sees: "Semua menu" },
+  { role: "Admin", does: "Memproses pesanan, menghubungkan toko, mengatur katalog dan stok.", sees: "Semua kecuali kelola pengguna" },
+  { role: "Gudang", does: "Picking, scan packing, opname, menerima retur dan barang masuk.", sees: "Pesanan, stok, packing, retur" },
+  { role: "CS", does: "Menjawab pembeli dengan status pesanan, mencatat retur, melayani kasir.", sees: "Lihat pesanan, retur, stok, kasir" },
+];
+
 const STEPS: { title: string; body: string }[] = [
-  {
-    title: "Hubungkan toko",
-    body: "Masuk ke seller center lewat halaman otorisasi resmi marketplace, lalu izinkan Drack Omni membaca pesanan dan mengubah stok. Satu marketplace bisa punya lebih dari satu toko.",
-  },
-  {
-    title: "Petakan listing ke master SKU",
-    body: "Setiap listing dihubungkan ke satu SKU di katalog Anda. Listing yang belum dipetakan ditandai merah dan tidak ikut sinkron stok sampai dipetakan.",
-  },
-  {
-    title: "Isi stok gudang dan buffer",
-    body: "Masukkan stok awal per gudang, lalu tentukan berapa persen stok tersedia yang dikirim ke marketplace.",
-  },
-  {
-    title: "Proses pesanan harian",
-    body: "Tarik pesanan, pilih gudang, atur pengiriman, cetak label dan picking list. Stok fisik berkurang saat paket diserahkan ke kurir.",
-  },
+  { title: "Sambungkan toko", body: "Masuk ke seller center lewat halaman otorisasi resmi marketplace dan izinkan Drack Omni membaca pesanan dan mengubah stok." },
+  { title: "Petakan listing ke SKU", body: "Hubungkan setiap listing ke satu SKU di katalog. Listing yang belum dipetakan ditandai dan tidak ikut sinkron." },
+  { title: "Atur stok dan buffer", body: "Isi stok awal per gudang dan rak, lalu tentukan berapa persen stok tersedia yang dikirim ke marketplace." },
+  { title: "Proses pesanan harian", body: "Tarik pesanan, atur pengiriman, cetak label dan picking list. Yang tersisa setiap hari hanya langkah ini." },
 ];
 
 const FAQ: { q: string; a: ReactNode }[] = [
   {
     q: "Marketplace apa saja yang didukung?",
-    a: (
-      <>
-        Shopee, TikTok Shop, dan Tokopedia. Shopee terhubung lewat Shopee Open Platform. TikTok Shop dan Tokopedia terhubung lewat TikTok Shop Partner Center, karena toko Tokopedia
-        sekarang dikelola lewat sistem TikTok Shop. Lazada, Blibli, dan marketplace lain belum didukung.
-      </>
-    ),
+    a: "Shopee, TikTok Shop, dan Tokopedia. Shopee terhubung lewat Shopee Open Platform. TikTok Shop dan Tokopedia terhubung lewat TikTok Shop Partner Center, karena toko Tokopedia sekarang dikelola lewat sistem TikTok Shop. Lazada, Blibli, dan marketplace lain belum didukung. Pesanan dari WhatsApp, Instagram, atau toko fisik dicatat sebagai pesanan manual atau lewat kasir.",
   },
   {
     q: "Apakah saya harus memberikan password seller center?",
-    a: "Tidak. Anda masuk sendiri di halaman otorisasi milik marketplace, lalu marketplace memberi Drack Omni akses ke toko tersebut. Password seller center tidak pernah diketik di Drack Omni.",
+    a: "Tidak. Anda menghubungkan toko sendiri di halaman otorisasi milik marketplace, lalu marketplace memberi Drack Omni akses lewat API resmi. Password seller center tidak pernah diketik di Drack Omni.",
   },
   {
     q: "Kapan stok di marketplace berubah?",
-    a: "Setiap kali ada pesanan dibayar, pesanan dikirim, pesanan dibatalkan, atau stok gudang disesuaikan. Drack Omni menghitung ulang stok tersedia untuk SKU itu dan mengirimnya ke semua listing yang terhubung. Sinkron otomatis bisa dimatikan per toko kalau Anda ingin mengatur stok satu toko secara manual.",
+    a: "Setiap kali ada pesanan dibayar, dikirim, atau dibatalkan, dan setiap kali stok gudang disesuaikan. Drack Omni menghitung ulang stok tersedia untuk SKU itu dan mengirimnya ke semua listing yang terhubung. Sinkron otomatis bisa dimatikan per toko.",
   },
   {
     q: "Apa gunanya buffer stok?",
-    a: "Buffer menyisakan sebagian stok agar tidak dijual dobel saat beberapa pesanan masuk hampir bersamaan dari marketplace yang berbeda. Dengan buffer 90%, stok tersedia 34 dikirim sebagai 30 ke setiap listing. Kalau Anda tidak butuh cadangan, atur ke 100%.",
+    a: "Buffer menyisakan sebagian stok agar tidak terjual dobel saat beberapa pesanan masuk hampir bersamaan dari marketplace yang berbeda. Dengan buffer 90%, stok tersedia 34 dikirim sebagai 30 ke setiap listing. Kalau tidak butuh cadangan, atur ke 100%.",
+  },
+  {
+    q: "Apakah bisa dipakai untuk toko fisik?",
+    a: "Bisa. Kasir (POS) memakai stok gudang atau outlet yang sama, mendukung tunai, QRIS, transfer, dan kartu, dan mencetak struk 58 atau 80 mm. Stok yang terjual di kasir ikut dikirim ke listing marketplace.",
+  },
+  {
+    q: "Bisakah setiap anggota tim punya akses berbeda?",
+    a: "Bisa. Ada empat peran: Owner, Admin, Gudang, dan CS. Gudang tidak melihat keuangan, CS tidak bisa mengubah stok. Owner membuat dan menonaktifkan akun di halaman Pengguna.",
   },
   {
     q: "Bagaimana password dan sesi login disimpan?",
-    a: "Halaman aplikasi hanya bisa dibuka setelah login. Password akun Drack Omni disimpan dalam bentuk hash (scrypt), bukan teks asli, dan sesi login ditandatangani agar tidak bisa dipalsukan. Akses ke toko memakai izin resmi marketplace, bukan password seller center.",
+    a: "Halaman aplikasi hanya bisa dibuka setelah login. Password akun Drack Omni disimpan sebagai hash (scrypt), bukan teks asli, dan sesi login ditandatangani agar tidak bisa dipalsukan.",
   },
   {
-    q: "Bisakah saya mencoba dulu?",
+    q: "Bagaimana cara mulai memakai Drack Omni?",
     a: "Pendaftaran mandiri belum dibuka. Akun dibuat oleh pengelola Drack Omni untuk setiap seller. Kalau Anda sudah punya akun, masuk lewat tombol Masuk di halaman ini.",
   },
   {
     q: "Bisakah data dibawa keluar?",
-    a: "Bisa. Laporan penjualan per toko dan per produk bisa diekspor ke CSV untuk dibuka di Excel atau Google Sheets.",
+    a: "Bisa. Laporan penjualan per toko dan per produk, laba rugi, dan pencairan bisa diekspor ke CSV untuk Excel atau Google Sheets.",
   },
 ];
 
@@ -162,172 +318,160 @@ export default function LandingPage() {
       </header>
 
       <main id="konten">
-        {/* Hero: value proposition left-aligned, the real order screen underneath as the proof. */}
-        <section aria-labelledby="hero-title" className="overflow-hidden">
-          <div className="mx-auto max-w-6xl px-4 pt-12 pb-14 md:px-6 md:pt-20 md:pb-20">
-            <div className="max-w-3xl">
-              <h1 id="hero-title" className="font-serif text-[34px] leading-[1.06] font-bold tracking-[-0.02em] sm:text-[46px] lg:text-[56px]">
-                Semua pesanan Shopee, TikTok Shop, dan Tokopedia dalam satu antrean. Stoknya ikut benar.
-              </h1>
-              <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">
-                Drack Omni menarik pesanan dari semua toko Anda, mengambil stok dari gudang yang sama, lalu mengirim angka stok terbaru ke setiap listing. Admin cukup membuka satu
-                halaman untuk atur pengiriman, cetak label, dan picking list.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <LoginButton className="min-h-12 px-5 text-[15px] md:min-h-11 md:px-5" />
-                <a href="#fitur" className="btn min-h-12 px-5 text-[15px] md:min-h-11 md:px-5">
-                  Lihat cara kerjanya
-                </a>
-              </div>
-            </div>
-
-            <figure className="mt-12 md:mt-16">
-              <Screenshot priority src="/landing/pesanan.png" alt="Halaman Pesanan Drack Omni dengan data demo: tab status dengan jumlah pesanan, filter toko, dan tabel pesanan Shopee, TikTok Shop dan pesanan manual berstatus Perlu Diproses." />
-              <MockCaption>Halaman Pesanan, tab Perlu Diproses. Tangkapan layar aplikasi dalam mode demo, berisi data contoh.</MockCaption>
-            </figure>
-          </div>
-        </section>
-
-        {/* Problem: told through one SKU, the last unit, sold on one channel and still live on two. */}
-        <section aria-labelledby="masalah" className="mx-auto max-w-6xl px-4 md:px-6">
-          <div className="tile grid grid-cols-1 gap-10 px-5 py-10 md:p-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:p-12">
-            <div>
-              <SectionHeading id="masalah" title="Tiga seller center, satu gudang" />
-              <div className="mt-6 space-y-5 text-[15px] leading-relaxed text-muted">
-                <p>
-                  <strong className="font-semibold text-fg">Pesanan tersebar di tiga tempat.</strong> Untuk tahu apa yang harus dikirim hari ini, admin membuka Shopee Seller
-                  Centre, TikTok Shop Seller Center, dan Tokopedia Seller satu per satu, lalu menyalin daftarnya.
-                </p>
-                <p>
-                  <strong className="font-semibold text-fg">Stok diubah dengan tangan.</strong> Kaos terjual di TikTok Shop, tapi stok di Shopee dan Tokopedia tetap angka lama
-                  sampai ada yang sempat mengubahnya.
-                </p>
-                <p>
-                  <strong className="font-semibold text-fg">Oversell berakhir dengan pembatalan.</strong> Pembeli sudah membayar barang yang ternyata habis. Pesanan dibatalkan oleh
-                  penjual dan tercatat di performa toko.
-                </p>
-              </div>
-            </div>
-            <figure className="lg:pt-2">
-              <OversellMock />
-              <MockCaption>Unit terakhir terjual di TikTok Shop, tapi listing di Shopee dan Tokopedia masih menampilkan stok 1.</MockCaption>
-            </figure>
-          </div>
-        </section>
-
-        {/* Features: stock sync is the flagship (full split), the rest get their own visual at smaller size. */}
-        <section aria-labelledby="fitur">
-          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
-            <SectionHeading
-              id="fitur"
-              title="Satu angka stok untuk semua toko"
-              lead="Drack Omni memegang stok di gudang Anda sebagai sumber angka. Marketplace hanya menerima hasilnya."
+        {/* Hero: the board. Channels feed the Drack Omni chip; operations come out the other side,
+            and a shipping label with the call to action prints out of the slot. */}
+        <section aria-labelledby="hero-title" className="overflow-hidden px-4 pt-8 pb-14 md:px-6 md:pt-12 md:pb-20">
+          <HeroBoard>
+            <BoardChip
+              title={<>Tiga marketplace, satu back office.</>}
+              lead="Pesanan Shopee, TikTok Shop, dan Tokopedia masuk ke satu antrean. Stok dihitung dari gudang yang sama dan dikirim ke setiap listing. Packing, kasir, dan laporan laba ada di tempat yang sama."
             />
+            <PrintedLabel />
+          </HeroBoard>
+        </section>
 
-            {/* Bento: the flagship feature spans the full width, the rest sit in tiles sized by weight */}
-            <div className="bento mt-12">
-            <div className="tile grid grid-cols-1 items-start gap-8 md:col-span-6 md:p-8 lg:col-span-12 lg:grid-cols-2 lg:gap-14 lg:p-10">
-              <FeatureText title="Sinkron stok otomatis ke semua listing" icon={<RefreshCw />}>
-                <p>
-                  Setiap pesanan dibayar, dikirim, atau dibatalkan, dan setiap kali stok gudang diubah, Drack Omni menghitung ulang stok tersedia lalu mengirimnya ke semua listing
-                  yang terhubung ke SKU tersebut.
+        {/* Product: the real dashboard with the stock card layered on it. */}
+        <section aria-labelledby="produk" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <SectionHeading
+            id="produk"
+            eyebrow="Tampilan aplikasi"
+            title="Dashboard yang dibuka tim setiap pagi"
+            lead="Omzet harian, antrian kerja, dan angka 30 hari dalam satu layar. Angka yang tampil berasal dari pesanan di Drack Omni, bukan input manual."
+          />
+          <figure className="relative mt-12">
+            <Shot
+              src="/landing/dashboard.webp"
+              sizes="(min-width: 1152px) 1104px, 100vw"
+              alt="Dashboard Drack Omni dalam mode demo: grafik omzet harian 30 hari, antrian kerja dengan jumlah pesanan perlu diproses dan siap kirim, dan angka omzet, laba kotor dan pesanan."
+            />
+            <div className="mt-6 flex justify-center lg:absolute lg:-bottom-10 lg:-left-6 lg:mt-0 xl:-left-12">
+              <SyncCard />
+            </div>
+            <figcaption className="mt-4 text-center text-xs text-muted lg:mt-14">Tangkapan layar aplikasi dalam mode demo, berisi data contoh.</figcaption>
+          </figure>
+        </section>
+
+        {/* Features: every module as a bento tile, sized by how often it is used. */}
+        <section aria-labelledby="fitur" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <SectionHeading
+            id="fitur"
+            eyebrow="Fitur"
+            title="Semua yang dikerjakan tim seller setiap hari"
+            lead="Dari pesanan masuk sampai laba per toko. Setiap modul memakai data yang sama, jadi angka stok, pesanan, dan laporan tidak perlu disalin antar file."
+          />
+          <div className="bento mt-12">
+            {FEATURES.map((f, i) => (
+              <article key={f.title} className={`tile flex flex-col gap-4 ${f.accent ? "tile-accent" : ""} ${f.span}`}>
+                <div aria-hidden className="-mb-1 flex items-center justify-between">
+                  <span className="board-mono text-muted">MOD-{String(i + 1).padStart(2, "0")}</span>
+                  <span className="board-led bg-primary" />
+                </div>
+                <div className="flex items-center gap-3">
+                  <Chip>{f.icon}</Chip>
+                  <h3 className="text-[19px] leading-snug font-semibold text-fg">{f.title}</h3>
+                </div>
+                <p className="text-[15px] leading-relaxed text-muted">{f.body}</p>
+                {f.extra && <div className="mt-auto">{f.extra}</div>}
+              </article>
+            ))}
+            <article className="tile flex flex-col gap-4 md:col-span-6 md:flex-row md:items-center lg:col-span-12">
+              <Chip>
+                <Plug />
+              </Chip>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[19px] leading-snug font-semibold text-fg">Terhubung lewat API resmi marketplace</h3>
+                <p className="mt-1 text-[15px] leading-relaxed text-muted">
+                  Shopee lewat Shopee Open Platform, TikTok Shop dan Tokopedia lewat TikTok Shop Partner Center. Seller menghubungkan tokonya sendiri di halaman otorisasi marketplace; Drack Omni tidak
+                  meminta password seller center.
                 </p>
-                <p>Stok dicatat per gudang: fisik, dipesan, dan tersedia. Barang masuk, stock opname, dan transfer antar gudang masuk ke log mutasi, jadi selisih bisa dilacak.</p>
-                <p>Buffer persen menyisakan cadangan untuk pesanan yang masuk hampir bersamaan. Sinkron otomatis bisa dimatikan per toko.</p>
-              </FeatureText>
-              <figure>
-                <StockSyncMock />
-                <MockCaption>Perhitungan stok yang dikirim ke marketplace untuk satu SKU dengan buffer 90%.</MockCaption>
-              </figure>
-            </div>
-
-              <div className="tile md:col-span-6 md:p-8 lg:col-span-12">
-              <div className="max-w-3xl">
-                <FeatureText title="Pesanan terpusat, diproses sekaligus" icon={<ListChecks />}>
-                  <p>
-                    Satu daftar untuk semua toko, dengan tab per status. Cari berdasarkan nomor pesanan, nomor resi, nama pembeli, atau SKU. Centang beberapa pesanan lalu atur
-                    pengiriman, serahkan ke kurir, atau batalkan dalam satu langkah.
-                  </p>
-                  <p>Status di Drack Omni mengikuti alur pengiriman, dengan warna yang sama di semua halaman:</p>
-                  <StatusFlowMock />
-                </FeatureText>
               </div>
-              </div>
-                <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
-                  <FeatureText title="Mapping SKU" icon={<Link2 />}>
-                    <p>Satu master SKU bisa dipakai banyak listing di banyak toko, walau judulnya berbeda di tiap marketplace.</p>
-                  </FeatureText>
-                  <figure className="mt-5">
-                    <MappingMock />
-                    <MockCaption>Listing Tokopedia belum dipetakan, jadi stoknya belum ikut sinkron.</MockCaption>
-                  </figure>
-                </div>
-                <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
-                  <FeatureText title="Label & picking list" icon={<Printer />}>
-                    <p>
-                      Cetak label pengiriman dari pesanan yang dipilih. Picking list menjumlahkan qty per gudang dan SKU, jadi barang yang sama dari beberapa pesanan cukup diambil
-                      sekali.
-                    </p>
-                  </FeatureText>
-                  <figure className="mt-5">
-                    <PickingMock />
-                    <MockCaption>Picking list untuk tiga pesanan dari dua gudang.</MockCaption>
-                  </figure>
-                </div>
-
-            <div className="tile grid grid-cols-1 items-center gap-8 md:col-span-6 md:p-8 lg:col-span-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:p-10">
-              <figure className="lg:order-1">
-                <Screenshot src="/landing/dashboard.png" alt="Dashboard Drack Omni dengan data demo: baris angka omzet, laba kotor dan pesanan 30 hari, antrian kerja, dan grafik omzet harian." />
-                <MockCaption>Dashboard dalam mode demo. Laba kotor = omzet dikurangi biaya platform dan HPP. Angka berasal dari data contoh.</MockCaption>
-              </figure>
-              <div className="lg:order-2">
-                <FeatureText title="Dashboard dan laporan laba" icon={<ChartColumn />}>
-                  <p>
-                    Dashboard menampilkan omzet hari ini dan 30 hari, grafik omzet harian per channel, produk terlaris, stok yang menipis, dan jumlah pesanan yang perlu diproses.
-                  </p>
-                  <p>Laporan menghitung omzet, biaya platform, HPP, dan laba kotor per toko dan per produk untuk rentang tanggal yang Anda pilih. Semua bisa diekspor ke CSV.</p>
-                </FeatureText>
-              </div>
-            </div>
-            </div>
+              <ChannelMarks />
+            </article>
           </div>
         </section>
 
-        {/* How it works: the real setup order, four steps, numbered because order matters. */}
-        <section aria-labelledby="cara-kerja">
-          <div className="mx-auto max-w-6xl px-4 pb-16 md:px-6 md:pb-20">
-            <SectionHeading
-              id="cara-kerja"
-              title="Dari toko terhubung sampai paket dikirim"
-              lead="Tiga langkah pertama cukup dilakukan sekali. Setelah itu yang tersisa adalah pekerjaan harian."
-            />
-            <ol className="mt-10 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className={`tile ${i === STEPS.length - 1 ? "tile-accent" : ""}`}>
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-serif text-lg font-semibold text-muted tabular-nums">{i + 1}.</span>
-                    <h3 className="text-base font-semibold">{s.title}</h3>
+        <TraceDivider />
+
+        {/* Deep dives: the four strongest flows, alternating screenshot and text. */}
+        <section aria-labelledby="cara-kerja" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <SectionHeading id="cara-kerja" eyebrow="Cara kerja" title="Alur yang dipakai setiap hari" lead="Empat alur yang paling sering dikerjakan, seperti yang tampil di aplikasi." />
+          <div className="mt-14 space-y-16 md:space-y-24">
+            {DIVES.map((d, i) => (
+              <article key={d.id} aria-labelledby={d.id} className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14">
+                <figure className={i % 2 ? "lg:order-2" : ""}>
+                  <Shot src={d.src} alt={d.alt} height={d.height} />
+                  <figcaption className="mt-3 text-xs text-muted">Mode demo, data contoh.</figcaption>
+                </figure>
+                <div className={i % 2 ? "lg:order-1" : ""}>
+                  <div className="flex items-center gap-3">
+                    <Chip>{d.icon}</Chip>
+                    <p className="eyebrow text-primary">{d.eyebrow}</p>
                   </div>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.body}</p>
-                  {i === STEPS.length - 1 && (
-                    <p className="mt-3 text-xs font-semibold text-primary">Diulang setiap hari</p>
-                  )}
-                </li>
-              ))}
-            </ol>
+                  <h3 id={d.id} className="mt-4 text-[26px] leading-[1.15] font-bold tracking-[-0.01em] text-fg sm:text-[30px]">
+                    {d.title}
+                  </h3>
+                  <p className="mt-3 text-[16px] leading-relaxed text-muted">{d.body}</p>
+                  <ul className="mt-5 space-y-3">
+                    {d.facts.map((f) => (
+                      <li key={f} className="flex items-start gap-3 text-[15px] text-fg">
+                        <span aria-hidden className="soft-inset mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-primary">
+                          <Check className="size-3.5" strokeWidth={2.5} />
+                        </span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </article>
+            ))}
           </div>
         </section>
 
-        {/* FAQ: heading sticks beside the questions on wide screens. Native <details>, no JS. */}
-        <section aria-labelledby="faq">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:px-6 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
+        <TraceDivider />
+
+        {/* Who: the four roles and what each does in the app. */}
+        <section aria-labelledby="untuk-siapa" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <SectionHeading id="untuk-siapa" eyebrow="Untuk siapa" title="Satu aplikasi, empat pekerjaan" lead="Setiap anggota tim membuka halaman yang sama, dengan menu sesuai perannya." />
+          <ul className="mt-12 grid gap-5 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
+            {ROLES_TEAM.map((r) => (
+              <li key={r.role} className="tile flex flex-col">
+                <h3 className="text-[22px] font-bold text-fg">{r.role}</h3>
+                <p className="mt-2 flex-1 text-[15px] leading-relaxed text-muted">{r.does}</p>
+                <p className="soft-inset mt-4 rounded-md px-3 py-2 text-[13px] font-semibold text-neutral-strong">{r.sees}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Getting started: the real setup order. */}
+        <section aria-labelledby="mulai" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <SectionHeading id="mulai" eyebrow="Cara mulai" title="Dari toko terhubung sampai paket dikirim" lead="Tiga langkah pertama cukup sekali. Setelah itu yang tersisa adalah pekerjaan harian." />
+          <ol className="mt-12 grid gap-5 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className={`tile ${i === STEPS.length - 1 ? "tile-accent" : ""}`}>
+                <span aria-hidden className="chip text-[17px] font-bold">
+                  {i + 1}
+                </span>
+                <h3 className="mt-4 text-[19px] font-semibold text-fg">
+                  <span className="sr-only">Langkah {i + 1}: </span>
+                  {s.title}
+                </h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* FAQ: native <details>, no JS. */}
+        <section aria-labelledby="faq" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
             <div className="lg:sticky lg:top-24 lg:self-start">
-              <SectionHeading id="faq" title="Pertanyaan yang sering muncul" />
+              <SectionHeading id="faq" eyebrow="FAQ" title="Pertanyaan yang sering muncul" />
             </div>
             <div className="tile divide-y divide-border py-1 md:py-2">
               {FAQ.map((f) => (
                 <details key={f.q} className="group">
-                  <summary className="flex min-h-14 list-none items-center justify-between gap-4 py-3 text-base font-medium hover:text-primary [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-14 list-none items-center justify-between gap-4 py-3 text-[16px] font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
                     {f.q}
                     <ChevronDown aria-hidden className="size-5 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180" />
                   </summary>
@@ -338,16 +482,24 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Final CTA: for people who already have an account, since sign-up is not open yet. */}
-        <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-4 pb-16 md:px-6 md:pb-24">
-          <div className="tile flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between md:p-8">
+        {/* Final CTA: for people who already have an account, since sign-up is not open. */}
+        <section aria-labelledby="cta-title" className="mx-auto max-w-6xl px-4 pb-20 md:px-6 md:pb-28">
+          <div className="tile tile-accent flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between md:p-10">
             <div className="max-w-xl">
-              <h2 id="cta-title" className="font-serif text-2xl leading-tight font-semibold tracking-[-0.01em] text-fg sm:text-[28px]">
+              <h2 id="cta-title" className="text-[28px] leading-tight font-bold tracking-[-0.01em] text-fg sm:text-[34px]">
                 Antrean pesanan hari ini menunggu di dashboard
               </h2>
-              <p className="mt-2 text-[15px] text-muted">Masuk dengan akun Drack Omni Anda untuk melanjutkan.</p>
+              <p className="mt-2 text-[16px] text-muted">Masuk dengan akun Drack Omni Anda untuk melanjutkan.</p>
             </div>
-            <LoginButton className="min-h-12 shrink-0 px-6 text-[15px] md:min-h-11" />
+            <div className="flex flex-wrap gap-3">
+              <Link href="/login" className="btn min-h-12 shrink-0 border-white bg-white px-6 text-base text-[#17357a] hover:text-[#17357a]">
+                <LogIn aria-hidden className="size-4" />
+                Masuk
+              </Link>
+              <a href="#fitur" className="btn-ghost min-h-12 px-5 text-base text-white hover:text-white">
+                Lihat semua fitur
+              </a>
+            </div>
           </div>
         </section>
       </main>
