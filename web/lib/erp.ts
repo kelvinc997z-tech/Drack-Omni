@@ -2,9 +2,9 @@ import "server-only";
 import { newId, readDB, writeDB } from "./db";
 import { affectedSkus, bundleOf, bundleStock, freezeComponents, mergeLines, physicalLines } from "./inventory/bundles";
 import { refreshBundleCosts } from "./inventory/ledger";
-import { adapters, MARKETPLACE_MODE } from "./marketplaces";
+import { adapters, channelReady, KEY_OWNER, MARKETPLACE_MODE } from "./marketplaces";
 import { MarketplaceError, type AuthResult, type RemoteListing, type RemoteOrder, type RemoteOrderItem } from "./marketplaces/types";
-import { makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
+import { buildSeed, makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
 import { afterCommit, loadSnapshot, mutate } from "./store/snapshot";
 import { decryptToken, encryptToken } from "./token-crypto";
 import type { Channel, DB, Listing, Order, OrderStatus, StockMovement, Store, SyncLog } from "./types";
@@ -57,6 +57,18 @@ function log(db: DB, entry: Omit<SyncLog, "id" | "at">) {
   db.syncLogs.push({ id: newId("log"), at: new Date().toISOString(), ...entry });
   if (db.syncLogs.length > 500) db.syncLogs.splice(0, db.syncLogs.length - 500);
 }
+
+/**
+ * Whether the sync may talk to this store. Demo mode: every connected store (simulated). Live mode: only
+ * stores connected through OAuth (they have a token) whose channel has its API keys; demo stores left in
+ * the data and channels without keys are skipped silently.
+ */
+export function syncable(store: Store) {
+  if (store.status !== "connected") return false;
+  return MARKETPLACE_MODE !== "live" || (!!store.accessToken && channelReady(store.channel));
+}
+
+export const syncableStores = (db: DB) => db.stores.filter(syncable);
 
 /** Item SKUs plus the physical SKUs they touch (frozen bundle components included). */
 function skusOf(order: Order, db?: DB) {
@@ -125,7 +137,7 @@ export async function syncStock(skus?: string[], opts: { force?: boolean } = {})
   const jobs = db.listings
     .filter((l) => l.sku && target.has(l.sku) && l.status === "active")
     .map((l) => ({ listing: l, store: db.stores.find((s) => s.id === l.storeId)! }))
-    .filter(({ store }) => store && store.status === "connected" && (opts.force || store.autoSync));
+    .filter(({ store }) => store && syncable(store) && (opts.force || store.autoSync));
 
   const results: { listingId: string; qty: number; ok: boolean; error?: string }[] = [];
   const live = new Map<string, Promise<Store>>();
@@ -185,7 +197,7 @@ export async function pullOrders(storeId?: string) {
   await loadSnapshot();
   const db = readDB();
   const live = MARKETPLACE_MODE === "live";
-  const stores = db.stores.filter((s) => s.status === "connected" && (!storeId || s.id === storeId));
+  const stores = syncableStores(db).filter((s) => !storeId || s.id === storeId);
   const fetched: Fetched[] = [];
   const budget = live ? new Map<string, number>() : demoBudget(db);
 
@@ -292,7 +304,7 @@ async function fillTrackingNumbers(storeIds: string[]) {
   const recent = Date.now() - 14 * 86400 * 1000;
   const found: { orderId: string; trackingNo: string }[] = [];
   for (const id of storeIds) {
-    const store = db.stores.find((s) => s.id === id && s.status === "connected");
+    const store = db.stores.find((s) => s.id === id && syncable(s));
     const adapter = store && adapters[store.channel];
     if (!store || !adapter?.getTrackingNumber) continue;
     const pending = db.orders
@@ -396,6 +408,11 @@ export async function processOrders(ids: string[]) {
     // Manual orders (storeId "manual") have no marketplace store: the ERP issues the tracking number.
     const store = db.stores.find((s) => s.id === o.storeId);
     try {
+      if (MARKETPLACE_MODE === "live" && store && !syncable(store)) {
+        if (!store.accessToken) throw new Error("Pesanan toko demo tidak bisa dikirim di mode live. Hapus data demo di halaman Toko.");
+        if (!channelReady(store.channel)) throw new Error(`Kunci ${KEY_OWNER[store.channel]} belum diatur`);
+        throw new Error("Token toko kedaluwarsa. Sambungkan ulang toko di halaman Toko Terhubung.");
+      }
       const r = MARKETPLACE_MODE === "live" && store
         ? await adapters[store.channel].shipOrder(await liveStore(store.id), o)
         : { trackingNo: `${o.courier.split(" ")[0].toUpperCase().slice(0, 3)}${Date.now().toString().slice(-9)}${results.length}` };
@@ -629,7 +646,8 @@ export async function addLiveStore(input: { channel: Channel } & AuthResult): Pr
   return writeDB((db) => {
     const ids: string[] = [];
     for (const shop of input.shops) {
-      const existing = db.stores.find((s) => CHANNEL_FAMILY[input.channel].includes(s.channel) && s.externalShopId === shop.externalShopId);
+      const channel = shop.channel ?? input.channel;
+      const existing = db.stores.find((s) => CHANNEL_FAMILY[channel].includes(s.channel) && s.externalShopId === shop.externalShopId);
       if (existing) {
         existing.accessToken = accessToken;
         existing.refreshToken = refreshToken;
@@ -645,8 +663,8 @@ export async function addLiveStore(input: { channel: Channel } & AuthResult): Pr
       const id = newId("st");
       db.stores.push({
         id,
-        channel: input.channel,
-        name: shop.name || `${input.channel} ${shop.externalShopId}`,
+        channel,
+        name: shop.name || `${channel} ${shop.externalShopId}`,
         externalShopId: shop.externalShopId,
         status: "connected",
         autoSync: true,
@@ -755,6 +773,8 @@ export async function importListings(storeId: string) {
   await loadSnapshot();
   const store = readDB().stores.find((s) => s.id === storeId);
   if (!store) throw new Error("Toko tidak ditemukan");
+  if (!store.accessToken) throw new Error(`${store.name} adalah toko demo; impor listing hanya untuk toko yang dihubungkan lewat OAuth`);
+  if (!channelReady(store.channel)) throw new Error(`Kunci ${KEY_OWNER[store.channel]} belum diatur`);
   let remote: RemoteListing[];
   try {
     remote = await adapters[store.channel].fetchListings(await liveStore(storeId));
@@ -833,6 +853,101 @@ export function applyListings(db: DB, storeId: string, remote: RemoteListing[]) 
     message: `Impor listing: ${created} baru, ${updated} diperbarui, ${mapped.size} SKU di-mapping otomatis${deactivated ? `, ${deactivated} dinonaktifkan` : ""}`,
   });
   return { created, updated, deactivated, mapped: [...mapped] };
+}
+
+/** TikTok Shop ⇄ Tokopedia: both come from one TikTok app, and the shop data does not always say which. */
+export function setStoreChannel(storeId: string, channel: Channel) {
+  writeDB((db) => {
+    const s = db.stores.find((x) => x.id === storeId);
+    if (!s) throw new Error("Toko tidak ditemukan");
+    if (!CHANNEL_FAMILY.tiktok.includes(s.channel) || !CHANNEL_FAMILY.tiktok.includes(channel)) throw new Error("Channel hanya bisa diganti antara TikTok Shop dan Tokopedia");
+    if (s.channel === channel) return;
+    s.channel = channel;
+    log(db, { storeId, kind: "store", ok: true, message: `Channel diganti ke ${channel === "tiktok" ? "TikTok Shop" : "Tokopedia"}` });
+  });
+}
+
+type SeedIds = { skus: Set<string>; byKey: Partial<Record<keyof DB, Set<string>>> };
+let seedIdsMemo: SeedIds | undefined;
+
+/** Ids of the seed records (deterministic, whatever the seed date), to tell demo records from real ones. */
+function seedIds(): SeedIds {
+  if (seedIdsMemo) return seedIdsMemo;
+  const seed = buildSeed();
+  const byKey: SeedIds["byKey"] = {};
+  for (const key of ["orders", "returns", "waves", "orderTags", "variantGroups", "suppliers", "purchaseOrders", "stocktakes", "payouts", "expenses", "movements"] as const) {
+    byKey[key] = new Set(((seed[key] ?? []) as { id: string }[]).map((r) => r.id));
+  }
+  return (seedIdsMemo = { skus: new Set(seed.products.map((p) => p.sku)), byKey });
+}
+
+/** Whether the data still holds demo records (stores without OAuth token, or seed products/orders). */
+export function hasDemoData(db: DB) {
+  const { skus, byKey } = seedIds();
+  return db.stores.some((s) => !s.accessToken) || db.products.some((p) => skus.has(p.sku)) || db.orders.some((o) => byKey.orders!.has(o.id));
+}
+
+/**
+ * "Hapus data demo & mulai data asli": remove the demo stores (no OAuth token) with their listings and orders,
+ * the seed products with their stock, bins and movements, the seed orders (manual/POS), and the seed fulfilment,
+ * purchasing and finance records (matched by their fixed seed ids or by a removed order/store). Users, settings,
+ * warehouses, stores connected through OAuth and records created by the user stay; references from those to
+ * removed SKUs are cleared. Never runs on its own: owner action with a confirmation (app/actions.ts).
+ */
+export function wipeDemoData() {
+  const { skus: seedSkus, byKey } = seedIds();
+  const seedId = (key: keyof DB) => (r: { id: string }) => byKey[key]!.has(r.id);
+  return writeDB((db) => {
+    const demoStores = new Set(db.stores.filter((s) => !s.accessToken).map((s) => s.id));
+    const before = { stores: db.stores.length, orders: db.orders.length, products: db.products.length, listings: db.listings.length };
+
+    db.stores = db.stores.filter((s) => !demoStores.has(s.id));
+    db.listings = db.listings.filter((l) => !demoStores.has(l.storeId));
+    for (const l of db.listings) if (l.sku && seedSkus.has(l.sku)) l.sku = null;
+
+    db.orders = db.orders.filter((o) => !demoStores.has(o.storeId) && !seedId("orders")(o));
+    const orderIds = new Set(db.orders.map((o) => o.id));
+    for (const o of db.orders) {
+      for (const it of o.items) {
+        if (it.sku && seedSkus.has(it.sku)) it.sku = null;
+        if (it.components?.some((c) => seedSkus.has(c.sku))) delete it.components;
+      }
+    }
+
+    // Products whose bundle points at a removed seed SKU keep the remaining components.
+    db.products = db.products.filter((p) => !seedSkus.has(p.sku));
+    for (const p of db.products) if (p.bundle) p.bundle = p.bundle.filter((c) => !seedSkus.has(c.sku));
+    db.stock = db.stock.filter((r) => !seedSkus.has(r.sku));
+    db.movements = db.movements.filter((m) => !seedSkus.has(m.sku) && !seedId("movements")(m));
+    db.syncLogs = db.syncLogs.filter((l) => l.storeId && !demoStores.has(l.storeId));
+    if (db.bins) db.bins = db.bins.filter((b) => !seedSkus.has(b.sku));
+
+    if (db.returns) db.returns = db.returns.filter((r) => !seedId("returns")(r) && orderIds.has(r.orderId));
+    if (db.waves) {
+      db.waves = db.waves
+        .filter((w) => !seedId("waves")(w))
+        .map((w) => ({ ...w, orderIds: w.orderIds.filter((id) => orderIds.has(id)) }))
+        .filter((w) => w.orderIds.length > 0);
+    }
+    if (db.orderTags) {
+      db.orderTags = db.orderTags.filter((t) => !seedId("orderTags")(t));
+      const tags = new Set(db.orderTags.map((t) => t.id));
+      for (const o of db.orders) if (o.tags) o.tags = o.tags.filter((t) => tags.has(t));
+    }
+    if (db.variantGroups) db.variantGroups = db.variantGroups.filter((g) => !seedId("variantGroups")(g));
+    if (db.suppliers) {
+      db.suppliers = db.suppliers.filter((x) => !seedId("suppliers")(x));
+      for (const x of db.suppliers) x.skus = x.skus.filter((k) => !seedSkus.has(k));
+    }
+    if (db.purchaseOrders) db.purchaseOrders = db.purchaseOrders.filter((po) => !seedId("purchaseOrders")(po));
+    if (db.stocktakes) db.stocktakes = db.stocktakes.filter((st) => !seedId("stocktakes")(st));
+    if (db.payouts) db.payouts = db.payouts.filter((p) => !seedId("payouts")(p) && orderIds.has(p.orderId));
+    if (db.expenses) db.expenses = db.expenses.filter((e) => !seedId("expenses")(e) && !(e.storeId && demoStores.has(e.storeId)));
+
+    const removed = { stores: before.stores - db.stores.length, orders: before.orders - db.orders.length, products: before.products - db.products.length, listings: before.listings - db.listings.length };
+    log(db, { storeId: null, kind: "store", ok: true, message: `Data demo dihapus: ${removed.stores} toko, ${removed.orders} pesanan, ${removed.products} produk, ${removed.listings} listing` });
+    return removed;
+  });
 }
 
 /** One sync round for the cron route and the Cloudflare scheduled handler: pull orders, then push stock. */

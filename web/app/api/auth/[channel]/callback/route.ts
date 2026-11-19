@@ -32,8 +32,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
   if (!code) return new Response("Kode otorisasi tidak ada", { status: 400 });
   let storeIds: string[];
   try {
-    const auth = await adapters[channel as Channel].exchangeCode(code, { shopId: q.get("shop_id") ?? undefined, mainAccountId: q.get("main_account_id") ?? undefined });
-    storeIds = await mutate(() => addLiveStore({ channel: channel as Channel, ...auth }));
+    // Not from the URL path for TikTok/Tokopedia: one redirect URL serves both, the shop data decides (shopChannel).
+    const base: Channel = channel === "shopee" ? "shopee" : "tiktok";
+    const auth = await adapters[base].exchangeCode(code, { shopId: q.get("shop_id") ?? undefined, mainAccountId: q.get("main_account_id") ?? undefined });
+    storeIds = await mutate(() => addLiveStore({ channel: base, ...auth }));
   } catch (e) {
     return new Response(`Gagal menghubungkan toko: ${(e as Error).message}`, { status: 502 });
   }

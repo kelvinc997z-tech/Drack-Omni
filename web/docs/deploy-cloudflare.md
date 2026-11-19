@@ -81,13 +81,15 @@ Produksi saat ini `MARKETPLACE_MODE=demo`: toko, pesanan dan stok disimulasikan,
 | --- | --- | --- |
 | Shopee | [Shopee Open Platform](https://open.shopee.com) → App → **Test (sandbox)** dulu, lalu Live | Redirect URL domain: `https://drack.online`. Callback yang dipakai aplikasi: `https://drack.online/api/auth/shopee/callback` |
 | TikTok Shop | [TikTok Shop Partner Center](https://partner.tiktokshop.com) → App → **Redirect URL** | `https://drack.online/api/auth/tiktok/callback` |
-| Tokopedia | Lewat app TikTok Shop yang sama (Tokopedia sudah memakai API TikTok Shop) | `https://drack.online/api/auth/tokopedia/callback`; kalau Partner Center hanya menerima satu redirect URL, pakai URL TikTok dan hubungkan toko Tokopedia lewat tombol "Hubungkan TikTok Shop" |
+| Tokopedia | Lewat app TikTok Shop yang sama (Tokopedia sudah memakai API TikTok Shop) | Tidak perlu redirect URL sendiri: tombol "Hubungkan Tokopedia" memakai alur dan callback TikTok (`/api/auth/tiktok/callback`). Channel tiap toko (TikTok Shop atau Tokopedia) ditentukan dari data toko hasil otorisasi; data toko TikTok tidak selalu menandai Tokopedia, jadi toko yang tidak bertanda masuk sebagai TikTok Shop dan bisa diganti lewat **Ganti channel** di kartu toko (Owner/Admin). |
 
 Sebelum domain dipindah ke Worker (lihat [Domain](#domain)), ganti `drack.online` dengan URL workers.dev dan sesuaikan var `APP_URL`. Halaman yang biasanya diminta saat review partner: `https://drack.online/kebijakan-privasi` dan `https://drack.online/syarat-layanan`.
 
 Izin API yang dibutuhkan: Shopee (Product, Order, Logistics, Shop); TikTok Shop (Authorization, Product, Order, Fulfillment).
 
 ### 2. Secret
+
+> **Selalu pilih type _Secret_, bukan _Text_.** Variabel type Text yang ditambahkan di dashboard dihapus setiap kali deploy (var biasa diambil ulang dari `wrangler.jsonc`), jadi kunci marketplace yang disimpan sebagai Text hilang setelah push berikutnya dan aplikasi menganggapnya "belum diatur". Secret tetap ada di antara deploy. Kalau terlanjur Text: hapus variabelnya, lalu **Add** lagi dengan type **Secret**.
 
 Di **Workers & Pages** → **drack-omni** → **Settings** → **Variables and Secrets** → **Add** (Type: **Secret**), atau `npx wrangler secret put NAMA`:
 
@@ -106,16 +108,25 @@ Var biasa (di `wrangler.jsonc`, bagian `vars`):
 | `TIKTOK_HOST` | biarkan bawaan (`https://open-api.tiktokglobalshop.com`) kecuali Partner Center menyebut host lain untuk toko uji | tidak perlu |
 | `MARKETPLACE_MODE` | `live` | `live` |
 
-### 3. Pindah ke `MARKETPLACE_MODE=live`
+### 3. Pindah ke `MARKETPLACE_MODE=live` (dan kembali)
 
-1. Isi semua secret di atas.
-2. Di `web/wrangler.jsonc` ubah `"MARKETPLACE_MODE": "demo"` menjadi `"live"` (untuk sandbox tambahkan juga `"SHOPEE_HOST": "https://partner.test-stable.shopeemobile.com"`), commit, deploy.
-3. Data di D1 masih berisi toko, listing dan pesanan demo. Putuskan ketiga toko demo di **Toko Terhubung** (listing demo ikut terhapus; pesanan demo tetap ada sebagai riwayat). Untuk awal yang benar-benar bersih, pakai database D1 baru (`wrangler d1 create`, ganti `database_id`, `npm run cf:migrate`).
-4. **Toko Terhubung** → **Hubungkan Shopee / TikTok Shop / Tokopedia** → login seller (akun uji sandbox) → kembali ke `/stores`. Setiap toko yang diotorisasi (termasuk semua toko akun utama Shopee) menjadi satu toko, dan listingnya langsung diimpor.
-5. **Listing**: periksa mapping. Varian yang seller SKU-nya sama dengan master SKU sudah ter-mapping otomatis dan langsung menerima stok dari ERP, jadi pastikan stok master benar sebelum menghubungkan toko asli. Sisanya di-mapping manual; **Impor listing** bisa diulang kapan saja.
-6. Pesanan ditarik otomatis tiap 5 menit (atau tombol **Tarik pesanan**).
+`MARKETPLACE_MODE` adalah var biasa di `web/wrangler.jsonc`. Setiap deploy menimpa var di dashboard dengan isi file ini, jadi **ubah mode lewat file, bukan lewat dashboard** (var Text yang diubah di dashboard kembali ke isi `wrangler.jsonc` pada push berikutnya).
 
-Kembali ke demo: set `MARKETPLACE_MODE` ke `demo` lagi dan deploy. Token toko live tetap tersimpan terenkripsi sampai toko diputus.
+**Ke live:**
+
+1. Pastikan secret sudah terpasang (type **Secret**). Cek di **Toko Terhubung** → **Cek koneksi API** (Owner/Admin, juga tampil di mode demo): nama secret per channel dengan status terpasang/belum, tanpa nilai. Tombol **Uji kunci TikTok** menukar kode otorisasi palsu ke TikTok: "diterima" berarti app key dan secret benar (kodenya saja yang ditolak), "ditolak" berarti app key/secret salah. Tidak ada yang berubah di TikTok maupun di data.
+2. Di `web/wrangler.jsonc`, bagian `vars`, ubah baris
+   `"MARKETPLACE_MODE": "demo"` menjadi `"MARKETPLACE_MODE": "live"`
+   (untuk sandbox Shopee tambahkan juga `"SHOPEE_HOST": "https://partner.test-stable.shopeemobile.com"`).
+3. Commit dan push ke `main`. Workers Builds men-deploy otomatis (atau `npm run cf:deploy` / workflow GitHub Actions). Setelah deploy, **Toko Terhubung** menampilkan tombol **Hubungkan ...** dan kartu **Hapus data demo & mulai data asli**.
+4. Data di D1 masih berisi toko, listing dan pesanan demo. Data demo itu tidak pernah disinkron ke marketplace (toko tanpa token OAuth dilewati) dan pesanannya tidak bisa diatur pengirimannya. Owner membersihkannya di **Toko Terhubung** → **Hapus data demo & mulai data asli** → ketik `HAPUS DEMO` → konfirmasi. Yang dihapus: toko demo beserta listing dan pesanannya, produk dan stok contoh, riwayat stok, contoh retur, wave, tag, pemasok, PO, stock opname, payout dan biaya. Yang tetap: pengguna, pengaturan, gudang, toko yang dihubungkan lewat OAuth, dan data yang dibuat sendiri. Tidak ada yang dihapus otomatis.
+5. **Hubungkan TikTok Shop / Tokopedia** (dan Shopee bila kuncinya sudah ada) → login seller → kembali ke `/stores`. Setiap toko yang diotorisasi (termasuk semua toko akun utama Shopee) menjadi satu toko, dan listingnya langsung diimpor. Periksa channel toko TikTok/Tokopedia; kalau keliru, pakai **Ganti channel** di kartu toko.
+6. **Listing**: periksa mapping. Varian yang seller SKU-nya sama dengan master SKU sudah ter-mapping otomatis dan langsung menerima stok dari ERP, jadi pastikan stok master benar sebelum menghubungkan toko asli. Sisanya di-mapping manual; **Impor listing** bisa diulang kapan saja.
+7. Pesanan ditarik otomatis tiap 5 menit (atau tombol **Tarik pesanan**; tanpa toko live yang siap, tombol itu menjawab "Belum ada toko live yang siap disinkron").
+
+Tanpa kunci Shopee (pendaftaran belum selesai): tombol "Hubungkan Shopee" nonaktif dengan keterangan "Kunci Shopee belum diatur", dan sinkron melewati channel itu tanpa log error. Begitu `SHOPEE_PARTNER_ID` dan `SHOPEE_PARTNER_KEY` ditambahkan sebagai Secret, tombolnya aktif tanpa perlu push kode.
+
+**Kembali ke demo:** ubah lagi baris itu menjadi `"MARKETPLACE_MODE": "demo"`, commit, push. Cron berhenti menyinkron, OAuth ditutup, dan token toko live tetap tersimpan terenkripsi sampai toko diputus. Data demo yang sudah dihapus tidak kembali sendiri; tombol **Reset data demo** di Pengaturan (hanya ada di mode demo) mengisi ulang data demo dan **menimpa semua data**, termasuk toko live.
 
 ### Token dan "Sambungkan ulang"
 

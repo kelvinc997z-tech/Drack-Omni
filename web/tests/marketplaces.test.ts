@@ -225,7 +225,7 @@ describe("live pullOrders end-to-end (mocked Shopee)", () => {
   it("creates orders, maps listings, applies stock once, and pushes stock", async () => {
     const app = await freshApp(ENV);
     // Only the Shopee store is connected for this test.
-    app.dbm.writeDB((db) => db.stores.forEach((s) => (s.status = s.channel === "shopee" ? "connected" : "expired")));
+    app.dbm.writeDB((db) => db.stores.forEach((s) => Object.assign(s, { status: s.channel === "shopee" ? "connected" : "expired", accessToken: "tok-abc" })));
     const listingRow = app.db().listings.find((l) => l.storeId === "st_shopee_1" && l.sku === "TAS-TOTE-CNV")!;
     let remoteStatus = "READY_TO_SHIP";
     const calls = mockFetch((url) => {
@@ -262,6 +262,7 @@ describe("live pullOrders end-to-end (mocked Shopee)", () => {
 
   it("logs a failed pull and keeps going", async () => {
     const app = await freshApp(ENV);
+    app.dbm.writeDB((db) => (db.stores.find((s) => s.id === "st_shopee_1")!.accessToken = "tok-abc"));
     mockFetch(() => ({ error: "error_auth", message: "nope" }));
     await app.erp.pullOrders("st_shopee_1");
     expect(app.db().syncLogs.at(-1)).toMatchObject({ storeId: "st_shopee_1", kind: "orders", ok: false });

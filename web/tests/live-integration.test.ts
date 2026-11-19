@@ -671,7 +671,7 @@ describe("D1: marketplace calls run outside mutate()", () => {
   it("a version conflict re-applies fetched orders without calling the marketplace again", async () => {
     const { snap, dbm, erp, conflict } = await cfLiveApp();
     await snap.withScope(async () => {
-      await snap.mutate(() => dbm.writeDB((db) => db.stores.forEach((s) => (s.status = s.channel === "shopee" ? "connected" : "expired"))));
+      await snap.mutate(() => dbm.writeDB((db) => db.stores.forEach((s) => Object.assign(s, { status: s.channel === "shopee" ? "connected" : "expired", accessToken: "tok-abc" }))));
     });
     const calls = mockFetch((url) => {
       if (url.pathname.endsWith("get_order_list")) return { response: { order_list: [{ order_sn: "D1" }], more: false } };
@@ -691,7 +691,7 @@ describe("D1: marketplace calls run outside mutate()", () => {
   it("a stock change inside mutate() pushes to the marketplace only after it is saved", async () => {
     const { snap, dbm, erp } = await cfLiveApp();
     await snap.withScope(async () => {
-      await snap.mutate(() => dbm.writeDB((db) => db.stores.forEach((s) => (s.status = s.channel === "shopee" ? "connected" : "expired"))));
+      await snap.mutate(() => dbm.writeDB((db) => db.stores.forEach((s) => Object.assign(s, { status: s.channel === "shopee" ? "connected" : "expired", accessToken: "tok-abc" }))));
     });
     const seen: boolean[] = [];
     const calls = mockFetch(() => ({ response: {} }));

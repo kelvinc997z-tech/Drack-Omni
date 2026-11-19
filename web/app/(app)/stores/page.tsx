@@ -1,15 +1,35 @@
 import { CircleCheck, CircleX, Download, Plug, RefreshCw, Unplug } from "lucide-react";
-import { addStoreAction, importListingsAction, pullOrdersAction, removeStoreAction, toggleAutoSyncAction } from "@/app/actions";
+import { addStoreAction, checkTiktokKeysAction, importListingsAction, pullOrdersAction, removeStoreAction, setStoreChannelAction, toggleAutoSyncAction, wipeDemoDataAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, ChannelBadge, Empty, PageHeader } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
-import { MARKETPLACE_MODE } from "@/lib/marketplaces";
+import { hasDemoData, syncable } from "@/lib/erp";
+import { CHANNEL_KEYS, channelReady, KEY_OWNER, MARKETPLACE_MODE, missingKeys } from "@/lib/marketplaces";
 import { dateTime, number } from "@/lib/format";
+import type { Channel } from "@/lib/types";
+
+const CONNECT: { channel: Channel; label: string }[] = [
+  { channel: "shopee", label: "Hubungkan Shopee" },
+  { channel: "tiktok", label: "Hubungkan TikTok Shop" },
+  { channel: "tokopedia", label: "Hubungkan Tokopedia" },
+];
+
+/** "Cek koneksi API" rows: TikTok Shop and Tokopedia share one app, so one row. */
+const KEY_ROWS: { channel: Channel; label: string }[] = [
+  { channel: "shopee", label: "Shopee" },
+  { channel: "tiktok", label: "TikTok Shop / Tokopedia" },
+];
+
+/** Note id explaining why a connect button is disabled (Tokopedia shares the TikTok keys). */
+const keysNoteId = (channel: Channel) => `keys-missing-${KEY_OWNER[channel] === "Shopee" ? "shopee" : "tiktok"}`;
 
 export default async function StoresPage() {
-  await requireAccess("stores.manage");
+  const { role } = await requireAccess("stores.manage");
   const db = await getDB();
+  const live = MARKETPLACE_MODE === "live";
+  const owner = role === "owner";
+  const demoLeft = live && hasDemoData(db);
   const logs = db.syncLogs.slice(-40).reverse();
   return (
     <>
@@ -17,7 +37,7 @@ export default async function StoresPage() {
 
       {db.stores.length === 0 ? (
         <div className="card">
-          <Empty icon={<Plug aria-hidden />} title="Belum ada toko terhubung">Hubungkan toko pertama lewat formulir di bawah untuk mulai menarik pesanan.</Empty>
+          <Empty icon={<Plug aria-hidden />} title="Belum ada toko terhubung">{live ? "Hubungkan toko pertama lewat tombol di bawah untuk mulai menarik pesanan." : "Hubungkan toko pertama lewat formulir di bawah untuk mulai menarik pesanan."}</Empty>
         </div>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -36,6 +56,12 @@ export default async function StoresPage() {
                     {ok ? "Terhubung" : "Token kedaluwarsa"}
                   </span>
                 </div>
+                {live && !s.accessToken && (
+                  <p role="note" className="mt-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-muted">Toko demo: tidak disinkron ke marketplace di mode live.</p>
+                )}
+                {live && s.accessToken && missingKeys(s.channel).length > 0 && (
+                  <p role="note" className="mt-3 rounded-md border border-warning/25 bg-warning-soft px-3 py-2 text-xs text-warning">Kunci {KEY_OWNER[s.channel]} belum diatur: toko ini dilewati saat sinkron.</p>
+                )}
                 {!ok && (
                   <div role="note" className="mt-3 rounded-md border border-danger/25 bg-danger-soft px-3 py-2 text-xs">
                     <p className="text-fg">Sinkron toko ini berhenti sampai toko disambungkan ulang.{s.tokenError && <span className="mt-0.5 block text-muted">{s.tokenError}</span>}</p>
@@ -51,11 +77,14 @@ export default async function StoresPage() {
                   <div><dt className="text-muted">Sinkron terakhir</dt><dd className="mt-0.5 text-sm font-semibold">{s.lastSyncAt ? dateTime(s.lastSyncAt) : "Belum pernah"}</dd></div>
                 </dl>
                 <div className="mt-4 flex flex-1 flex-wrap items-end gap-2">
-                  <ActionForm action={pullOrdersAction}>
-                    <input type="hidden" name="storeId" value={s.id} />
-                    <SubmitButton className="btn" icon={<RefreshCw aria-hidden className="size-4" />}>Tarik pesanan</SubmitButton>
-                  </ActionForm>
-                  {MARKETPLACE_MODE === "live" && ok && (
+                  {/* Live mode: only stores the sync talks to (OAuth token, keys set, not expired). */}
+                  {(!live || syncable(s)) && (
+                    <ActionForm action={pullOrdersAction}>
+                      <input type="hidden" name="storeId" value={s.id} />
+                      <SubmitButton className="btn" icon={<RefreshCw aria-hidden className="size-4" />}>Tarik pesanan</SubmitButton>
+                    </ActionForm>
+                  )}
+                  {live && syncable(s) && (
                     <ActionForm action={importListingsAction}>
                       <input type="hidden" name="storeId" value={s.id} />
                       <SubmitButton className="btn" icon={<Download aria-hidden className="size-4" />}>Impor listing</SubmitButton>
@@ -71,6 +100,17 @@ export default async function StoresPage() {
                       Auto-sync stok: {s.autoSync ? "ON" : "OFF"}
                     </SubmitButton>
                   </ActionForm>
+                  {live && s.accessToken && s.channel !== "shopee" && (
+                    <ActionForm action={setStoreChannelAction} className="flex gap-1.5">
+                      <input type="hidden" name="storeId" value={s.id} />
+                      <label htmlFor={`ch-${s.id}`} className="sr-only">Channel {s.name}</label>
+                      <select id={`ch-${s.id}`} name="channel" defaultValue={s.channel} className="input md:min-h-8 md:text-xs">
+                        <option value="tiktok">TikTok Shop</option>
+                        <option value="tokopedia">Tokopedia</option>
+                      </select>
+                      <SubmitButton className="btn btn-sm">Ganti channel</SubmitButton>
+                    </ActionForm>
+                  )}
                   <ActionForm action={removeStoreAction} confirm={`Putuskan ${s.name}? Listing toko ini akan dihapus dari ERP.`} className="ml-auto">
                     <input type="hidden" name="storeId" value={s.id} />
                     <SubmitButton className="btn-ghost text-danger! hover:bg-danger-soft!" icon={<Unplug aria-hidden className="size-4" />}>Putuskan</SubmitButton>
@@ -87,11 +127,26 @@ export default async function StoresPage() {
           {MARKETPLACE_MODE === "live" ? (
             <div className="space-y-3 p-4 md:p-5 text-sm">
               <p className="text-muted">Pilih marketplace untuk membuka halaman otorisasi seller:</p>
-              <div className="flex flex-wrap gap-2">
-                <form action="/api/auth/shopee"><button className="btn">Hubungkan Shopee</button></form>
-                <form action="/api/auth/tiktok"><button className="btn">Hubungkan TikTok Shop</button></form>
-                <form action="/api/auth/tokopedia"><button className="btn">Hubungkan Tokopedia</button></form>
-              </div>
+              <ul className="flex flex-wrap gap-2">
+                {CONNECT.map(({ channel, label }) => (
+                  <li key={channel}>
+                    {missingKeys(channel).length === 0 ? (
+                      <form action={`/api/auth/${channel}`}><button className="btn">{label}</button></form>
+                    ) : (
+                      <button type="button" className="btn" disabled aria-describedby={keysNoteId(channel)}>{label}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {KEY_ROWS.map(({ channel }) => {
+                const missing = missingKeys(channel);
+                return missing.length > 0 && (
+                  <p key={channel} id={keysNoteId(channel)} className="text-xs text-warning">
+                    Kunci {KEY_OWNER[channel]} belum diatur. Tambahkan {missing.join(", ")} sebagai Secret di Cloudflare.
+                  </p>
+                );
+              })}
+              <p className="text-xs text-muted">TikTok Shop dan Tokopedia memakai satu aplikasi TikTok. Channel setiap toko dibaca dari data toko; kalau keliru, ganti di kartu toko.</p>
             </div>
           ) : (
             <ActionForm action={addStoreAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
@@ -127,7 +182,7 @@ export default async function StoresPage() {
                         {l.ok ? <CircleCheck aria-hidden className="size-4 text-success" /> : <CircleX aria-hidden className="size-4 text-danger" />}
                         <span className="sr-only">{l.ok ? "Berhasil" : "Gagal"}</span>
                       </td>
-                      <td className="text-xs whitespace-nowrap">{db.stores.find((s) => s.id === l.storeId)?.name ?? "Toko dihapus"}</td>
+                      <td className="text-xs whitespace-nowrap">{l.storeId ? db.stores.find((s) => s.id === l.storeId)?.name ?? "Toko dihapus" : "Sistem"}</td>
                       <td className="text-xs">{l.message}</td>
                     </tr>
                   ))}
@@ -136,6 +191,51 @@ export default async function StoresPage() {
             </div>
           )}
         </Card>
+      </div>
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
+        <Card title="Cek koneksi API" description="Hanya nama secret; nilainya tidak pernah ditampilkan">
+          <div className="space-y-3 p-4 md:p-5 text-sm">
+            <ul className="space-y-2">
+              {KEY_ROWS.map(({ channel, label }) => {
+                const missing = missingKeys(channel);
+                return (
+                  <li key={channel} className="flex items-start gap-2">
+                    {missing.length ? <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" /> : <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />}
+                    <span className="min-w-0 flex-1">
+                      <b className="font-semibold">{label}:</b> {missing.length ? "belum diatur" : "kunci terpasang"}{" "}
+                      {(missing.length ? missing : CHANNEL_KEYS[channel]).map((k) => <code key={k} className="code mr-1">{k}</code>)}
+                    </span>
+                  </li>
+                );
+              })}
+              {(["TOKEN_ENC_KEY", "CRON_SECRET"] as const).map((k) => (
+                <li key={k} className="flex items-start gap-2">
+                  {process.env[k] ? <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />}
+                  <span><code className="code">{k}</code> {process.env[k] ? "terpasang" : "belum diatur"}</span>
+                </li>
+              ))}
+            </ul>
+            {!live && <p className="text-xs text-muted">Mode demo: kunci belum dipakai sampai MARKETPLACE_MODE diubah ke live.</p>}
+            {channelReady("tiktok") && (
+              <ActionForm action={checkTiktokKeysAction} inlineError className="space-y-2">
+                <SubmitButton className="btn">Uji kunci TikTok</SubmitButton>
+                <p className="text-xs text-muted">Menukar kode otorisasi palsu ke TikTok. Tidak mengubah apa pun; jawabannya menunjukkan apakah app key dan secret diterima.</p>
+              </ActionForm>
+            )}
+          </div>
+        </Card>
+        {owner && demoLeft && (
+          <Card title="Hapus data demo & mulai data asli">
+            <ActionForm action={wipeDemoDataAction} confirm="Hapus semua data demo? Tindakan ini tidak bisa dibatalkan." inlineError className="space-y-3 p-4 md:p-5 text-sm">
+              <p className="text-muted">Menghapus toko demo (tanpa OAuth) beserta listing dan pesanannya, produk dan stok contoh, riwayat stok, serta contoh retur, pembelian dan keuangan. Pengguna, pengaturan, gudang, toko yang dihubungkan lewat OAuth, dan data yang Anda buat sendiri tetap ada.</p>
+              <div>
+                <label htmlFor="wipe-confirm" className="label">Ketik HAPUS DEMO untuk konfirmasi</label>
+                <input id="wipe-confirm" name="confirm" required autoComplete="off" className="input w-full max-w-64" />
+              </div>
+              <SubmitButton className="btn-danger">Hapus data demo</SubmitButton>
+            </ActionForm>
+          </Card>
+        )}
       </div>
     </>
   );

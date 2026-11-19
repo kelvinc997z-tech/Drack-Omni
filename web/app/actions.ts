@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { assertPermission } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
-import { resetDB } from "@/lib/db";
 import * as erp from "@/lib/erp";
-import { MARKETPLACE_MODE } from "@/lib/marketplaces";
+import { channelReady, MARKETPLACE_MODE, missingKeys } from "@/lib/marketplaces";
+import { checkTiktokKeys } from "@/lib/marketplaces/tiktok";
+import { readDB, resetDB } from "@/lib/db";
 import { loadSnapshot, mutate } from "@/lib/store/snapshot";
 import type { Channel, OrderStatus } from "@/lib/types";
 
@@ -69,7 +70,11 @@ function int(f: FormData, k: string, { min = 0 } = {}) {
 
 export async function pullOrdersAction(_: ActionResult, f: FormData) {
   return runMarketplace("orders.process", async () => {
-    const n = await erp.pullOrders(str(f, "storeId") || undefined);
+    const storeId = str(f, "storeId") || undefined;
+    if (MARKETPLACE_MODE === "live" && !erp.syncableStores(readDB()).some((s) => !storeId || s.id === storeId)) {
+      throw new Error(storeId ? "Toko ini tidak bisa disinkron: toko demo, token kedaluwarsa, atau kunci API belum diatur" : "Belum ada toko live yang siap disinkron. Hubungkan toko lewat halaman Toko Terhubung.");
+    }
+    const n = await erp.pullOrders(storeId);
     return `${n} pesanan ditarik dari marketplace`;
   });
 }
@@ -216,6 +221,40 @@ export async function removeStoreAction(_: ActionResult, f: FormData) {
   });
 }
 
+export async function setStoreChannelAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    await need("stores.manage");
+    const channel = str(f, "channel") as Channel;
+    erp.setStoreChannel(str(f, "storeId"), channel);
+    return `Channel diganti ke ${channel === "tokopedia" ? "Tokopedia" : "TikTok Shop"}`;
+  });
+}
+
+/** Owner only, with a typed confirmation: never wipes anything by itself. */
+export async function wipeDemoDataAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const { role } = await assertPermission("stores.manage");
+    if (role !== "owner") throw new Error("Hanya Owner yang boleh menghapus data demo");
+    if (str(f, "confirm").toUpperCase() !== "HAPUS DEMO") throw new Error('Ketik "HAPUS DEMO" untuk konfirmasi');
+    const r = erp.wipeDemoData();
+    return `Data demo dihapus: ${r.stores} toko, ${r.orders} pesanan, ${r.products} produk, ${r.listings} listing`;
+  });
+}
+
+/** Owner/Admin, any mode: harmless call showing whether TikTok accepts the app key and secret (no shop token needed). */
+export async function checkTiktokKeysAction(): Promise<ActionResult> {
+  try {
+    await assertPermission("stores.manage");
+    if (!channelReady("tiktok")) throw new Error(`Kunci belum lengkap: ${missingKeys("tiktok").join(", ")}`);
+    const r = await checkTiktokKeys();
+    if (r.status === "accepted") return { ok: true, message: `Kunci TikTok diterima. Respons uji: ${r.message}` };
+    if (r.status === "rejected") return { ok: false, message: `Kunci TikTok ditolak: ${r.message}` };
+    return { ok: false, message: `Belum bisa dipastikan. Respons TikTok: ${r.message}` };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
 export async function saveSettingsAction(_: ActionResult, f: FormData) {
   return run(async () => {
     await need("settings.manage");
@@ -229,6 +268,8 @@ export async function saveSettingsAction(_: ActionResult, f: FormData) {
 export async function resetDemoAction() {
   return run(async () => {
     await need("settings.manage");
+    // The button only exists in demo mode; never re-seed demo data over real stores.
+    if (MARKETPLACE_MODE === "live") throw new Error("Reset data demo tidak tersedia di mode live");
     resetDB();
     return "Data demo direset";
   });

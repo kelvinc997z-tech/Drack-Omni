@@ -111,6 +111,7 @@ describe("processOrders", () => {
   it("does not revive an order cancelled while the marketplace call was running", async () => {
     app = await freshApp({ MARKETPLACE_MODE: "live", SHOPEE_PARTNER_ID: "1", SHOPEE_PARTNER_KEY: "k", TIKTOK_APP_KEY: "a", TIKTOK_APP_SECRET: "s", TIKTOK_SERVICE_ID: "svc" });
     const { adapters } = await import("@/lib/marketplaces");
+    app.dbm.writeDB((db) => db.stores.forEach((s) => (s.accessToken = "tok")));
     const id = addOrder(app, [{ sku: "TAS-TOTE-CNV", qty: 1 }]);
     await app.erp.changeOrderStatus([id], "to_process");
     const spy = vi.spyOn(adapters.shopee, "shipOrder").mockImplementation(async () => {

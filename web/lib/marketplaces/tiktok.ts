@@ -133,6 +133,36 @@ function toRemote(o: TtsOrder): RemoteOrder {
   };
 }
 
+/** Get Authorized Shops (202309): id, name, region, seller_type (LOCAL / CROSS_BORDER), cipher, code. */
+type TtsShop = { cipher: string; name?: string; region?: string; seller_type?: string; code?: string; platform?: string; shop_type?: string };
+
+/**
+ * TikTok Shop or Tokopedia. One Partner app (one redirect URL) authorizes both, so the channel comes from
+ * the shop, not from the callback URL. The documented shop fields have no Tokopedia flag; a shop is
+ * Tokopedia only when a field explicitly says so, otherwise TikTok Shop, and the owner can switch the
+ * channel on the Toko page.
+ */
+export function shopChannel(shop: Partial<TtsShop>): Channel {
+  return [shop.platform, shop.shop_type, shop.seller_type].some((v) => /tokopedia/i.test(String(v ?? ""))) ? "tokopedia" : "tiktok";
+}
+
+/**
+ * Harmless key check without a shop token: exchange a fake auth code. TikTok answers with an error either way;
+ * the message says whether it rejected the app credentials or only the (fake) code. Anything else is "unknown":
+ * better to say so than to claim the keys work.
+ */
+export async function checkTiktokKeys(): Promise<{ status: "accepted" | "rejected" | "unknown"; message: string }> {
+  const { appKey, appSecret } = creds();
+  const q = new URLSearchParams({ app_key: appKey, app_secret: appSecret, auth_code: "drack-selfcheck", grant_type: "authorized_code" });
+  const { res, json } = await requestJson("tiktok", `${AUTH_HOST}/api/v2/token/get?${q}`, {}, { retryNetwork: false });
+  const j = (json ?? {}) as { code?: number; message?: string };
+  const text = j.message ?? "";
+  const message = `[${j.code ?? `HTTP ${res.status}`}] ${text || "tanpa pesan"}`;
+  if (/app[\s_-]?(key|secret)|appkey|signature|invalid app|app not exist|client/i.test(text)) return { status: "rejected", message };
+  if (/auth[\s_-]?code|authorization code|code (is )?(invalid|expired)|invalid code/i.test(text)) return { status: "accepted", message };
+  return { status: "unknown", message };
+}
+
 function makeAdapter(channel: Channel): MarketplaceAdapter {
   const scoped = (store: Store) => ({ accessToken: store.accessToken, shopCipher: store.externalShopId });
   const productSkus = async (store: Store, productId: string) =>
@@ -153,8 +183,8 @@ function makeAdapter(channel: Channel): MarketplaceAdapter {
     async exchangeCode(code) {
       const t = await tokenCall(channel, "/api/v2/token/get", { auth_code: code, grant_type: "authorized_code" });
       // One seller token covers every authorized shop; the shop cipher is needed for every shop-scoped call.
-      const r = await call<{ shops?: { cipher: string; name?: string }[] }>("/authorization/202309/shops", { accessToken: t.accessToken }, channel);
-      const shops = (r.shops ?? []).filter((s) => s.cipher).map((s) => ({ externalShopId: s.cipher, ...(s.name ? { name: s.name } : {}) }));
+      const r = await call<{ shops?: TtsShop[] }>("/authorization/202309/shops", { accessToken: t.accessToken }, channel);
+      const shops = (r.shops ?? []).filter((s) => s.cipher).map((s) => ({ externalShopId: s.cipher, ...(s.name ? { name: s.name } : {}), channel: shopChannel(s) }));
       if (!shops.length) throw new MarketplaceError(channel, "Tidak ada toko yang diotorisasi");
       return { accessToken: t.accessToken, refreshToken: t.refreshToken, expiresIn: t.expiresIn, shops, authGroup: `tts:${t.open_id || shops[0].externalShopId}` };
     },

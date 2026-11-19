@@ -220,7 +220,7 @@ export default async function Dashboard() {
                   <td>Total</td>
                   <td className="num max-sm:hidden">{number(s30.orders)}</td>
                   <td className="num">{number(s30.revenue)}</td>
-                  <td className="num">100%</td>
+                  <td className="num">{s30.revenue > 0 ? "100%" : "0%"}</td>
                 </tr>
               </tfoot>
             </table>

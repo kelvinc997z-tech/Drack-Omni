@@ -33,7 +33,7 @@ export type TokenSet = { accessToken: string; refreshToken: string; /** seconds 
 
 export type AuthResult = TokenSet & {
   /** Every shop the seller authorized; one Store each. */
-  shops: { externalShopId: string; name?: string }[];
+  shops: { externalShopId: string; name?: string; /** when the marketplace says which channel the shop is (TikTok Shop vs Tokopedia) */ channel?: Channel }[];
   /** Stores sharing one token (one authorization for several shops): refreshed together. */
   authGroup?: string;
 };
