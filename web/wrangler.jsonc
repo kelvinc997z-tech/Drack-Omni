@@ -36,7 +36,7 @@
   "vars": {
     "APP_URL": "https://drack.online",
     "NODE_ENV": "production",
-    "MARKETPLACE_MODE": "demo"
+    "MARKETPLACE_MODE": "live"
   },
   "observability": {
     "enabled": true
