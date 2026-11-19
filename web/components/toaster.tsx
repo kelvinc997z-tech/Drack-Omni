@@ -41,7 +41,7 @@ export function Toaster() {
         <div
           key={t.id}
           role={t.ok ? "status" : "alert"}
-          className="pointer-events-auto flex w-full max-w-sm animate-[toast-in_180ms_var(--ease-out)] items-start gap-2.5 rounded-xl border border-glass-line glass-strong py-3 pr-2 pl-4 text-sm text-fg shadow-lg"
+          className="pointer-events-auto flex w-full max-w-sm animate-[toast-in_180ms_var(--ease-out)] items-start gap-2.5 rounded-xl border border-soft-line soft-bar py-3 pr-2 pl-4 text-sm text-fg shadow-lg"
         >
           {t.ok ? <CircleCheck aria-hidden className="mt-0.5 size-[18px] shrink-0 text-success" /> : <CircleAlert aria-hidden className="mt-0.5 size-[18px] shrink-0 text-danger" />}
           <p className="flex-1 py-0.5">{t.message}</p>

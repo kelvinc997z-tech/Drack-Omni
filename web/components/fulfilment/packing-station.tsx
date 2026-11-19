@@ -209,7 +209,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                 <span className="font-medium">{v.scanned} dari {v.total} unit</span>
                 <span className="text-muted">{v.complete ? "Lengkap" : `${v.total - v.scanned} lagi`}</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-sm bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
+              <div className="soft-inset mt-2 h-2.5 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
                 <div className={`h-full transition-[width] duration-200 ${v.complete ? "bg-success" : "bg-primary"}`} style={{ width: `${(v.scanned / Math.max(1, v.total)) * 100}%` }} />
               </div>
             </div>

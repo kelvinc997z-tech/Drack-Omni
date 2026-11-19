@@ -19,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const demo = !setupProblem && demoLoginEnabled();
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <section aria-hidden className="rail-glass hidden flex-col justify-between border-r border-white/10 p-10 text-white lg:flex xl:p-14">
+      <section aria-hidden className="bg-rail hidden flex-col justify-between border-r border-white/10 p-10 text-white lg:flex xl:p-14">
         <p className="font-serif text-xl font-semibold tracking-tight">Drack Omni</p>
         <div>
           <p className="max-w-md font-serif text-[32px] leading-[1.2] font-semibold tracking-[-0.01em]">Back-office untuk seller Shopee, TikTok Shop dan Tokopedia.</p>

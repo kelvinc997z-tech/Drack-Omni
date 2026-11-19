@@ -1,4 +1,4 @@
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChartColumn, ChartPie, ChevronRight, ClipboardList, Coins, Receipt, RefreshCw, ShoppingBag, TriangleAlert, Trophy, Wallet } from "lucide-react";
 import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -96,7 +96,8 @@ export default async function Dashboard() {
           id="omzet-harian"
           title="Omzet harian"
           description="30 hari terakhir, dalam rupiah. Arahkan kursor ke batang untuk rincian per channel."
-          className="md:col-span-6 lg:col-span-8 lg:row-span-2"
+          icon={<ChartColumn />}
+          className="tile-accent md:col-span-6 lg:col-span-8 lg:row-span-2"
         >
           <Stat
             label="Omzet 30 hari"
@@ -104,22 +105,22 @@ export default async function Dashboard() {
             size="lg"
             value={rupiah(s30.revenue)}
             hint={<Delta now={s30.revenue} prev={sPrev.revenue} period="30 hari sebelumnya" />}
-            className="-mx-2 mb-4 w-fit rounded-md px-2 py-1"
+            className="-mx-2 mt-2 mb-5 w-fit rounded-md px-2 py-1"
           />
           <RevenueChart rows={dailyByChannel(db, 30, now)} />
           <p className="mt-2 text-xs text-muted">Sumber: pesanan di Drack Omni per tanggal pesanan (WIB), tanpa Belum Bayar dan Dibatalkan.</p>
         </Section>
 
-        <Section id="antrian" title="Antrian kerja" description="Pekerjaan yang menunggu tindakan, saat ini" className="md:col-span-6 lg:col-span-4 lg:row-span-2">
-          <ul className="divide-y divide-border">
+        <Section id="antrian" title="Antrian kerja" description="Pekerjaan yang menunggu tindakan, saat ini" icon={<ClipboardList />} className="md:col-span-6 lg:col-span-4 lg:row-span-2">
+          <ul className="space-y-2.5">
             {queue.map((q) => (
               <li key={q.label}>
-                <Link href={q.href} className="group -mx-2 flex min-h-16 items-center gap-3 rounded-md px-2 py-2 hover:bg-primary-soft/60">
+                <Link href={q.href} className="group flex min-h-16 items-center gap-3 rounded-lg border border-soft-line px-3.5 py-2.5 shadow-[var(--shadow-raise-sm)] transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-primary),var(--shadow-raise-sm)] active:shadow-[var(--shadow-inset-sm)]">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-fg group-hover:text-primary group-hover:underline">{q.label}</span>
                     <span className="block text-xs text-muted">{q.n ? q.note : "Tidak ada"}</span>
                   </span>
-                  <span className={`text-2xl font-semibold tabular-nums ${q.n ? q.tone : "text-muted"}`}>{number(q.n)}</span>
+                  <span className={`text-[28px] leading-none font-semibold tabular-nums ${q.n ? q.tone : "text-muted"}`}>{number(q.n)}</span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
                 </Link>
               </li>
@@ -127,10 +128,10 @@ export default async function Dashboard() {
           </ul>
         </Section>
 
-        <Stat className="tile md:col-span-3 lg:col-span-3" label="Omzet hari ini" href="/reports" value={rupiah(sToday.revenue)} hint={<Delta now={sToday.revenue} prev={sYesterday.revenue} period="kemarin" />} />
-        <Stat className="tile md:col-span-3 lg:col-span-3" label="Laba kotor 30 hari" href="/reports" value={rupiah(s30.profit)} tone={s30.profit < 0 ? "danger" : "default"} hint={<Delta now={s30.profit} prev={sPrev.profit} period="30 hari sebelumnya" />} />
-        <Stat className="tile md:col-span-3 lg:col-span-3" label="Pesanan 30 hari" href="/orders?status=all" value={number(s30.orders)} hint={<Delta now={s30.orders} prev={sPrev.orders} period="30 hari sebelumnya" />} />
-        <Stat className="tile md:col-span-3 lg:col-span-3" label="Rata-rata per pesanan" href="/reports" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Omzet hari ini" icon={<Wallet />} href="/reports" value={rupiah(sToday.revenue)} hint={<Delta now={sToday.revenue} prev={sYesterday.revenue} period="kemarin" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Laba kotor 30 hari" icon={<Coins />} href="/reports" value={rupiah(s30.profit)} tone={s30.profit < 0 ? "danger" : "default"} hint={<Delta now={s30.profit} prev={sPrev.profit} period="30 hari sebelumnya" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Pesanan 30 hari" icon={<ShoppingBag />} href="/orders?status=all" value={number(s30.orders)} hint={<Delta now={s30.orders} prev={sPrev.orders} period="30 hari sebelumnya" />} />
+        <Stat className="tile md:col-span-3 lg:col-span-3" label="Rata-rata per pesanan" icon={<Receipt />} href="/reports" value={rupiah(s30.aov)} hint={`${number(s30.units)} unit terjual`} />
         <p className="-mt-1 text-xs text-muted md:col-span-6 lg:col-span-12">
           Omzet = subtotal pesanan yang sudah dibayar dan tidak dibatalkan, sebelum ongkir. Laba kotor = omzet − biaya platform − HPP.
         </p>
@@ -138,6 +139,7 @@ export default async function Dashboard() {
         <Section
           id="terlaris"
           title="Produk terlaris"
+          icon={<Trophy />}
           description="30 hari terakhir, diurutkan menurut omzet"
           actions={<CardLink href="/reports">Laporan lengkap</CardLink>}
           className="md:col-span-6 lg:col-span-7 lg:row-span-2"
@@ -183,13 +185,13 @@ export default async function Dashboard() {
           )}
         </Section>
 
-        <Section id="per-channel" title="Omzet per channel" description="30 hari terakhir" className="md:col-span-6 lg:col-span-5">
+        <Section id="per-channel" title="Omzet per channel" description="30 hari terakhir" icon={<ChartPie />} className="md:col-span-6 lg:col-span-5">
           <div
-            className="mb-3 flex h-2 w-full overflow-hidden rounded-sm bg-surface-3"
+            className="soft-inset mb-4 flex h-3 w-full overflow-hidden rounded-full p-0.5"
             role="img"
             aria-label={`Porsi omzet: ${byChannel.map((r) => `${r.c} ${pct.format(r.share)}%`).join(", ")}`}
           >
-            {byChannel.map((r) => r.share > 0 && <span key={r.c} className={`h-full border-r border-surface last:border-r-0 ${CHANNEL_BAR[r.c]}`} style={{ width: `${r.share}%` }} />)}
+            {byChannel.map((r) => r.share > 0 && <span key={r.c} className={`h-full border-r-2 border-inset first:rounded-l-full last:rounded-r-full last:border-r-0 ${CHANNEL_BAR[r.c]}`} style={{ width: `${r.share}%` }} />)}
           </div>
           <div className="overflow-x-auto">
             <table className="table table-flush">
@@ -228,6 +230,7 @@ export default async function Dashboard() {
         <Section
           id="stok-menipis"
           title="Stok menipis"
+          icon={<TriangleAlert />}
           description={`SKU dengan stok tersedia ${threshold} atau kurang, dari semua gudang. Batas diatur di Pengaturan.`}
           actions={<CardLink href="/inventory">Kelola stok</CardLink>}
           className="md:col-span-6 lg:col-span-5"

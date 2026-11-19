@@ -8,21 +8,21 @@ Source of truth for the tokens is `app/globals.css` (`@theme` plus the `[data-th
 
 **What the screens must do.** Show what needs doing now (Perlu diproses, Siap kirim, unmapped listings, low stock), let staff clear it in bulk, and give the Owner money figures they can trust: omzet, laba kotor, pencairan, laba rugi. Density, scan-ability and speed matter more than decoration. Copy is Bahasa Indonesia.
 
-**Direction: institutional bento + glass.** The Owner asked for a bento grid and glassmorphism in blue and white. Executed as a bank or treasury operations console, not a marketing page: frosted white panels on a calm, static blue-white wash, a deep-navy glass sidebar, serif document headings, tabular figures and the statement rule inside every table. Report screens are bento grids whose tile sizes follow importance; list, detail and form screens keep dense tables inside glass panels.
+**Direction: institutional bento + soft UI (neumorphism).** The Owner asked for a bento grid in Neumorphism / Soft UI, blue and white. Executed as a bank or treasury operations console: one cool blue-grey base (`#e6ecf5`) for the page and every tile, tiles extruded by a light shadow top-left and a dark one bottom-right, wells (inputs, search, selected tabs, progress tracks, icon chips) pressed in with inner shadows, a solid navy sidebar whose current item is pressed in, serif document headings, tabular figures and the statement rule inside every table. One accent tile per report screen is solid working blue with white text. List, detail and form screens keep dense flat tables inside raised panels.
 
-Reading this as: operations back-office and financial report for seller staff and owners, institutional bento + glass, dial **ENERGY 2 / RHYTHM 3 / MOTION 1**.
+Reading this as: operations back-office and financial report for seller staff and owners, institutional bento + soft UI, dial **ENERGY 2 / RHYTHM 3 / MOTION 1**.
 
-- ENERGY 2: one soft blue wash behind everything (two blurred light sources, low contrast, static) and translucent panels. No neon, no glow, no purple, no rainbow gradients, no floating blobs. The one accent is still the working blue.
-- RHYTHM 3: bento tiles of deliberately different sizes on report screens (Dashboard: large trend tile, tall work-queue tile, four figure tiles, wide top-products table, channel and low-stock tiles; P&L: 2×2 figures beside the chart; Packing: wide scan tile, tall queue, small figure tiles). One gutter (12px phone, 16px from `md`), one radius per level.
-- MOTION 1: hover and press colour changes, a 200ms sheet slide on the phone menu, toasts, the bulk bar, the sidebar group chevron. No hover scale or lift. Nothing loops. All of it stops under `prefers-reduced-motion`.
+- ENERGY 2: depth from paired shadows on one base colour, one solid blue accent tile. No gradients, glows, glass, neon, purple or blobs.
+- RHYTHM 3: bento tiles of deliberately different sizes (Dashboard: large blue revenue tile, tall work-queue tile, four figure tiles, wide top-products table, channel and low-stock tiles; P&L: 2×2 figures beside the chart; Packing: wide scan tile, tall queue, small figure tiles). 20/24px gutters so shadows have room.
+- MOTION 1: hover outlines, press = inset (150ms), the phone menu sheet, toasts, bulk bar, sidebar chevron. No scale or lift. All of it stops under `prefers-reduced-motion`.
 
 **Focal point per screen.** Dashboard: the figure row, then Antrian kerja. Orders: the table. Packing and POS: the scan field. Finance: the figure row and the statement table.
 
-**Identity motif.** The statement rule, kept inside the glass: every table header sits on a dark 1px rule (`--color-rule`), with hairlines between rows and a dark rule over a totals row, like a printed financial statement. Second motif: every marketplace identifier (order no., SKU, resi, shop ID) is set in Atkinson Hyperlegible Mono through `.code`.
+**Identity motif.** The statement rule, kept inside the soft tiles: every table header sits on a dark 1px rule (`--color-rule`), with hairlines between rows and a dark rule over a totals row, like a printed financial statement. Second motif: every marketplace identifier (order no., SKU, resi, shop ID) is set in Atkinson Hyperlegible Mono through `.code`.
 
 ### AI-slop patterns removed from the earlier UI (audit of the "Dashboard V29" version)
 
-The 2026-11 bento + glass restyle brings back panels, soft shadows and translucency because the Owner asked for them; items 2 and 3 below describe the generic version that was removed (identical cards, icon tiles, lift on hover), which stays removed.
+The 2026-11 bento + soft UI restyle brings back raised panels and shadows because the Owner asked for them; items 2 and 3 below describe the generic version that was removed (identical cards, icon tiles, lift on hover), which stays removed.
 
 1. Floating dark icon rail with hover flyouts: navigation labels hidden behind hover, a 28px-radius pill column with a glowing blue active circle (`shadow-[0_6px_16px_-4px_rgb(37_99_235/0.6)]`). Replaced by a labeled navy sidebar with collapsible groups.
 2. Everything as the same white 18px-radius card with a soft shadow on a grey canvas. Now: white page, ruled sections on the Dashboard, 4px hairline panels elsewhere, no shadows except layers that cover content.
@@ -38,13 +38,16 @@ The 2026-11 bento + glass restyle brings back panels, soft shadows and transluce
 12. Login: a 28px-radius navy panel with icon circles. Now a square navy column with a ruled list.
 13. "D" letter logo with a blue status dot that marked nothing. No logo was supplied, so the product name is a serif wordmark (R-23).
 
-### Glass and bento rules (2026-11 restyle)
+### Soft UI and bento rules (2026-11 restyle)
 
-- **Glass recipe** (`glass` utility): `--color-glass` (white 80% light, navy `rgb(16 28 50 / .8)` dark) + `backdrop-filter: blur(16px) saturate(140%)` (10px on phones) + 1px `--color-glass-line` border + `--color-glass-edge` 1px ring + soft blue-tinted `--shadow-sm`. `glass-strong` (90–92%) is for layers over scrolling content: top bar, bottom bar, popovers, command palette, phone menu sheet, toasts, bulk bar. `rail-glass` is the navy sidebar (94% light, 90% dark).
-- **Glass never stacks.** A `.card`/`.tile` inside another tile or panel turns into a plain white surface with a hairline (rule in `globals.css`), so each region has one blurred layer. Table rows never blur; row hover is a `primary-soft` tint.
-- **Wash**: `body::before`, fixed, static radial gradients in blue tones from `#f1f5fb` to `#d0dcf1` (dark: `#060c18` to `#10244b`). Darkest tone is the one used for every contrast check below.
-- **Fallbacks**: `@supports not (backdrop-filter)` and `@media (prefers-reduced-transparency: reduce)` swap every glass token for the solid `surface`/`rail` colours (the reduced-transparency branch also removes the wash and the filter). Print drops the wash, glass, blur and shadows: black on white with grey hairlines.
-- **Bento**: `.bento` = 1 column on phones, 6 from `md`, 12 from `lg`, gap 12/16px. `.tile` = padded glass panel (16/20px). `Section` renders as a tile; `Stat` takes `className="tile md:col-span-3 ..."` to be a bento cell and `size="lg"` for the headline figure; `StatRow` is a row of figure tiles (1 column below 420px, 2 up to `lg`, one row from `lg`; `stat-grid` keeps 2×2 beside a chart).
+- **One base**: page, tiles, panels and bars share `surface` (`#e6ecf5`; dark `#1b2436`). Depth is only shadow: `--shadow-raise` (`-8px -8px 16px` white 90% + `8px 8px 16px` `rgb(163 177 198 / .6)`; 5px offsets on phones), `--shadow-raise-sm` for buttons, `--shadow-inset`/`-inset-sm` for wells. Dark mode pairs `rgb(48 61 88 / .55)` with `rgb(8 12 22 / .7)`.
+- **Utilities**: `soft` (raised surface + faint light edge), `soft-inset` (well: `--color-inset` fill + inner shadows), `soft-bar` (base colour for bars, popovers, dialogs, toasts).
+- **Neumorphism's failures, fixed on purpose**: text stays dark (AA on base and inset, below); the primary button is solid blue with a blue-tinted shadow, never same-colour extruded; inputs, secondary buttons and the segmented control keep a 1px `border-strong` outline (3.9:1 on base, 3.6:1 on inset) so they read without the shadow (WCAG 1.4.11); focus is a 3px ring with 2px offset; status keeps colour plus text; tables inside tiles stay flat and dense, no shadow per row.
+- **Soft UI never stacks**: a `.card`/`.tile` inside another tile becomes flat with a hairline.
+- **Accent tile** (`.tile-accent`): solid `#1a47b8` (dark `#2554c4`), white text, blue-tinted shadow; it re-points the colour tokens inside it so charts, links, tables and chips follow (chart bars `#b4ccff`). One per screen (Dashboard revenue, landing step 4).
+- **Icon chips** (`.chip`): a lucide icon in a 40px inset circle in tile and panel headers (`Section`, `Card`, `Stat` and landing `FeatureText` take `icon`).
+- **Fallbacks**: `prefers-contrast: more` drops every shadow for a 1px `border-strong` outline. Print: white surfaces, black text, grey hairlines, no shadows, accent tile reset to black on white.
+- **Bento**: `.bento` = 1 column on phones, 6 from `md`, 12 from `lg`, gap 20/24px. `.tile` = raised panel, 24px radius, 20/24px padding. `Section` renders as a tile; `Stat` takes `className="tile md:col-span-3 ..."` for a bento cell and `size="lg"` for the headline figure (44px); `StatRow` is a row of figure tiles (1 column below 420px, 2 up to `lg`, one row from `lg`; `stat-grid` keeps 2×2 beside a chart).
 
 ## Color tokens
 
@@ -52,35 +55,38 @@ Use these as Tailwind utilities (`bg-surface`, `text-muted`, `border-rule`, `tex
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` / `surface` | #edf2f9 / #ffffff | #070e1c / #0f1a2c | solid page colour under the wash / opaque surfaces (inputs, nested panels, fallbacks) |
-| `glass` / `glass-strong` / `glass-solid` | white 80% / white 90% / #f6f8fc | navy 80% / navy 92% / #101e37 | tiles and panels / bars and popovers / opaque equivalent for sticky table headers |
-| `glass-line` / `glass-edge` | white 85% / rgb(22 50 110 / .12) | rgb(160 185 230 / .14) / black 35% | panel border / outer 1px ring |
-| `surface-2` | #eff3f9 | #16243d | quiet fills, subtotal rows |
-| `surface-3` | #e7ebf1 | #1d2c47 | pressed, neutral tag, skeleton, bar tracks |
+| `bg` / `surface` | #e6ecf5 / #e6ecf5 | #1b2436 / #1b2436 | the one soft base: page, tiles, panels, bars |
+| `inset` | #dce4ef | #171f2f | wells: inputs, search, selected tabs, tracks, chips |
+| `soft-line` / `soft-edge` | white 55% / rgb(163 177 198 / .55) | white 4% / black 40% | faint light edge on raised surfaces / bar shadow |
+| `accent-tile` | #1a47b8 | #2554c4 | the blue accent tile |
+| `surface-2` | #dde5f0 | #212b40 | quiet fills, row hover, subtotal rows |
+| `surface-3` | #d3dce9 | #151d2c | pressed, neutral tag, skeleton, bar tracks |
 | `fg` | #0e1b2e | #e4e9f2 | body text |
-| `muted` | #4f5b6d | #9aa7bd | captions, column labels, notes |
+| `muted` | #46526a | #aab6ca | captions, column labels, notes |
 | `neutral-strong` | #2c3a50 | #c5cedd | secondary text that must read stronger than muted |
-| `border` | #d3dbe7 | #24324d | hairlines between rows and around panels |
-| `border-strong` | #7a8496 | #66748e | control outlines (3:1 non-text) |
+| `border` | #c6d0de | #24324d | hairlines between rows and around panels |
+| `border-strong` | #6b7588 | #7a88a3 | control outlines (3:1 non-text) |
 | `rule` | #0e1b2e | #8996ad | statement rule: top of report sections, under table headers, above totals |
 | `primary` / `-hover` / `-soft` / `on-primary` | #1a47b8 / #133a99 / #ebf0fa / #fff | #7fa6ff / #a3c0ff / #172a52 / #0a1220 | actions, links, current tab, focus ring (`ring`), chart (`chart-1`) |
-| `rail` / `rail-glass` / `rail-fg` / `rail-dim` / `rail-hover` / `rail-active` / `rail-line` | #0b2350 / navy 94% / #c3cee3 / #8fa2c7 / #143168 / #1f3f80 / #1d3a72 | #07142e / rgb(5 14 34 / .9) / same / same / #10224a / #17306a / #142a58 | navy glass sidebar (`rail` is its solid fallback) |
+| `rail` / `rail-fg` / `rail-dim` / `rail-hover` / `rail-active` / `rail-line` | #0b2350 / #c3cee3 / #8fa2c7 / #143168 / #071a3d / #1d3a72 | #07142e / same / same / #10224a / #030c22 / #142a58 | solid navy sidebar; current item pressed in (`rail-active` + inner shadow) |
 | `success` / `-soft` / `on-success` | #12704a / #e6f4ec / #fff | #4cc587 / #10301f / #0a1220 | done, settled, positive change |
 | `warning` / `-soft` / `on-warning` | #8a5300 / #fcf0db / #fff | #edb052 / #382a0f / #0a1220 | needs action now (Perlu diproses, low stock) |
 | `danger` / `-soft` / `on-danger` | #b42318 / #fcebe9 / #fff | #f28b80 / #3d1815 / #0a1220 | destructive, out of stock, unmapped, negative change |
 | `info` / `-soft` | #0d6a8a / #e3f2f8 | #5bc0e3 / #0e2c38 | in transit |
 | `ch-shopee` / `ch-tiktok` / `ch-tokopedia` / `ch-manual` | #ee4d2d / #111827 / #06a015 / #64748b | #ff6a4a / #e6e8ec / #2ec23d / #94a3b8 | channel marks, and bars only where channels are compared |
 
-**Why these colours.** The owner asked for blue and white, in an institutional register. Navy (#0b2350) is the brand surface: it carries the sidebar and the avatar tile, so the product reads as blue at a glance while the work area stays white glass on a pale blue wash. One working blue (#1a47b8) does everything interactive; it sits apart from the three channel hues and from the status colours. Colour beyond that is reserved for status (success, warning, danger, info) and channel identity, never for decoration. Neutrals are cool greys tinted toward the navy.
+**Why these colours.** The owner asked for blue and white, in an institutional register. Navy (#0b2350) is the brand surface: it carries the sidebar and the avatar tile, so the product reads as blue at a glance while the work area is one soft blue-grey surface. One working blue (#1a47b8) does everything interactive; it sits apart from the three channel hues and from the status colours. Colour beyond that is reserved for status (success, warning, danger, info) and channel identity, never for decoration. Neutrals are cool greys tinted toward the navy.
 
 **Order status tones** (`STATUS_TONE` in `components/ui-client.tsx`): Belum Bayar neutral, Perlu Diproses warning, Siap Kirim primary, Dalam Pengiriman info, Selesai success, Dibatalkan danger. Every status keeps its text label.
 
 ### Contrast (checked with `.claude/skills/antislop-human/contrast-check.py`)
 
-Glass is checked against the composited colour over the darkest wash tone (`#d0dcf1` light, `#10244b` dark):
-Light glass `#f6f8fc`: fg 16.3, muted 6.5, primary 7.5, warning 6.0, danger 6.2, success 5.7, info 5.7, border-strong 3.6 (non-text). Muted directly on the wash 5.0. Bars at 90% (`#fafcfe`): muted 6.7. Row hover (`#f0f4fb`): muted 6.2, primary 7.2. Navy rail glass (`#172e5a`): rail-fg 8.4, rail-dim 5.2.
-Dark glass `#101e37`: fg 13.7, muted 6.8, primary 7.0, warning 8.7, danger 7.0, success 7.6, info 8.0, border-strong 3.5 (non-text). Muted on the dark wash 6.3. Dark rail glass (`#061026`): rail-fg 12.0, rail-dim 7.4.
-Solid-surface pairs (fallback and nested panels) as before:
+Soft UI (2026-11), all text on the base and on wells:
+Light base `#e6ecf5`: fg 14.6, muted 6.6, neutral-strong 9.7, primary 6.7, warning 5.3, danger 5.5, success 5.1, info 5.1, border-strong 3.9 (non-text). Inset `#dce4ef`: fg 13.5, muted 6.1, primary 6.2, border-strong 3.6. surface-2 `#dde5f0`: muted 6.2. primary on primary-soft `#d9e3f6` 6.2; neutral-strong on surface-3 8.3. White on primary 8.0.
+Accent tile: white on `#1a47b8` 8.0, `#dbe6ff` 6.4, chart bars `#b4ccff` 4.9 (graphic); dark accent `#2554c4`: white 6.7, `#dbe6ff` 5.3.
+Dark base `#1b2436`: fg 12.8, muted 7.6, primary 6.5, warning 8.1, danger 6.5, success 7.1, info 7.5, border-strong 4.4. Inset `#171f2f`: muted 8.2, border-strong 4.6. primary on primary-soft `#22345c` 5.1.
+Sidebar: rail-fg/rail 9.7, rail-dim/rail 6.0, white on pressed `rail-active` 16.9.
+Earlier pairs, for reference:
 
 Light: fg/white 17.3, muted/white 6.9, muted/surface-2 6.3, muted/surface-3 5.8, white/primary 8.0, white/primary-hover 10.0, primary/primary-soft 7.0, primary/surface-2 7.3, warning/soft 5.6, danger/soft 5.7, success/soft 5.4, info/soft 5.3, white/success 6.1, white/danger 6.6, border-strong/white 3.8 and /surface-2 3.5 (non-text).
 Sidebar: rail-fg/rail 9.7, rail-dim/rail 6.0, white/rail-active 10.1, rail-fg/rail-active (dark) 8.0.
@@ -101,20 +107,21 @@ Numbers: `tabular-nums` everywhere, right-aligned (`.num`), unit in the column h
 
 ## Shape, elevation, spacing
 
-- Radius: `sm` 4px (tags, count tags), `md` 8px (buttons, inputs, segmented control, list items), `lg` 14px (tiles, panels), `xl` 16px (dialogs, popovers, sheets, bulk bar, toasts, screenshot frames). No pills. The only round shapes are the auto-sync switch and timeline dots.
-- Elevation: tiles sit just above the wash (`shadow-sm`: 1px contact + soft blue-tinted 28px blur, low opacity). `shadow-lg` only for layers that cover content.
-- Spacing: 4px grid. Inside components 4/8/12; bento gutter 12px (phone) / 16px; tile padding 16/20px. Table rows 10px vertical padding.
-- Layout: navy glass sidebar 240px from `lg`, 64px icon column from `md` to `lg`, glass bottom bar below `md`. The top bar is a 56px frosted strip (`glass-strong`) with a hairline, sticky, so content scrolls under it. Content max 1600px with 16/24/32px gutters.
+- Radius: `sm` 6px (tags, count tags), `md` 12px (buttons, inputs, segmented control, list items), `lg` 20px (panels), `xl` 24px (bento tiles, dialogs, popovers, sheets, bulk bar, toasts, screenshot frames). Icon chips, the top-bar search and icon buttons are round. No pills. The only round shapes are the auto-sync switch and timeline dots.
+- Elevation: soft UI pairs (see rules above); `shadow-lg` for layers that cover content.
+- Spacing: 4px grid. Inside components 4/8/12; bento gutter 20px (phone) / 24px; tile padding 20/24px. Table rows 10px vertical padding.
+- Layout: navy sidebar 240px from `lg`, 64px icon column from `md` to `lg`, soft bottom bar below `md`. The top bar is a 56px soft strip (`soft-bar`) with a downward shadow, sticky; its search field is an inset well. Content max 1600px with 16/24/32px gutters.
 
 ## Component classes (`@layer components`)
 
 | Class | Purpose |
 |---|---|
-| `glass`, `glass-strong`, `rail-glass` | utilities: frosted surfaces (see Glass rules) |
-| `.card` | glass panel, 14px radius (forms, lists, tables) |
-| `.card-lift` | panel or figure that is a link: blue 1px ring on hover, no lift |
-| `.tile` | padded glass panel: a bento cell (`Section`, figure tiles) |
-| `.bento` | 1 / 6 / 12-column bento grid with one gutter |
+| `soft`, `soft-inset`, `soft-bar` | utilities: raised surface, inset well, bar/popover surface |
+| `.card` | raised panel, 20px radius (forms, lists, tables) |
+| `.card-lift` | panel or figure that is a link: blue 2px ring on hover, inset while pressed |
+| `.tile`, `.tile-accent` | padded raised panel (bento cell); the blue accent tile |
+| `.chip` | icon in a small inset circle (tile headers) |
+| `.bento` | 1 / 6 / 12-column bento grid, 20/24px gutters |
 | `.section-rule`, `.h-section` | heading row and serif heading inside a tile (used by `Section`) |
 | `.eyebrow` | small uppercase column or figure label |
 | `.stat-row`, `.stat-grid` | row of figure tiles (used by `StatRow`); 2×2 variant |
@@ -125,17 +132,17 @@ Numbers: `tabular-nums` everywhere, right-aligned (`.num`), unit in the column h
 | `.btn-ghost` | low emphasis (Reset, close) |
 | `.btn-sm`, `.btn-icon` | compact row action; square icon button (add `aria-label`) |
 | `.icon-btn` | top bar icon button (add `aria-label`) |
-| `.seg`, `.seg-item`, `.seg-count` | segmented control: joined rectangles, current one filled blue, count beside the label |
+| `.seg`, `.seg-item`, `.seg-count` | segmented control: raised bar with border, current item pressed in, blue and bold, count beside the label |
 | `.input`, `.label`, `.hint` | fields (44px on touch layouts, 36px from `md`), visible label, helper text |
 | `.table`, `.table-hover`, `.table-flush`, `.num` | statement-style table; `table-flush` drops the side padding inside tiles; `tfoot` gets the dark totals rule |
 | `.tag` | status or label tag (square-cornered, tinted, always text) |
 | `.code` | identifier text |
 
-React building blocks: `Sidebar` (labeled navy column, collapsible groups), `SectionNav` (underlined section tabs), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `ThemeToggle`, `ThemeCycleButton`, `toast()`, `RevenueChart`.
+React building blocks: `Sidebar` (labeled navy column, collapsible groups), `SectionNav` (section tabs, current one inset), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `ThemeToggle`, `ThemeCycleButton`, `toast()`, `RevenueChart`.
 
 ## Icons
 
-`lucide-react`, chosen for what the action does, not as decoration: Truck = atur pengiriman, PackageCheck = diserahkan ke kurir, Printer = cetak label, ClipboardList = picking list, RefreshCw = tarik/sinkron, Warehouse = stok, Store = listing, Plug = toko terhubung. 16px in buttons and the sidebar, 18px in the top bar, 20px in the bottom bar. Always `aria-hidden`; the text label does the work. No icon tiles, no decorative glyphs, no emoji. Report sections, figure rows and section tabs carry no icons at all.
+`lucide-react`, chosen for what the action does or what the tile holds: Truck = atur pengiriman, PackageCheck = diserahkan ke kurir, Printer = cetak label, ClipboardList = picking list, RefreshCw = tarik/sinkron, Warehouse = stok, Store = listing, Plug = toko terhubung. 16px in buttons and the sidebar, 18px in the top bar, 20px in the bottom bar. Always `aria-hidden`; the text label does the work. Tile and panel headers carry one icon in an inset chip (`.chip`); section tabs carry none. No decorative glyphs, no emoji.
 
 ## Interaction and accessibility rules
 
@@ -146,7 +153,7 @@ React building blocks: `Sidebar` (labeled navy column, collapsible groups), `Sec
 - Navigation is one model, `NAV_HUBS` in `components/sidebar.tsx`: seven hubs. Pages a role cannot open are filtered with `canSeePath` (same map the server enforces); empty hubs disappear.
   - Sidebar (`lg`): single-page hubs are rows; multi-page hubs are groups whose header button (`aria-expanded`) collapses them. The group holding the current page starts open, so the list fits a 768px-tall laptop. Collapsed groups show their pending count. Current page: white text, deeper navy fill, white bar on the left edge. Search (Ctrl K) and theme at the bottom.
   - Icon column (`md` to `lg`): one icon per hub with a tooltip on hover and focus; the same left-bar marker.
-  - Section tabs above the page title on a hub's list pages (underlined text tabs). Detail pages show a back link instead. A create form opts out with `tab: false`.
+  - Section tabs above the page title on a hub's list pages (text tabs; the current one is pressed in, blue and bold). Detail pages show a back link instead. A create form opts out with `tab: false`.
   - Top bar: hub › page breadcrumb, "Mode demo" tag in demo mode, date (Asia/Jakarta, from `xl`), search field opening the Ctrl/Cmd+K palette, notifications popover with the work queue counts, Pengaturan, account popover (theme, mode, Keluar).
   - Phones: white bottom bar (Dashboard, Pesanan, Stok, Produk, Menu), active item blue with a top bar marker, and a native `<dialog>` sheet with every hub and page; Escape closes it and focus returns to Menu. `main` has bottom padding so the bar never covers content.
 - Dashboard is a report in a bento grid: dated subtitle ("Per Kamis, 19 November 2026 pukul 08.02 WIB"), trend tile with the 30-day headline figure, work-queue tile, figure tiles with change against a named period (▲/▼ plus colour for direction only, "Belum ada data …" when there is no comparison), definitions under the row, work queue list, chart with legend and source line, statement tables with totals rows.
@@ -161,9 +168,9 @@ React building blocks: `Sidebar` (labeled navy column, collapsible groups), `Sec
 - Do give each screen one primary button. Destructive actions last, after a divider.
 - Do put the deciding field early in tables, right-align numbers, put units in headers, add a totals row where a column sums.
 - Do use `.bento` + `Section`/`Stat` tiles for report-like screens and `Card` for forms and lists. Size tiles by importance, not to fill space.
-- Do keep glass opacity at 80%+ and re-run the contrast check against the darkest wash tone when a token changes.
-- Don't stack glass (nested panels become solid automatically), blur table rows, or add more wash shapes. Don't add glows, neon, purple, hover scale, pills or icon tiles.
+- Do keep text dark on the base, the primary button solid blue, and a 1px border on every control; re-run the contrast check when a token changes.
+- Don't extrude table rows, stack raised panels (nested ones go flat automatically), use same-colour extruded primary buttons, or rely on shadow alone for a boundary. Don't add gradients, glows, glass, neon, purple, hover scale or pills.
 - Don't use channel colours outside channel marks and channel comparisons.
 - Don't put Tailwind palette colours or hex in components. Add a token.
 - Don't render `Product.emoji` as a visual. It stays a form field.
-- Landing page and login: same wash, glass tiles and fonts. The landing features are a bento of glass tiles (flagship feature full width, smaller features in half tiles), screenshots sit in a glass frame; the login form is a glass tile beside the navy glass column. Tone stays sober. Product visuals are real screenshots (regenerate `public/landing/*.png` from the demo when the UI changes) or the explanatory diagrams in `components/landing/mocks.tsx`.
+- Landing page and login: same soft base, raised tiles, icon chips and fonts. The landing features are a bento of raised tiles (flagship feature full width, smaller features in half tiles, step 4 as the blue accent tile), screenshots sit in a raised frame with an inset bezel; the login form is a raised tile with inset fields beside the navy column. Tone stays sober. Product visuals are real screenshots (regenerate `public/landing/*.png` from the demo when the UI changes) or the explanatory diagrams in `components/landing/mocks.tsx`.

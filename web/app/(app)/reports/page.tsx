@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Boxes, Coins, Download, Percent, ShoppingBag, Store, Trophy, Wallet } from "lucide-react";
 import { Card, ChannelBadge, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
@@ -38,14 +38,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </form>
 
       <StatRow>
-        <Stat label="Omzet" value={rupiah(r.total.revenue)} />
-        <Stat label="Pesanan" value={number(r.total.orders)} hint={`${number(r.total.cancelled)} dibatalkan`} />
-        <Stat label="Biaya platform" value={rupiah(r.total.fees)} />
-        <Stat label="HPP" value={rupiah(r.total.cogs)} />
-        <Stat label="Laba kotor" value={rupiah(r.total.profit)} hint={`margin ${margin}%`} tone={r.total.profit < 0 ? "danger" : "good"} />
+        <Stat icon={<Wallet />} label="Omzet" value={rupiah(r.total.revenue)} />
+        <Stat icon={<ShoppingBag />} label="Pesanan" value={number(r.total.orders)} hint={`${number(r.total.cancelled)} dibatalkan`} />
+        <Stat icon={<Percent />} label="Biaya platform" value={rupiah(r.total.fees)} />
+        <Stat icon={<Boxes />} label="HPP" value={rupiah(r.total.cogs)} />
+        <Stat icon={<Coins />} label="Laba kotor" value={rupiah(r.total.profit)} hint={`margin ${margin}%`} tone={r.total.profit < 0 ? "danger" : "good"} />
       </StatRow>
 
-      <Card title="Per toko" description="Termasuk pesanan manual (WhatsApp, Instagram, offline)" className="mt-4">
+      <Card icon={<Store />} title="Per toko" description="Termasuk pesanan manual (WhatsApp, Instagram, offline)" className="mt-4">
         {r.perStore.length === 0 ? (
           <Empty title="Belum ada toko">Hubungkan toko di halaman Toko Terhubung.</Empty>
         ) : (
@@ -95,7 +95,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         )}
       </Card>
 
-      <Card title="Penjualan per produk" description="Urut omzet tertinggi" className="mt-4">
+      <Card icon={<Trophy />} title="Penjualan per produk" description="Urut omzet tertinggi" className="mt-4">
         {r.products.length === 0 ? (
           <Empty title="Tidak ada penjualan di periode ini">Ubah rentang tanggal di atas untuk melihat periode lain.</Empty>
         ) : (
@@ -113,7 +113,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <td className="num">{rupiah(p.revenue)}</td>
                       <td className="num">
                         <span className="inline-flex items-center justify-end gap-2">
-                          <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden bg-surface-3 sm:block">
+                          <span aria-hidden className="soft-inset hidden h-2 w-16 overflow-hidden rounded-full sm:block">
                             <span className="block h-full bg-primary" style={{ width: `${share}%` }} />
                           </span>
                           <span className="w-12">{share.toFixed(1)}%</span>

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ClipboardCheck, History, MapPin, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Boxes, ClipboardCheck, Coins, History, MapPin, PackageOpen, RefreshCw, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { adjustStockAction, syncAllStockAction, transferStockAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -39,10 +39,10 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         }
       />
       <StatRow>
-        <Stat label="Total unit di gudang" value={number(totals.units)} />
-        <Stat label="Nilai persediaan (HPP)" value={rupiah(totals.value)} />
-        <Stat label="Unit dipesan (belum dikirim)" value={number(totals.reserved)} />
-        <Stat label="Listing belum sinkron" value={number(outOfSync)} tone={outOfSync ? "warn" : "good"} hint={outOfSync ? "Tekan Sinkron stok untuk memperbarui" : "Semua listing sesuai"} />
+        <Stat icon={<Boxes />} label="Total unit di gudang" value={number(totals.units)} />
+        <Stat icon={<Coins />} label="Nilai persediaan (HPP)" value={rupiah(totals.value)} />
+        <Stat icon={<PackageOpen />} label="Unit dipesan (belum dikirim)" value={number(totals.reserved)} />
+        <Stat icon={<RefreshCw />} label="Listing belum sinkron" value={number(outOfSync)} tone={outOfSync ? "warn" : "good"} hint={outOfSync ? "Tekan Sinkron stok untuk memperbarui" : "Semua listing sesuai"} />
       </StatRow>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
@@ -99,7 +99,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </Card>
 
         <div className="min-w-0 space-y-4">
-          <Card title={<span className="inline-flex items-center gap-2"><SlidersHorizontal aria-hidden className="size-4 text-muted" />Penyesuaian stok</span>} description="Barang masuk, keluar, atau hasil stock opname">
+          <Card icon={<SlidersHorizontal />} title="Penyesuaian stok" description="Barang masuk, keluar, atau hasil stock opname">
             <ActionForm action={adjustStockAction} inlineError className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="adj-sku" className="label">Produk</label>
@@ -134,7 +134,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <SubmitButton className="btn-primary w-full">Simpan & sinkronkan</SubmitButton>
             </ActionForm>
           </Card>
-          <Card title={<span className="inline-flex items-center gap-2"><ArrowLeftRight aria-hidden className="size-4 text-muted" />Transfer antar gudang</span>}>
+          <Card icon={<ArrowLeftRight />} title="Transfer antar gudang">
             <ActionForm action={transferStockAction} inlineError className="space-y-3 p-4 md:p-5">
               <div>
                 <label htmlFor="tr-sku" className="label">Produk</label>
@@ -160,7 +160,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      <Card title={<span className="inline-flex items-center gap-2"><History aria-hidden className="size-4 text-muted" />Mutasi stok terakhir</span>} description="30 perubahan terbaru dari semua gudang" className="mt-4">
+      <Card icon={<History />} title="Mutasi stok terakhir" description="30 perubahan terbaru dari semua gudang" className="mt-4">
         {movements.length === 0 ? (
           <Empty title="Belum ada mutasi">Setiap penyesuaian, transfer, dan pesanan terkirim akan tercatat di sini.</Empty>
         ) : (

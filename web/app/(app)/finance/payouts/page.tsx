@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Search, Wallet } from "lucide-react";
+import { BadgeCheck, Download, Hourglass, RefreshCw, Scale, Search, Wallet } from "lucide-react";
 import Link from "next/link";
 import { pullPayoutsAction, recordPayoutAction, resolvePayoutAction } from "@/app/finance-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -64,10 +64,10 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
       )}
 
       <StatRow>
-        <Stat label="Dana diharapkan" value={rupiah(sum.expected)} hint={`${number(sum.count)} pesanan, potongan ${rupiah(sum.fees)}`} />
-        <Stat label="Sudah cair" value={rupiah(sum.received)} tone="good" />
-        <Stat label="Menunggu cair" value={rupiah(sum.pending)} />
-        <Stat label="Selisih belum dicek" value={rupiah(sum.mismatchAmount)} hint={`${number(sum.mismatchCount)} pesanan`} tone={sum.mismatchCount ? "danger" : "default"} href={sum.mismatchCount ? link({ status: "mismatch", page: undefined }) : undefined} />
+        <Stat icon={<Wallet />} label="Dana diharapkan" value={rupiah(sum.expected)} hint={`${number(sum.count)} pesanan, potongan ${rupiah(sum.fees)}`} />
+        <Stat icon={<BadgeCheck />} label="Sudah cair" value={rupiah(sum.received)} tone="good" />
+        <Stat icon={<Hourglass />} label="Menunggu cair" value={rupiah(sum.pending)} />
+        <Stat icon={<Scale />} label="Selisih belum dicek" value={rupiah(sum.mismatchAmount)} hint={`${number(sum.mismatchCount)} pesanan`} tone={sum.mismatchCount ? "danger" : "default"} href={sum.mismatchCount ? link({ status: "mismatch", page: undefined }) : undefined} />
       </StatRow>
 
       <Card className="mt-4">

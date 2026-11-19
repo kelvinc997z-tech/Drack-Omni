@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { ChartColumn, Coins, Download, Landmark, ReceiptText, Store, Wallet } from "lucide-react";
 import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
@@ -58,21 +58,21 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
 
       {/* Bento: the four figures as a 2×2 block beside the monthly chart */}
       <div className="bento">
-        <StatRow className="stat-grid md:col-span-6 lg:col-span-5">
-          <Stat label="Omzet" value={rupiah(t.revenue)} hint={`${number(t.orders)} pesanan`} />
-          <Stat label="Laba kotor" value={rupiah(t.grossProfit)} hint="Setelah HPP dan biaya marketplace" />
-          <Stat label="Pengeluaran & refund" value={rupiah(t.expenses + t.refunds)} hint={`Refund ${rupiah(t.refunds)}`} />
-          <Stat label="Laba bersih" value={rupiah(t.net)} hint={`Margin ${margin}%`} tone={t.net < 0 ? "danger" : "good"} />
+        <StatRow className="stat-grid md:col-span-6 lg:col-span-6">
+          <Stat icon={<Wallet />} label="Omzet" value={rupiah(t.revenue)} hint={`${number(t.orders)} pesanan`} />
+          <Stat icon={<Coins />} label="Laba kotor" value={rupiah(t.grossProfit)} hint="Setelah HPP dan biaya marketplace" />
+          <Stat icon={<ReceiptText />} label="Pengeluaran & refund" value={rupiah(t.expenses + t.refunds)} hint={`Refund ${rupiah(t.refunds)}`} />
+          <Stat icon={<Landmark />} label="Laba bersih" value={rupiah(t.net)} hint={`Margin ${margin}%`} tone={t.net < 0 ? "danger" : "good"} />
         </StatRow>
 
-        <Card title="Laba bersih per bulan" description="Arahkan kursor ke batang untuk omzet dan laba bulan itu" className="md:col-span-6 lg:col-span-7">
+        <Card icon={<ChartColumn />} title="Laba bersih per bulan" description="Arahkan kursor ke batang untuk omzet dan laba bulan itu" className="md:col-span-6 lg:col-span-6">
           <div className="p-4 md:p-5">
             <ProfitChart rows={p.monthly} />
           </div>
         </Card>
       </div>
 
-      <Card title="Laba rugi per toko" description="Pengeluaran tanpa toko masuk kolom Umum" className="mt-4">
+      <Card icon={<Store />} title="Laba rugi per toko" description="Pengeluaran tanpa toko masuk kolom Umum" className="mt-4">
         <div className="overflow-x-auto">
           <table className="table">
             <thead>

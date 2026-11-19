@@ -149,7 +149,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
                     onClick={() => add(p.sku)}
                     disabled={s - inCart <= 0}
                     aria-label={`Tambah ${p.name}, ${rupiah(p.price)}, stok ${s}`}
-                    className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-md border border-border bg-surface p-3 text-left transition-colors duration-150 hover:border-primary hover:bg-primary-soft active:bg-surface-3 disabled:opacity-50"
+                    className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-lg border border-soft-line bg-surface p-3 text-left shadow-[var(--shadow-raise-sm)] transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-primary),var(--shadow-raise-sm)] active:shadow-[var(--shadow-inset-sm)] disabled:opacity-50"
                   >
                     <span className="line-clamp-2 text-sm font-medium">{p.name}</span>
                     <span>

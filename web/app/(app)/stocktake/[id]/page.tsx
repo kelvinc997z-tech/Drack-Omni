@@ -60,7 +60,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
       </StatRow>
 
       {counting && (
-        <Card title={<span className="inline-flex items-center gap-2"><ScanBarcode aria-hidden className="size-4 text-muted" />Scan barang</span>} description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan." className="mt-4">
+        <Card icon={<ScanBarcode />} title="Scan barang" description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan." className="mt-4">
           <ActionForm action={scanCountAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
             <input type="hidden" name="id" value={st.id} />
             <div className="min-w-56 flex-1">

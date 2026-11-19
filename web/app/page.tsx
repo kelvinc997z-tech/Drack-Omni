@@ -1,4 +1,4 @@
-import { ChevronDown, LogIn } from "lucide-react";
+import { ChartColumn, ChevronDown, Link2, ListChecks, LogIn, Printer, RefreshCw } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -52,20 +52,27 @@ function SectionHeading({ id, title, lead }: { id?: string; title: ReactNode; le
   );
 }
 
-function FeatureText({ title, children }: { title: string; children: ReactNode }) {
+function FeatureText({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div>
-      <h3 className="font-serif text-xl leading-snug font-semibold tracking-[-0.005em]">{title}</h3>
+      <div className="flex items-center gap-3">
+        {icon && (
+          <span aria-hidden className="chip [&>svg]:size-[18px]">
+            {icon}
+          </span>
+        )}
+        <h3 className="font-serif text-xl leading-snug font-semibold tracking-[-0.005em]">{title}</h3>
+      </div>
       <div className="mt-2.5 space-y-3 text-[15px] leading-relaxed text-muted">{children}</div>
     </div>
   );
 }
 
-/** Real screenshot of the app in demo mode, in a glass frame with a hairline around the image. */
+/** Real screenshot of the app in demo mode, in a raised soft frame with a hairline around the image. */
 function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
-    <div className="glass rounded-xl p-1.5 sm:p-2">
-      <div className="overflow-hidden rounded-[10px] border border-border bg-surface">
+    <div className="soft rounded-xl p-2 sm:p-3">
+      <div className="overflow-hidden rounded-[14px] border border-border-strong/40 bg-white shadow-[var(--shadow-inset-sm)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- static file, no optimizer on Workers */}
       <img src={src} alt={alt} width={1440} height={900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="block h-auto w-full" />
       </div>
@@ -136,7 +143,7 @@ export default function LandingPage() {
         Lewati ke konten
       </a>
 
-      <header className="glass-strong sticky top-0 z-40 border-b border-glass-line shadow-[0_1px_0_var(--color-glass-edge)]">
+      <header className="soft-bar sticky top-0 z-40 border-b border-soft-line shadow-[0_10px_20px_-14px_var(--neu-dark)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
           <LandingBrand />
           <nav aria-label="Navigasi halaman" className="flex items-center gap-1">
@@ -220,7 +227,7 @@ export default function LandingPage() {
             {/* Bento: the flagship feature spans the full width, the rest sit in tiles sized by weight */}
             <div className="bento mt-12">
             <div className="tile grid grid-cols-1 items-start gap-8 md:col-span-6 md:p-8 lg:col-span-12 lg:grid-cols-2 lg:gap-14 lg:p-10">
-              <FeatureText title="Sinkron stok otomatis ke semua listing">
+              <FeatureText title="Sinkron stok otomatis ke semua listing" icon={<RefreshCw />}>
                 <p>
                   Setiap pesanan dibayar, dikirim, atau dibatalkan, dan setiap kali stok gudang diubah, Drack Omni menghitung ulang stok tersedia lalu mengirimnya ke semua listing
                   yang terhubung ke SKU tersebut.
@@ -236,7 +243,7 @@ export default function LandingPage() {
 
               <div className="tile md:col-span-6 md:p-8 lg:col-span-12">
               <div className="max-w-3xl">
-                <FeatureText title="Pesanan terpusat, diproses sekaligus">
+                <FeatureText title="Pesanan terpusat, diproses sekaligus" icon={<ListChecks />}>
                   <p>
                     Satu daftar untuk semua toko, dengan tab per status. Cari berdasarkan nomor pesanan, nomor resi, nama pembeli, atau SKU. Centang beberapa pesanan lalu atur
                     pengiriman, serahkan ke kurir, atau batalkan dalam satu langkah.
@@ -247,7 +254,7 @@ export default function LandingPage() {
               </div>
               </div>
                 <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
-                  <FeatureText title="Mapping SKU">
+                  <FeatureText title="Mapping SKU" icon={<Link2 />}>
                     <p>Satu master SKU bisa dipakai banyak listing di banyak toko, walau judulnya berbeda di tiap marketplace.</p>
                   </FeatureText>
                   <figure className="mt-5">
@@ -256,7 +263,7 @@ export default function LandingPage() {
                   </figure>
                 </div>
                 <div className="tile md:col-span-3 md:p-8 lg:col-span-6">
-                  <FeatureText title="Label & picking list">
+                  <FeatureText title="Label & picking list" icon={<Printer />}>
                     <p>
                       Cetak label pengiriman dari pesanan yang dipilih. Picking list menjumlahkan qty per gudang dan SKU, jadi barang yang sama dari beberapa pesanan cukup diambil
                       sekali.
@@ -274,7 +281,7 @@ export default function LandingPage() {
                 <MockCaption>Dashboard dalam mode demo. Laba kotor = omzet dikurangi biaya platform dan HPP. Angka berasal dari data contoh.</MockCaption>
               </figure>
               <div className="lg:order-2">
-                <FeatureText title="Dashboard dan laporan laba">
+                <FeatureText title="Dashboard dan laporan laba" icon={<ChartColumn />}>
                   <p>
                     Dashboard menampilkan omzet hari ini dan 30 hari, grafik omzet harian per channel, produk terlaris, stok yang menipis, dan jumlah pesanan yang perlu diproses.
                   </p>
@@ -296,7 +303,7 @@ export default function LandingPage() {
             />
             <ol className="mt-10 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4">
               {STEPS.map((s, i) => (
-                <li key={s.title} className={`tile ${i === STEPS.length - 1 ? "shadow-[inset_0_3px_0_var(--color-primary),0_0_0_1px_var(--color-glass-edge),var(--shadow-sm)]" : ""}`}>
+                <li key={s.title} className={`tile ${i === STEPS.length - 1 ? "tile-accent" : ""}`}>
                   <div className="flex items-baseline gap-2">
                     <span className="font-serif text-lg font-semibold text-muted tabular-nums">{i + 1}.</span>
                     <h3 className="text-base font-semibold">{s.title}</h3>
@@ -345,7 +352,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="glass-strong border-t border-glass-line">
+      <footer className="soft-bar border-t border-soft-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:flex-row md:items-center md:justify-between md:px-6">
           <div>
             <LandingBrand subtitle={false} />

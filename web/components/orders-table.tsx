@@ -207,7 +207,7 @@ export function OrdersTable({
           aria-label="Tindakan massal"
           className="no-print fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-[calc(50%+2rem)] md:w-max md:max-w-[calc(100vw-7rem)] md:-translate-x-1/2 lg:left-[calc(50%+7.5rem)] lg:max-w-[calc(100vw-18rem)]"
         >
-          <ActionForm action={bulkOrderAction} id="bulk" className="rounded-xl border border-glass-line glass-strong p-2 shadow-[0_0_0_1px_var(--color-glass-edge),var(--shadow-lg)]">
+          <ActionForm action={bulkOrderAction} id="bulk" className="rounded-xl border border-soft-line soft-bar p-2 shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)]">
             {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1 pr-1 max-md:w-full max-md:justify-between">

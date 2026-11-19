@@ -151,11 +151,11 @@ function Tip({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Current page: white text, deeper navy fill and a white bar on the left edge, so the marker
+// Current page: white text, pressed-in (inset) deeper navy fill and a white bar on the left edge, so the marker
 // survives the icon-only column and does not rely on color alone.
 const ROW = "group relative flex items-center gap-3 rounded-sm text-[13.5px] transition-colors duration-150 focus-visible:outline-white";
 const ROW_OFF = "text-rail-fg hover:bg-rail-hover hover:text-white";
-const ROW_ON = "bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-white";
+const ROW_ON = "bg-rail-active font-semibold text-white shadow-[inset_3px_3px_7px_rgb(0_0_0/0.5),inset_-2px_-2px_6px_rgb(255_255_255/0.07)] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-white";
 
 function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
   return (
@@ -182,7 +182,7 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
   const isOpen = (id: string) => manual[id] ?? id === currentHub;
 
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-white/10 rail-glass md:flex lg:w-60">
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-white/10 bg-rail md:flex lg:w-60">
       <Link
         href="/dashboard"
         aria-label="Drack Omni, ke Dashboard"
@@ -299,7 +299,7 @@ export function SectionNav({ role }: { role?: Role }) {
   const hub = tabs;
   return (
     <nav ref={ref} aria-label={`Bagian ${hub.label}`} className="no-print -mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:px-0 [&::-webkit-scrollbar]:hidden">
-      <ul className="flex min-w-max items-stretch gap-5 border-b border-border md:min-w-0 md:gap-6">
+      <ul className="flex min-w-max items-stretch gap-1.5 md:min-w-0">
         {hub.items.map((i) => {
           const on = i.href === path;
           return (
@@ -307,8 +307,8 @@ export function SectionNav({ role }: { role?: Role }) {
               <Link
                 href={i.href}
                 aria-current={on ? "page" : undefined}
-                className={`-mb-px inline-flex min-h-11 items-center border-b-2 text-[13.5px] whitespace-nowrap transition-colors duration-150 md:min-h-10 ${
-                  on ? "border-primary font-semibold text-fg" : "border-transparent text-muted hover:border-border-strong hover:text-fg"
+                className={`inline-flex min-h-11 items-center rounded-md px-3.5 text-[13.5px] whitespace-nowrap transition-shadow duration-150 md:min-h-10 ${
+                  on ? "soft-inset font-semibold text-primary" : "text-muted hover:text-fg hover:shadow-[var(--shadow-raise-sm)]"
                 }`}
               >
                 {i.label}
@@ -452,7 +452,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
 
   return (
     <>
-      <nav aria-label="Navigasi cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-glass-line glass-strong shadow-[0_-1px_0_var(--color-glass-edge)] pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Navigasi cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-soft-line soft-bar shadow-[0_-10px_20px_-14px_var(--neu-dark)] pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, minmax(0, 1fr))` }}>
           {bottom.map(({ href, short, Icon, count }) => {
             const active = inBottom(href);
@@ -490,7 +490,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl glass-strong p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
+        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl soft-bar p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
       >
         {open && (
           <div className="flex max-h-[88dvh] flex-col">

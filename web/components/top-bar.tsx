@@ -13,10 +13,10 @@ function hidePopover(el: Element | null) {
 }
 
 const POP =
-  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-glass-line glass-strong p-0 text-fg shadow-[0_0_0_1px_var(--color-glass-edge),var(--shadow-lg)] md:right-4 lg:right-6";
+  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-soft-line soft-bar p-0 text-fg shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)] md:right-4 lg:right-6";
 
 /**
- * Top bar: a frosted strip (glass-strong) with a hairline under it, so content scrolls under it. Left: hub and page (a breadcrumb), demo flag.
+ * Top bar: a soft strip (soft-bar) with a hairline under it, so content scrolls under it. Left: hub and page (a breadcrumb), demo flag.
  * Right: date, search field (Ctrl/Cmd+K), work-queue notifications, settings and the account menu.
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
@@ -28,7 +28,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
   const accountId = useId();
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-glass-line glass-strong shadow-[0_1px_0_var(--color-glass-edge)]">
+    <header className="no-print sticky top-0 z-30 border-b border-soft-line soft-bar shadow-[0_10px_20px_-14px_var(--neu-dark)]">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/dashboard" className="flex min-h-11 items-center font-serif text-base font-semibold tracking-tight md:hidden">
@@ -51,7 +51,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           <button
             type="button"
             onClick={openSearch}
-            className="mr-1 hidden h-9 w-56 items-center gap-2 rounded-md border border-border-strong bg-surface pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-72"
+            className="soft-inset mr-1 hidden h-10 w-56 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-72"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
@@ -184,7 +184,7 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
       onClick={(e) => {
         if (e.target === e.currentTarget) dialog.current?.close();
       }}
-      className="no-print m-auto mt-[12vh] w-[min(36rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-glass-line glass-strong p-0 text-fg shadow-[0_0_0_1px_var(--color-glass-edge),var(--shadow-lg)] backdrop:bg-overlay"
+      className="no-print m-auto mt-[12vh] w-[min(36rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-soft-line soft-bar p-0 text-fg shadow-[0_0_0_1px_var(--color-soft-edge),var(--shadow-lg)] backdrop:bg-overlay"
     >
       <div className="flex items-center gap-3 border-b border-border px-4">
         <Search aria-hidden className="size-5 shrink-0 text-muted" />
