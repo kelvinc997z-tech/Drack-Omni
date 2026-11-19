@@ -373,6 +373,16 @@ export default function LandingPage() {
                     Masuk
                   </Link>
                 </li>
+                <li>
+                  <Link href="/kebijakan-privasi" className="btn-ghost">
+                    Kebijakan Privasi
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/syarat-layanan" className="btn-ghost">
+                    Syarat Layanan
+                  </Link>
+                </li>
               </ul>
             </nav>
             <ThemeToggle className="w-full sm:w-64" />

@@ -8,6 +8,9 @@ import { authSecret, SESSION_COOKIE } from "@/lib/auth/secret";
 // Every permission-gated area (returns, packing, purchasing, stocktake, ...) is protected too.
 const PROTECTED = [...new Set(["/dashboard", "/api/auth", "/akses-ditolak", ...PATH_PERMISSION.map(([p]) => p)])];
 
+/** Public without a session: landing, login, and the legal pages the marketplace partner review links to. */
+const PUBLIC_PAGES = ["/", "/login", "/kebijakan-privasi", "/syarat-layanan"];
+
 async function hasSession(token: string | undefined) {
   if (!token) return false;
   try {
@@ -20,7 +23,7 @@ async function hasSession(token: string | undefined) {
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const isProtected = PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+  const isProtected = !PUBLIC_PAGES.includes(path) && PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
   const signedIn = await hasSession(req.cookies.get(SESSION_COOKIE)?.value);
 
   if (isProtected && !signedIn) {

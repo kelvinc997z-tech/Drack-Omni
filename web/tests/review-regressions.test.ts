@@ -219,6 +219,13 @@ describe("proxy", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 
+  it.each(["/", "/login", "/kebijakan-privasi", "/syarat-layanan"])("lets signed-out visitors open %s", async (p) => {
+    const { proxy } = await import("@/proxy");
+    const res = await proxy(new NextRequest(`http://localhost${p}`));
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.status).toBe(200);
+  });
+
   it("overwrites a client-sent path header", async () => {
     await signIn("owner");
     const { proxy } = await import("@/proxy");

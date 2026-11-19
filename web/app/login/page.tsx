@@ -62,7 +62,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-4 px-1 text-sm text-muted">
             <Link href="/" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">Kembali ke beranda</Link>
           </p>
-          <p className="mt-2 px-1 text-xs text-muted">© {new Date().getFullYear()} PT Drack Things Indonesia</p>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 px-1 text-xs text-muted">
+            <span>© {new Date().getFullYear()} PT Drack Things Indonesia</span>
+            <Link href="/kebijakan-privasi" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">Kebijakan Privasi</Link>
+            <Link href="/syarat-layanan" className="inline-flex min-h-11 items-center hover:text-fg hover:underline">Syarat Layanan</Link>
+          </p>
         </div>
       </div>
     </main>
