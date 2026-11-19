@@ -1,14 +1,12 @@
-import { ArrowRight, LogIn } from "lucide-react";
-import Link from "next/link";
+import { LogoMark } from "@/components/logo";
 import type { ReactNode } from "react";
 import { BoardLive, Readout } from "./board-live";
 
 /*
- * Hero "board": Drack Omni as the circuit board between marketplaces and operations.
+ * "Cara kerja" board: Drack Omni as the circuit board between marketplaces and operations.
  * Inputs (channels) on the left feed the central chip through traces; outputs (warehouse,
- * labels, profit) leave on the right; a shipping label prints out of the slot under the chip
- * and carries the call to action. Everything except the chip text and the label CTA is
- * decorative and aria-hidden. Desktop (lg+) uses a fixed-height grid so the SVG traces line up
+ * labels, profit) leave on the right. The chip in the middle carries the name and a short
+ * role line; modules and traces are decorative and aria-hidden. Desktop (lg+) uses a fixed-height grid so the SVG traces line up
  * with the modules; smaller screens stack the parts with short vertical connectors.
  */
 
@@ -108,7 +106,7 @@ function Connector() {
   );
 }
 
-export function HeroBoard({ children }: { children: ReactNode }) {
+export function Board({ children }: { children: ReactNode }) {
   return (
     <BoardLive className="board relative mx-auto max-w-6xl rounded-[28px] p-4 sm:p-6 lg:p-8">
       {/* silkscreen and hardware details */}
@@ -167,8 +165,8 @@ export function HeroBoard({ children }: { children: ReactNode }) {
   );
 }
 
-/** The central chip: real heading and copy, with the decorative readout. */
-export function Chip({ title, lead }: { title: ReactNode; lead: ReactNode }) {
+/** The core chip in the "Cara kerja" diagram: mark, name, a one-line role and the readout. */
+export function CoreChip() {
   return (
     <div className="board-chip relative w-full rounded-[22px] p-5 sm:p-7">
       <div aria-hidden className="flex items-center justify-between">
@@ -177,55 +175,22 @@ export function Chip({ title, lead }: { title: ReactNode; lead: ReactNode }) {
           <span className="h-1.5 w-1 rounded-full bg-fg/70" />
           <span className="h-1.5 w-1 rounded-full bg-fg/70" />
         </span>
-        <span className="soft-inset grid size-9 place-items-center rounded-lg text-[12px] font-bold text-primary">DO</span>
+        <span className="board-mono text-muted">DO-1</span>
       </div>
-      <p className="board-mono mt-3 text-primary">Drack Omni · ERP omnichannel</p>
-      <h1 id="hero-title" className="mt-2 text-[34px] leading-[1.04] font-bold tracking-[-0.02em] text-fg uppercase sm:text-[44px] lg:text-[40px] xl:text-[44px]">
-        {title}
-      </h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-[16px]">{lead}</p>
+      <div className="mt-4 flex items-center gap-3">
+        <LogoMark size={44} />
+        <div>
+          <p className="text-[24px] leading-tight font-bold text-fg">Drack Omni</p>
+          <p className="board-mono text-primary">Back office omnichannel</p>
+        </div>
+      </div>
+      <p className="mt-4 text-[15px] leading-relaxed text-muted">
+        Satu sumber angka untuk pesanan dan stok. Yang masuk dari setiap kanal diproses di sini, lalu keluar sebagai stok yang benar, label, dan laporan.
+      </p>
       <div aria-hidden className="board-readout mt-5">
         <span className="text-[#6f86b8]">‹</span>
         <Readout />
         <span className="text-[#6f86b8]">›</span>
-      </div>
-    </div>
-  );
-}
-
-/** Shipping label printing out of the slot under the chip; carries the call to action. */
-export function PrintedLabel() {
-  return (
-    <div className="relative w-full max-w-[400px]">
-      <div aria-hidden className="board-slot mx-auto mt-5 h-3 w-[86%] rounded-full" />
-      <div className="relative mx-auto -mt-1.5 w-[80%] overflow-hidden pb-4">
-        <div className="board-label rounded-b-md px-4 pt-4 pb-4 text-[#0f1d33]">
-          <div aria-hidden className="flex items-start justify-between gap-3 border-b border-dashed border-[#9aa6b8] pb-2 font-mono text-[11px] leading-tight">
-            <span>
-              <span className="block font-bold">LABEL PENGIRIMAN</span>
-              <span className="block">J&amp;T Express · Reguler</span>
-            </span>
-            <span className="text-right">
-              <span className="block">Resi</span>
-              <span className="block font-bold">JT7788120911</span>
-            </span>
-          </div>
-          <div aria-hidden className="mt-2 font-mono text-[11px] leading-snug">
-            <span className="block">No. pesanan 261100111840 · Shopee</span>
-            <span className="block">Kemeja Oxford Putih - M × 1 · Rak A-01-01</span>
-          </div>
-          <div aria-hidden className="board-barcode mt-2 h-7" />
-          <div className="mt-3 flex flex-col gap-2">
-            <Link href="/login" className="btn-primary min-h-11 w-full">
-              <LogIn aria-hidden className="size-4" />
-              Masuk ke dashboard
-            </Link>
-            <a href="#fitur" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md text-sm font-semibold text-[#1e4fc2] hover:underline">
-              Lihat semua fitur
-              <ArrowRight aria-hidden className="size-4" />
-            </a>
-          </div>
-        </div>
       </div>
     </div>
   );
