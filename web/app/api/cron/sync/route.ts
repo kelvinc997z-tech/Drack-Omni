@@ -1,18 +1,18 @@
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
-import { pullOrders, syncStock } from "@/lib/erp";
-import { mutate } from "@/lib/store/snapshot";
+import { runSync } from "@/lib/erp";
 
 /**
  * Periodic sync: pull orders from every store, then push stock.
- * Call every few minutes from a scheduler (Vercel Cron, GitHub Actions, crontab):
+ * On Cloudflare the Worker's scheduled() handler (custom-worker.ts) calls this route every 5 minutes in live mode.
+ * Elsewhere call it from a scheduler (Vercel Cron, GitHub Actions, crontab):
  *   curl -H "Authorization: Bearer $CRON_SECRET" https://your-app/api/cron/sync
+ * Marketplace calls run outside mutate(); each step applies its results in its own short mutate().
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
-  const { orders, stock } = await mutate(async () => ({ orders: await pullOrders(), stock: await syncStock() }));
-  return Response.json({ ok: true, orders, stockUpdates: stock.length, failed: stock.filter((s) => !s.ok).length });
+  return Response.json({ ok: true, ...(await runSync()) });
 }
 
 /** Constant-time comparison so response timing doesn't leak the secret. */

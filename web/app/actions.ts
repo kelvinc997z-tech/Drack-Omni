@@ -5,7 +5,8 @@ import { assertPermission } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
 import { resetDB } from "@/lib/db";
 import * as erp from "@/lib/erp";
-import { mutate } from "@/lib/store/snapshot";
+import { MARKETPLACE_MODE } from "@/lib/marketplaces";
+import { loadSnapshot, mutate } from "@/lib/store/snapshot";
 import type { Channel, OrderStatus } from "@/lib/types";
 
 // Every action goes through run(), which verifies the session first:
@@ -28,6 +29,30 @@ async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
   }
 }
 
+/**
+ * For actions whose work is mostly marketplace API calls (pull orders, arrange shipment, push stock,
+ * import listings). In live mode they do not run inside one mutate(): the erp functions call the APIs
+ * first and save the results in their own short mutate(), so a version conflict does not repeat API
+ * calls and a rotated refresh token is saved even when a later step fails. Demo mode uses run() as before.
+ */
+async function runMarketplace(perm: Permission, fn: () => Promise<string>): Promise<ActionResult> {
+  if (MARKETPLACE_MODE !== "live") {
+    return run(async () => {
+      await need(perm);
+      return fn();
+    });
+  }
+  try {
+    await loadSnapshot();
+    await assertPermission(perm);
+    const message = await fn();
+    revalidatePath("/", "layout");
+    return { ok: true, message };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
 /** Role check (lib/auth/roles.ts). Call first inside run() so a forbidden call persists nothing. */
 const need = (perm: Permission) => assertPermission(perm);
 
@@ -43,25 +68,27 @@ function int(f: FormData, k: string, { min = 0 } = {}) {
 // ---- Orders ---------------------------------------------------------------
 
 export async function pullOrdersAction(_: ActionResult, f: FormData) {
-  return run(async () => {
-    await need("orders.process");
+  return runMarketplace("orders.process", async () => {
     const n = await erp.pullOrders(str(f, "storeId") || undefined);
     return `${n} pesanan ditarik dari marketplace`;
   });
 }
 
 export async function bulkOrderAction(_: ActionResult, f: FormData) {
-  return run(async () => {
-    await need("orders.process");
-    const ids = f.getAll("ids").map(String);
-    if (!ids.length) throw new Error("Pilih minimal satu pesanan");
-    const op = str(f, "op");
-    if (op === "process") {
+  const ids = f.getAll("ids").map(String);
+  const op = str(f, "op");
+  if (op === "process") {
+    return runMarketplace("orders.process", async () => {
+      if (!ids.length) throw new Error("Pilih minimal satu pesanan");
       const r = await erp.processOrders(ids);
       const failed = r.filter((x) => x.error);
       if (!r.length) throw new Error("Tidak ada pesanan berstatus \"Perlu Diproses\" yang dipilih");
       return `${r.length - failed.length} pesanan siap kirim${failed.length ? `, ${failed.length} gagal: ${failed[0].error}` : ""}`;
-    }
+    });
+  }
+  return run(async () => {
+    await need("orders.process");
+    if (!ids.length) throw new Error("Pilih minimal satu pesanan");
     const map: Record<string, OrderStatus> = { paid: "to_process", ship: "shipped", complete: "completed", cancel: "cancelled" };
     if (!map[op]) throw new Error("Aksi tidak dikenal");
     await erp.changeOrderStatus(ids, map[op]);
@@ -100,8 +127,7 @@ export async function transferStockAction(_: ActionResult, f: FormData) {
 }
 
 export async function syncAllStockAction() {
-  return run(async () => {
-    await need("inventory.adjust");
+  return runMarketplace("inventory.adjust", async () => {
     const r = await erp.syncStock(undefined, { force: true });
     const failed = r.filter((x) => !x.ok).length;
     return `${r.length - failed} listing disinkronkan${failed ? `, ${failed} gagal` : ""}`;
@@ -131,6 +157,15 @@ export async function mapListingAction(_: ActionResult, f: FormData) {
     await need("products.edit");
     await erp.mapListing(str(f, "listingId"), str(f, "sku") || null);
     return "Mapping disimpan";
+  });
+}
+
+export async function importListingsAction(_: ActionResult, f: FormData) {
+  return runMarketplace("products.edit", async () => {
+    const storeId = str(f, "storeId");
+    if (!storeId) throw new Error("Pilih toko");
+    const r = await erp.importListings(storeId);
+    return `Impor selesai: ${r.created} listing baru, ${r.updated} diperbarui, ${r.mapped.length} SKU di-mapping otomatis${r.deactivated ? `, ${r.deactivated} dinonaktifkan` : ""}`;
   });
 }
 

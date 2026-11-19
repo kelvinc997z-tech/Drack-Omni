@@ -6,13 +6,21 @@ export type Store = {
   name: string;
   /** Shop ID on the marketplace (Shopee shop_id / TikTok shop_cipher). */
   externalShopId: string;
+  /** expired = the token could not be refreshed: the seller must reconnect ("Sambungkan ulang"). */
   status: "connected" | "expired";
   autoSync: boolean;
   lastSyncAt: string | null;
-  /** OAuth tokens (live mode only). */
+  /**
+   * OAuth tokens (live mode only), encrypted at rest (lib/token-crypto.ts). Server-only: never pass a
+   * Store with these fields to a client component.
+   */
   accessToken?: string;
   refreshToken?: string;
   tokenExpiresAt?: string;
+  /** Stores authorized together and sharing one token (TikTok seller token); refreshed together. */
+  authGroup?: string;
+  /** Last token refresh error, shown next to "Sambungkan ulang". */
+  tokenError?: string;
 };
 
 export type Product = {
@@ -111,6 +119,10 @@ export type Listing = {
   /** Master SKU this listing is mapped to; null = belum di-mapping. */
   sku: string | null;
   externalItemId: string;
+  /** Variant on the marketplace: Shopee model_id / TikTok sku_id. Absent for an item without variants. */
+  externalModelId?: string;
+  /** Seller SKU on the marketplace (auto-mapping matches it against master SKUs). */
+  sellerSku?: string;
   title: string;
   price: number;
   stock: number;

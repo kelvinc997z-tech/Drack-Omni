@@ -6,3 +6,5 @@ import path from "node:path";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omnierp-test-"));
 process.env.ERP_DATA_FILE = path.join(dir, "db.json");
 delete process.env.MARKETPLACE_MODE;
+// Marketplace retries back off by 1 ms instead of 500 ms.
+process.env.MARKETPLACE_RETRY_BASE_MS = "1";

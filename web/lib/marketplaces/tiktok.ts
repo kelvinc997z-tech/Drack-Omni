@@ -1,7 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
-import type { Channel, OrderStatus } from "../types";
-import { MarketplaceError, type MarketplaceAdapter, type RemoteOrder } from "./types";
+import type { Channel, OrderStatus, Store } from "../types";
+import { requestJson } from "./http";
+import { MarketplaceError, type MarketplaceAdapter, type RemoteListing, type RemoteOrder } from "./types";
 
 /**
  * TikTok Shop Partner API (version 202309). Tokopedia stores are managed through
@@ -40,7 +41,8 @@ export function tiktokSign(appSecret: string, path: string, query: Record<string
 
 async function call<T>(
   path: string,
-  opts: { method?: "GET" | "POST" | "PUT"; query?: Record<string, string | number>; body?: unknown; accessToken?: string; shopCipher?: string } = {},
+  opts: { method?: "GET" | "POST" | "PUT"; query?: Record<string, string | number>; body?: unknown; accessToken?: string; shopCipher?: string; retryNetwork?: boolean } = {},
+  channel: Channel = "tiktok",
 ): Promise<T> {
   const { appKey, appSecret } = creds();
   const query: Record<string, string> = { app_key: appKey, timestamp: String(Math.floor(Date.now() / 1000)) };
@@ -49,15 +51,25 @@ async function call<T>(
   const body = opts.body ? JSON.stringify(opts.body) : undefined;
   query.sign = tiktokSign(appSecret, path, query, body);
 
-  const res = await fetch(`${HOST}${path}?${new URLSearchParams(query)}`, {
-    method: opts.method ?? "GET",
-    headers: { "Content-Type": "application/json", ...(opts.accessToken ? { "x-tts-access-token": opts.accessToken } : {}) },
-    body,
-    cache: "no-store",
-  });
-  const json = (await res.json()) as { code: number; message: string; data: T };
-  if (!res.ok || json.code !== 0) throw new MarketplaceError("tiktok", json.message || res.statusText, json);
-  return json.data;
+  const { res, json } = await requestJson(
+    channel,
+    `${HOST}${path}?${new URLSearchParams(query)}`,
+    { method: opts.method ?? "GET", headers: { "Content-Type": "application/json", ...(opts.accessToken ? { "x-tts-access-token": opts.accessToken } : {}) }, body },
+    { retryNetwork: opts.retryNetwork },
+  );
+  const j = (json ?? {}) as { code?: number; message?: string; data: T };
+  if (!res.ok || j.code !== 0) throw new MarketplaceError(channel, j.message || res.statusText || `HTTP ${res.status}`, j);
+  return j.data;
+}
+
+/** Token endpoints live on the auth host and take the app secret as a query parameter (no signature). */
+async function tokenCall(channel: Channel, path: string, params: Record<string, string>) {
+  const { appKey, appSecret } = creds();
+  const q = new URLSearchParams({ app_key: appKey, app_secret: appSecret, ...params });
+  const { res, json } = await requestJson(channel, `${AUTH_HOST}${path}?${q}`, {}, { retryNetwork: false });
+  const j = (json ?? {}) as { code?: number; message?: string; data?: { access_token: string; refresh_token: string; access_token_expire_in: number; open_id?: string } };
+  if (!res.ok || j.code !== 0 || !j.data) throw new MarketplaceError(channel, j.message || `HTTP ${res.status}`, j);
+  return { ...j.data, accessToken: j.data.access_token, refreshToken: j.data.refresh_token, expiresIn: j.data.access_token_expire_in - Math.floor(Date.now() / 1000) };
 }
 
 const STATUS_MAP: Record<string, OrderStatus> = {
@@ -76,41 +88,60 @@ type TtsOrder = {
   id: string;
   status: string;
   create_time: number;
+  update_time?: number;
   recipient_address?: { name?: string; district_info?: { address_level_name: string; address_name: string }[] };
   payment: { total_amount: string; shipping_fee: string; sub_total: string };
   shipping_provider?: string;
   tracking_number?: string;
-  line_items: { product_id: string; product_name: string; sale_price: string; package_id?: string }[];
+  line_items: { product_id: string; sku_id?: string; product_name: string; sku_name?: string; sale_price: string; package_id?: string }[];
 };
 
+type TtsSku = { id: string; seller_sku?: string; price?: { tax_exclusive_price?: string; sale_price?: string }; inventory?: { warehouse_id?: string; quantity?: number }[]; sales_attributes?: { name?: string; value_name?: string }[] };
+
 function toRemote(o: TtsOrder): RemoteOrder {
-  // TikTok returns one line item per unit; group by product.
-  const grouped = new Map<string, { externalItemId: string; name: string; qty: number; price: number }>();
-  for (const li of o.line_items) {
-    const g = grouped.get(li.product_id) ?? { externalItemId: li.product_id, name: li.product_name, qty: 0, price: Number(li.sale_price) };
+  // TikTok returns one line item per unit; group by variant (SKU).
+  const grouped = new Map<string, RemoteOrder["items"][number]>();
+  for (const li of o.line_items ?? []) {
+    const key = li.sku_id ? `${li.product_id}:${li.sku_id}` : li.product_id;
+    const g = grouped.get(key) ?? {
+      externalItemId: li.product_id,
+      ...(li.sku_id ? { externalModelId: li.sku_id } : {}),
+      name: li.sku_name && li.sku_name !== "Default" ? `${li.product_name} - ${li.sku_name}` : li.product_name,
+      qty: 0,
+      price: Number(li.sale_price),
+    };
     g.qty += 1;
-    grouped.set(li.product_id, g);
+    grouped.set(key, g);
   }
   const city = o.recipient_address?.district_info?.find((d) => /city|kota|kabupaten/i.test(d.address_level_name))?.address_name;
+  const known = Object.hasOwn(STATUS_MAP, o.status);
   return {
     externalOrderId: o.id,
     createdAt: new Date(o.create_time * 1000).toISOString(),
+    ...(o.update_time ? { updatedAt: new Date(o.update_time * 1000).toISOString() } : {}),
     buyerName: o.recipient_address?.name ?? "-",
     buyerCity: city ?? "-",
     items: [...grouped.values()],
-    subtotal: Number(o.payment.sub_total),
-    shippingFee: Number(o.payment.shipping_fee),
+    subtotal: Number(o.payment?.sub_total ?? 0),
+    shippingFee: Number(o.payment?.shipping_fee ?? 0),
     platformFee: 0,
-    total: Number(o.payment.total_amount),
-    status: STATUS_MAP[o.status] ?? "to_process",
+    total: Number(o.payment?.total_amount ?? 0),
+    status: known ? STATUS_MAP[o.status] : null,
+    ...(known ? {} : { unknownStatus: o.status }),
     courier: o.shipping_provider ?? "-",
-    trackingNo: o.tracking_number ?? null,
+    trackingNo: o.tracking_number || null,
   };
 }
 
 function makeAdapter(channel: Channel): MarketplaceAdapter {
+  const scoped = (store: Store) => ({ accessToken: store.accessToken, shopCipher: store.externalShopId });
+  const productSkus = async (store: Store, productId: string) =>
+    (await call<{ skus?: TtsSku[] }>(`/product/202309/products/${productId}`, scoped(store), channel)).skus ?? [];
+
   return {
     channel,
+    // Access tokens live 7 days.
+    refreshMarginMs: 24 * 60 * 60 * 1000,
 
     authorizeUrl(redirectUrl) {
       const serviceId = process.env.TIKTOK_SERVICE_ID;
@@ -120,32 +151,62 @@ function makeAdapter(channel: Channel): MarketplaceAdapter {
     },
 
     async exchangeCode(code) {
-      const { appKey, appSecret } = creds();
-      const q = new URLSearchParams({ app_key: appKey, app_secret: appSecret, auth_code: code, grant_type: "authorized_code" });
-      const res = await fetch(`${AUTH_HOST}/api/v2/token/get?${q}`, { cache: "no-store" });
-      const json = (await res.json()) as { code: number; message: string; data: { access_token: string; refresh_token: string; access_token_expire_in: number } };
-      if (json.code !== 0) throw new MarketplaceError(channel, json.message, json);
-      // Shop cipher is needed for every shop-scoped call.
-      const shops = await call<{ shops: { cipher: string; name: string }[] }>("/authorization/202309/shops", { accessToken: json.data.access_token });
-      return {
-        accessToken: json.data.access_token,
-        refreshToken: json.data.refresh_token,
-        expiresIn: json.data.access_token_expire_in - Math.floor(Date.now() / 1000),
-        externalShopId: shops.shops[0]?.cipher ?? "",
-      };
+      const t = await tokenCall(channel, "/api/v2/token/get", { auth_code: code, grant_type: "authorized_code" });
+      // One seller token covers every authorized shop; the shop cipher is needed for every shop-scoped call.
+      const r = await call<{ shops?: { cipher: string; name?: string }[] }>("/authorization/202309/shops", { accessToken: t.accessToken }, channel);
+      const shops = (r.shops ?? []).filter((s) => s.cipher).map((s) => ({ externalShopId: s.cipher, ...(s.name ? { name: s.name } : {}) }));
+      if (!shops.length) throw new MarketplaceError(channel, "Tidak ada toko yang diotorisasi");
+      return { accessToken: t.accessToken, refreshToken: t.refreshToken, expiresIn: t.expiresIn, shops, authGroup: `tts:${t.open_id || shops[0].externalShopId}` };
+    },
+
+    async refreshToken(store) {
+      if (!store.refreshToken) throw new MarketplaceError(channel, "Refresh token tidak ada");
+      const t = await tokenCall(channel, "/api/v2/token/refresh", { refresh_token: store.refreshToken, grant_type: "refresh_token" });
+      return { accessToken: t.accessToken, refreshToken: t.refreshToken, expiresIn: t.expiresIn };
+    },
+
+    async fetchListings(store) {
+      const out: RemoteListing[] = [];
+      let pageToken = "";
+      do {
+        const data = await call<{ products?: { id: string; title: string; skus?: TtsSku[] }[]; next_page_token?: string }>(
+          "/product/202309/products/search",
+          { ...scoped(store), method: "POST", query: { page_size: 100, ...(pageToken ? { page_token: pageToken } : {}) }, body: { status: "ACTIVATE" } },
+          channel,
+        );
+        for (const p of data.products ?? []) {
+          let skus = p.skus ?? [];
+          // The search result has no variant names; read them from the product when there are several SKUs.
+          if (skus.length > 1) {
+            const detail = new Map((await productSkus(store, p.id)).map((s) => [s.id, s]));
+            skus = skus.map((s) => ({ ...s, sales_attributes: detail.get(s.id)?.sales_attributes ?? s.sales_attributes }));
+          }
+          for (const s of skus) {
+            const attrs = (s.sales_attributes ?? []).map((a) => a.value_name).filter(Boolean);
+            out.push({
+              externalItemId: p.id,
+              externalModelId: s.id,
+              title: attrs.length && skus.length > 1 ? `${p.title} - ${attrs.join(", ")}` : p.title,
+              ...(s.seller_sku ? { sellerSku: s.seller_sku } : {}),
+              price: Number(s.price?.sale_price ?? s.price?.tax_exclusive_price ?? 0),
+              stock: (s.inventory ?? []).reduce((a, i) => a + (i.quantity ?? 0), 0),
+            });
+          }
+        }
+        pageToken = data.next_page_token ?? "";
+      } while (pageToken);
+      return out;
     },
 
     async fetchOrders(store, since) {
       const out: RemoteOrder[] = [];
       let pageToken = "";
       do {
-        const data = await call<{ orders: TtsOrder[]; next_page_token?: string }>("/order/202309/orders/search", {
-          method: "POST",
-          accessToken: store.accessToken,
-          shopCipher: store.externalShopId,
-          query: { page_size: 50, ...(pageToken ? { page_token: pageToken } : {}) },
-          body: { update_time_ge: Math.floor(since.getTime() / 1000) },
-        });
+        const data = await call<{ orders: TtsOrder[]; next_page_token?: string }>(
+          "/order/202309/orders/search",
+          { ...scoped(store), method: "POST", query: { page_size: 50, ...(pageToken ? { page_token: pageToken } : {}) }, body: { update_time_ge: Math.floor(since.getTime() / 1000) }, retryNetwork: true },
+          channel,
+        );
         out.push(...(data.orders ?? []).map(toRemote));
         pageToken = data.next_page_token ?? "";
       } while (pageToken);
@@ -153,41 +214,39 @@ function makeAdapter(channel: Channel): MarketplaceAdapter {
     },
 
     async updateStock(store, listing, qty) {
-      // Look up the SKU id(s) of the product, then set inventory.
-      const product = await call<{ skus: { id: string; inventory: { warehouse_id: string }[] }[] }>(
-        `/product/202309/products/${listing.externalItemId}`,
-        { accessToken: store.accessToken, shopCipher: store.externalShopId },
+      // Only this listing's SKU: every variant has its own stock.
+      const skus = await productSkus(store, listing.externalItemId);
+      const sku = listing.externalModelId ? skus.find((s) => s.id === listing.externalModelId) : skus.length === 1 ? skus[0] : undefined;
+      if (!sku) {
+        throw new MarketplaceError(
+          channel,
+          listing.externalModelId ? `SKU ${listing.externalModelId} tidak ada di produk ${listing.externalItemId}` : `Produk ${listing.externalItemId} punya ${skus.length} varian; impor ulang listing agar tiap varian punya stok sendiri`,
+        );
+      }
+      const warehouseId = sku.inventory?.[0]?.warehouse_id;
+      await call(
+        `/product/202309/products/${listing.externalItemId}/inventory/update`,
+        { ...scoped(store), method: "POST", body: { skus: [{ id: sku.id, inventory: [{ ...(warehouseId ? { warehouse_id: warehouseId } : {}), quantity: qty }] }] }, retryNetwork: true },
+        channel,
       );
-      await call(`/product/202309/products/${listing.externalItemId}/inventory/update`, {
-        method: "POST",
-        accessToken: store.accessToken,
-        shopCipher: store.externalShopId,
-        body: {
-          skus: product.skus.map((s) => ({ id: s.id, inventory: [{ warehouse_id: s.inventory[0]?.warehouse_id, quantity: qty }] })),
-        },
-      });
     },
 
     async shipOrder(store, order) {
-      const detail = await call<{ orders: TtsOrder[] }>("/order/202309/orders", {
-        accessToken: store.accessToken,
-        shopCipher: store.externalShopId,
-        query: { ids: order.externalOrderId },
-      });
-      const pkg = detail.orders[0]?.line_items.find((l) => l.package_id)?.package_id;
+      const detail = await call<{ orders: TtsOrder[] }>("/order/202309/orders", { ...scoped(store), query: { ids: order.externalOrderId } }, channel);
+      const remote = detail.orders?.[0];
+      // Idempotent: already arranged or handed to the courier on TikTok.
+      const mapped = remote ? STATUS_MAP[remote.status] : undefined;
+      if (mapped === "ready_to_ship" || mapped === "shipped" || mapped === "completed") return { trackingNo: remote?.tracking_number || null };
+      const pkg = remote?.line_items?.find((l) => l.package_id)?.package_id;
       if (!pkg) throw new MarketplaceError(channel, `Package untuk order ${order.externalOrderId} tidak ditemukan`);
-      await call(`/fulfillment/202309/packages/${pkg}/ship`, {
-        method: "POST",
-        accessToken: store.accessToken,
-        shopCipher: store.externalShopId,
-        body: { handover_method: "PICKUP" },
-      });
-      const after = await call<{ orders: TtsOrder[] }>("/order/202309/orders", {
-        accessToken: store.accessToken,
-        shopCipher: store.externalShopId,
-        query: { ids: order.externalOrderId },
-      });
-      return { trackingNo: after.orders[0]?.tracking_number ?? null };
+      await call(`/fulfillment/202309/packages/${pkg}/ship`, { ...scoped(store), method: "POST", body: { handover_method: "PICKUP" } }, channel);
+      const after = await call<{ orders: TtsOrder[] }>("/order/202309/orders", { ...scoped(store), query: { ids: order.externalOrderId } }, channel);
+      return { trackingNo: after.orders?.[0]?.tracking_number || null };
+    },
+
+    async getTrackingNumber(store, order) {
+      const detail = await call<{ orders: TtsOrder[] }>("/order/202309/orders", { ...scoped(store), query: { ids: order.externalOrderId } }, channel);
+      return detail.orders?.[0]?.tracking_number || null;
     },
   };
 }

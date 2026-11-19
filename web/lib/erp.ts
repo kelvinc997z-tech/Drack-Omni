@@ -3,9 +3,11 @@ import { newId, readDB, writeDB } from "./db";
 import { affectedSkus, bundleOf, bundleStock, freezeComponents, mergeLines, physicalLines } from "./inventory/bundles";
 import { refreshBundleCosts } from "./inventory/ledger";
 import { adapters, MARKETPLACE_MODE } from "./marketplaces";
-import type { RemoteOrder } from "./marketplaces/types";
+import { MarketplaceError, type AuthResult, type RemoteListing, type RemoteOrder, type RemoteOrderItem } from "./marketplaces/types";
 import { makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
-import type { DB, Order, OrderStatus, StockMovement, SyncLog } from "./types";
+import { afterCommit, loadSnapshot, mutate } from "./store/snapshot";
+import { decryptToken, encryptToken } from "./token-crypto";
+import type { Channel, DB, Listing, Order, OrderStatus, StockMovement, Store, SyncLog } from "./types";
 
 // ---------------------------------------------------------------------------
 // Stock math
@@ -111,8 +113,13 @@ export function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
 /**
  * Push current sellable quantity of the given SKUs to every mapped listing.
  * `force` ignores the per-store auto-sync switch (manual "Sinkron sekarang").
+ *
+ * Live mode: marketplace calls run outside mutate(). Called from inside a mutation (a stock change on D1),
+ * the push is queued until the mutation is saved and [] is returned. Results are applied in a short mutate().
  */
 export async function syncStock(skus?: string[], opts: { force?: boolean } = {}) {
+  if (MARKETPLACE_MODE === "live" && afterCommit(() => syncStock(skus, opts))) return [];
+  await loadSnapshot();
   const db = readDB();
   const target = new Set(skus ? affectedSkus(db, skus) : db.products.map((p) => p.sku));
   const jobs = db.listings
@@ -121,38 +128,44 @@ export async function syncStock(skus?: string[], opts: { force?: boolean } = {})
     .filter(({ store }) => store && store.status === "connected" && (opts.force || store.autoSync));
 
   const results: { listingId: string; qty: number; ok: boolean; error?: string }[] = [];
+  const live = new Map<string, Promise<Store>>();
   for (const { listing, store } of jobs) {
     const qty = pushQty(db, listing.sku!);
     if (!opts.force && listing.stock === qty) continue;
     try {
-      if (MARKETPLACE_MODE === "live") await adapters[store.channel].updateStock(store, listing, qty);
+      if (MARKETPLACE_MODE === "live") {
+        if (!live.has(store.id)) live.set(store.id, liveStore(store.id));
+        await adapters[store.channel].updateStock(await live.get(store.id)!, listing, qty);
+      }
       results.push({ listingId: listing.id, qty, ok: true });
     } catch (e) {
       results.push({ listingId: listing.id, qty, ok: false, error: (e as Error).message });
     }
   }
+  if (!results.length) return results;
 
-  writeDB((db) => {
-    const now = new Date().toISOString();
-    for (const r of results) {
-      const l = db.listings.find((x) => x.id === r.listingId);
-      if (l && r.ok) {
-        l.stock = r.qty;
-        l.lastSyncedAt = now;
+  await mutate(() =>
+    writeDB((db) => {
+      const now = new Date().toISOString();
+      const byStore = new Map<string, { ok: number; fail: string[] }>();
+      for (const r of results) {
+        // The listing may have been removed (store disconnected) while the marketplace calls ran.
+        const l = db.listings.find((x) => x.id === r.listingId);
+        if (!l) continue;
+        if (r.ok) {
+          l.stock = r.qty;
+          l.lastSyncedAt = now;
+        }
+        const s = byStore.get(l.storeId) ?? { ok: 0, fail: [] };
+        if (r.ok) s.ok++;
+        else s.fail.push(`${l.title}: ${r.error}`);
+        byStore.set(l.storeId, s);
       }
-    }
-    const byStore = new Map<string, { ok: number; fail: string[] }>();
-    for (const r of results) {
-      const l = db.listings.find((x) => x.id === r.listingId)!;
-      const s = byStore.get(l.storeId) ?? { ok: 0, fail: [] };
-      if (r.ok) s.ok++;
-      else s.fail.push(`${l.title}: ${r.error}`);
-      byStore.set(l.storeId, s);
-    }
-    for (const [storeId, s] of byStore) {
-      log(db, { storeId, kind: "stock", ok: s.fail.length === 0, message: `Stok ${s.ok} listing diperbarui${s.fail.length ? `, ${s.fail.length} gagal (${s.fail[0]})` : ""}` });
-    }
-  });
+      for (const [storeId, s] of byStore) {
+        log(db, { storeId, kind: "stock", ok: s.fail.length === 0, message: `Stok ${s.ok} listing diperbarui${s.fail.length ? `, ${s.fail.length} gagal (${s.fail[0]})` : ""}` });
+      }
+    }),
+  );
   return results;
 }
 
@@ -160,18 +173,30 @@ export async function syncStock(skus?: string[], opts: { force?: boolean } = {})
 // Orders
 // ---------------------------------------------------------------------------
 
-/** Pull new/updated orders from marketplaces (or simulate them in demo mode). */
+type Fetched = { storeId: string; orders: RemoteOrder[]; error?: string; cursor?: string };
+
+/**
+ * Pull new/updated orders from marketplaces (or simulate them in demo mode).
+ * The marketplace calls run first, outside mutate(); the results are applied in one short mutate(),
+ * so a version conflict re-applies them without calling the APIs again, and one failing store does
+ * not lose the orders of the others.
+ */
 export async function pullOrders(storeId?: string) {
+  await loadSnapshot();
   const db = readDB();
+  const live = MARKETPLACE_MODE === "live";
   const stores = db.stores.filter((s) => s.status === "connected" && (!storeId || s.id === storeId));
-  const fetched: { storeId: string; orders: RemoteOrder[]; error?: string }[] = [];
-  const budget = MARKETPLACE_MODE === "live" ? new Map<string, number>() : demoBudget(db);
+  const fetched: Fetched[] = [];
+  const budget = live ? new Map<string, number>() : demoBudget(db);
 
   for (const store of stores) {
     try {
-      if (MARKETPLACE_MODE === "live") {
+      if (live) {
+        const startedAt = new Date();
+        const s = await liveStore(store.id);
         const since = store.lastSyncAt ? new Date(new Date(store.lastSyncAt).getTime() - 10 * 60 * 1000) : new Date(Date.now() - 3 * 86400 * 1000);
-        fetched.push({ storeId: store.id, orders: await adapters[store.channel].fetchOrders(store, since) });
+        const orders = await adapters[store.channel].fetchOrders(s, since);
+        fetched.push({ storeId: store.id, orders, cursor: syncCursor(orders, store.lastSyncAt, startedAt) });
       } else {
         fetched.push({ storeId: store.id, orders: simulateOrders(db, store.id, budget) });
       }
@@ -180,51 +205,119 @@ export async function pullOrders(storeId?: string) {
     }
   }
 
-  const changedSkus = writeDB((db) => {
-    const changed = new Set<string>();
-    for (const f of fetched) {
-      const store = db.stores.find((s) => s.id === f.storeId)!;
-      if (f.error) {
-        log(db, { storeId: store.id, kind: "orders", ok: false, message: `Gagal tarik pesanan: ${f.error}` });
-        continue;
-      }
-      let created = 0, updated = 0;
-      for (const ro of f.orders) {
-        const existing = db.orders.find((o) => o.storeId === store.id && o.externalOrderId === ro.externalOrderId);
-        if (existing) {
-          if (existing.status !== ro.status) {
-            setStatus(db, existing, ro.status).forEach((s) => changed.add(s));
-            if (ro.trackingNo) existing.trackingNo = ro.trackingNo;
-            updated++;
-          }
-          continue;
-        }
-        const order: Order = {
-          ...ro,
-          id: newId("od"),
-          storeId: store.id,
-          platformFee: ro.platformFee || Math.round(ro.subtotal * PLATFORM_FEE_RATE[store.channel]),
-          warehouseId: db.settings.defaultWarehouseId,
-          status: "unpaid",
-          stockReserved: false,
-          stockDeducted: false,
-          items: ro.items.map((i) => {
-            const listing = db.listings.find((l) => l.storeId === store.id && l.externalItemId === i.externalItemId);
-            return { listingId: listing?.id ?? "", sku: listing?.sku ?? null, name: i.name, qty: i.qty, price: i.price };
-          }),
-        };
-        db.orders.push(order);
-        setStatus(db, order, ro.status).forEach((s) => changed.add(s));
-        created++;
-      }
-      store.lastSyncAt = new Date().toISOString();
-      log(db, { storeId: store.id, kind: "orders", ok: true, message: `${created} pesanan baru, ${updated} diperbarui` });
-    }
-    return [...changed];
-  });
-
+  const changedSkus = await mutate(() => writeDB((db) => applyOrders(db, fetched)));
+  if (live) await fillTrackingNumbers(stores.map((s) => s.id));
   if (changedSkus.length) await syncStock(changedSkus);
   return fetched.reduce((a, f) => a + f.orders.length, 0);
+}
+
+/**
+ * Next sync cursor: the newest update_time actually received (never moving backwards), or the time the
+ * fetch started when nothing came back. The next pull starts 10 minutes before it.
+ */
+export function syncCursor(orders: RemoteOrder[], previous: string | null, startedAt: Date) {
+  const times = orders.map((o) => (o.updatedAt ? Date.parse(o.updatedAt) : NaN)).filter(Number.isFinite);
+  if (!times.length) return startedAt.toISOString();
+  return new Date(Math.max(...times, previous ? Date.parse(previous) || 0 : 0)).toISOString();
+}
+
+/** The listing of an order line: same variant (item + model / product + SKU), else the item-level listing. */
+export function matchListing(db: DB, storeId: string, item: Pick<RemoteOrderItem, "externalItemId" | "externalModelId">): Listing | undefined {
+  const same = db.listings.filter((l) => l.storeId === storeId && l.externalItemId === item.externalItemId);
+  if (item.externalModelId) return same.find((l) => l.externalModelId === item.externalModelId) ?? same.find((l) => !l.externalModelId);
+  return same.find((l) => !l.externalModelId) ?? (same.length === 1 ? same[0] : undefined);
+}
+
+function applyOrders(db: DB, fetched: Fetched[]) {
+  const changed = new Set<string>();
+  for (const f of fetched) {
+    // The store may have been removed while the marketplace calls ran.
+    const store = db.stores.find((s) => s.id === f.storeId);
+    if (!store) continue;
+    if (f.error) {
+      log(db, { storeId: store.id, kind: "orders", ok: false, message: `Gagal tarik pesanan: ${f.error}` });
+      continue;
+    }
+    let created = 0, updated = 0;
+    const unknown = new Map<string, number>();
+    for (const ro of f.orders) {
+      if (ro.unknownStatus) unknown.set(ro.unknownStatus, (unknown.get(ro.unknownStatus) ?? 0) + 1);
+      const existing = db.orders.find((o) => o.storeId === store.id && o.externalOrderId === ro.externalOrderId);
+      if (existing) {
+        let touched = false;
+        // status null: a pending cancellation (keeps the reservation) or an unknown status (left as it is).
+        if (ro.status && existing.status !== ro.status) {
+          setStatus(db, existing, ro.status).forEach((s) => changed.add(s));
+          touched = true;
+        }
+        if (ro.trackingNo && ro.trackingNo !== existing.trackingNo) {
+          existing.trackingNo = ro.trackingNo;
+          touched = true;
+        }
+        if (touched) updated++;
+        continue;
+      }
+      const { unknownStatus, updatedAt, status, ...data } = ro;
+      void updatedAt;
+      const order: Order = {
+        ...data,
+        id: newId("od"),
+        storeId: store.id,
+        platformFee: ro.platformFee || Math.round(ro.subtotal * PLATFORM_FEE_RATE[store.channel]),
+        warehouseId: db.settings.defaultWarehouseId,
+        status: "unpaid",
+        stockReserved: false,
+        stockDeducted: false,
+        items: ro.items.map((i) => {
+          const listing = matchListing(db, store.id, i);
+          return { listingId: listing?.id ?? "", sku: listing?.sku ?? null, name: i.name, qty: i.qty, price: i.price };
+        }),
+      };
+      db.orders.push(order);
+      // A new order in a pending cancellation is paid: reserve it. An unknown status reserves nothing.
+      setStatus(db, order, status ?? (unknownStatus ? "unpaid" : "to_process")).forEach((s) => changed.add(s));
+      created++;
+    }
+    store.lastSyncAt = f.cursor ?? new Date().toISOString();
+    const unknownText = [...unknown].map(([s, n]) => `${s} (${n})`).join(", ");
+    if (unknownText) console.warn(`[sync] ${store.name}: status pesanan tidak dikenal, dibiarkan: ${unknownText}`);
+    log(db, { storeId: store.id, kind: "orders", ok: true, message: `${created} pesanan baru, ${updated} diperbarui${unknownText ? `; status tidak dikenal dibiarkan: ${unknownText}` : ""}` });
+  }
+  return [...changed];
+}
+
+/** Retry the tracking number of arranged orders that still have none (Shopee issues it a few minutes after ship_order). */
+async function fillTrackingNumbers(storeIds: string[]) {
+  const db = readDB();
+  const recent = Date.now() - 14 * 86400 * 1000;
+  const found: { orderId: string; trackingNo: string }[] = [];
+  for (const id of storeIds) {
+    const store = db.stores.find((s) => s.id === id && s.status === "connected");
+    const adapter = store && adapters[store.channel];
+    if (!store || !adapter?.getTrackingNumber) continue;
+    const pending = db.orders
+      .filter((o) => o.storeId === id && !o.trackingNo && (o.status === "ready_to_ship" || o.status === "shipped") && Date.parse(o.createdAt) > recent)
+      .slice(0, 20);
+    if (!pending.length) continue;
+    try {
+      const s = await liveStore(id);
+      for (const o of pending) {
+        const t = await adapter.getTrackingNumber(s, o).catch(() => null);
+        if (t) found.push({ orderId: o.id, trackingNo: t });
+      }
+    } catch {
+      // Token problems are logged by liveStore; the next sync tries again.
+    }
+  }
+  if (!found.length) return;
+  await mutate(() =>
+    writeDB((db) => {
+      for (const f of found) {
+        const o = db.orders.find((x) => x.id === f.orderId);
+        if (o && !o.trackingNo) o.trackingNo = f.trackingNo;
+      }
+    }),
+  );
 }
 
 /**
@@ -295,6 +388,7 @@ function simulateOrders(db: DB, storeId: string, budget: Map<string, number>): R
 
 /** Arrange shipment (to_process → ready_to_ship) and obtain the tracking number. */
 export async function processOrders(ids: string[]) {
+  await loadSnapshot();
   const db = readDB();
   const targets = db.orders.filter((o) => ids.includes(o.id) && o.status === "to_process");
   const results: { id: string; trackingNo: string | null; error?: string }[] = [];
@@ -303,26 +397,29 @@ export async function processOrders(ids: string[]) {
     const store = db.stores.find((s) => s.id === o.storeId);
     try {
       const r = MARKETPLACE_MODE === "live" && store
-        ? await adapters[store.channel].shipOrder(store, o)
+        ? await adapters[store.channel].shipOrder(await liveStore(store.id), o)
         : { trackingNo: `${o.courier.split(" ")[0].toUpperCase().slice(0, 3)}${Date.now().toString().slice(-9)}${results.length}` };
       results.push({ id: o.id, trackingNo: r.trackingNo });
     } catch (e) {
       results.push({ id: o.id, trackingNo: null, error: (e as Error).message });
     }
   }
-  writeDB((db) => {
-    for (const r of results) {
-      const o = db.orders.find((x) => x.id === r.id);
-      // The order may have been cancelled, shipped or deleted while the marketplace call ran.
-      if (!o || o.status !== "to_process") continue;
-      if (r.error) {
-        log(db, { storeId: o.storeId, kind: "orders", ok: false, message: `Gagal atur pengiriman ${o.externalOrderId}: ${r.error}` });
-        continue;
+  if (!results.length) return results;
+  await mutate(() =>
+    writeDB((db) => {
+      for (const r of results) {
+        const o = db.orders.find((x) => x.id === r.id);
+        // The order may have been cancelled, shipped or deleted while the marketplace call ran.
+        if (!o || o.status !== "to_process") continue;
+        if (r.error) {
+          log(db, { storeId: o.storeId, kind: "orders", ok: false, message: `Gagal atur pengiriman ${o.externalOrderId}: ${r.error}` });
+          continue;
+        }
+        o.trackingNo = r.trackingNo;
+        setStatus(db, o, "ready_to_ship");
       }
-      o.trackingNo = r.trackingNo;
-      setStatus(db, o, "ready_to_ship");
-    }
-  });
+    }),
+  );
   return results;
 }
 
@@ -439,11 +536,14 @@ export async function mapListing(listingId: string, sku: string | null) {
   if (sku) await syncStock([sku]);
 }
 
-/** Copy a listing to another store (demo mode creates it locally). */
+/**
+ * Copy a listing to another store (demo mode creates it locally). In live mode listings come from
+ * importListings(); creating products on a marketplace is not supported.
+ */
 export async function copyListing(listingId: string, targetStoreId: string) {
   if (MARKETPLACE_MODE === "live") {
     // Creating products needs category/attribute mapping per marketplace; not implemented in the MVP.
-    throw new Error("Salin listing ke marketplace asli belum didukung di MVP ini (butuh mapping kategori & atribut).");
+    throw new Error("Salin listing ke marketplace asli belum didukung di MVP ini (butuh mapping kategori & atribut). Buat produknya di marketplace, lalu pakai \"Impor listing\".");
   }
   const sku = writeDB((db) => {
     const src = db.listings.find((x) => x.id === listingId);
@@ -511,17 +611,234 @@ export async function updateSettings(s: Partial<DB["settings"]>) {
   if (readDB().settings.stockPushPercent !== before) await syncStock();
 }
 
-export function addLiveStore(input: { channel: "shopee" | "tiktok" | "tokopedia"; externalShopId: string; accessToken: string; refreshToken: string; expiresIn: number }) {
-  writeDB((db) => {
-    const existing = db.stores.find((s) => s.channel === input.channel && s.externalShopId === input.externalShopId);
-    const tokenExpiresAt = new Date(Date.now() + input.expiresIn * 1000).toISOString();
-    if (existing) {
-      Object.assign(existing, { accessToken: input.accessToken, refreshToken: input.refreshToken, tokenExpiresAt, status: "connected" });
-      log(db, { storeId: existing.id, kind: "store", ok: true, message: "Token toko diperbarui" });
-      return;
+// ---------------------------------------------------------------------------
+// Live stores: OAuth, tokens, listing import
+// ---------------------------------------------------------------------------
+
+const CHANNEL_FAMILY: Record<Channel, Channel[]> = { shopee: ["shopee"], tiktok: ["tiktok", "tokopedia"], tokopedia: ["tiktok", "tokopedia"] };
+
+/**
+ * Save the stores of one OAuth authorization (one per authorized shop) and return their ids.
+ * A shop that is already connected (reconnect, or "Sambungkan ulang" after an expired token) gets
+ * its tokens replaced in place; its listings, orders and settings stay.
+ */
+export async function addLiveStore(input: { channel: Channel } & AuthResult): Promise<string[]> {
+  const accessToken = await encryptToken(input.accessToken);
+  const refreshToken = await encryptToken(input.refreshToken);
+  const tokenExpiresAt = new Date(Date.now() + input.expiresIn * 1000).toISOString();
+  return writeDB((db) => {
+    const ids: string[] = [];
+    for (const shop of input.shops) {
+      const existing = db.stores.find((s) => CHANNEL_FAMILY[input.channel].includes(s.channel) && s.externalShopId === shop.externalShopId);
+      if (existing) {
+        existing.accessToken = accessToken;
+        existing.refreshToken = refreshToken;
+        existing.tokenExpiresAt = tokenExpiresAt;
+        existing.status = "connected";
+        delete existing.tokenError;
+        if (input.authGroup) existing.authGroup = input.authGroup;
+        else delete existing.authGroup;
+        log(db, { storeId: existing.id, kind: "store", ok: true, message: "Toko disambungkan ulang, token diperbarui" });
+        ids.push(existing.id);
+        continue;
+      }
+      const id = newId("st");
+      db.stores.push({
+        id,
+        channel: input.channel,
+        name: shop.name || `${input.channel} ${shop.externalShopId}`,
+        externalShopId: shop.externalShopId,
+        status: "connected",
+        autoSync: true,
+        lastSyncAt: null,
+        accessToken,
+        refreshToken,
+        tokenExpiresAt,
+        ...(input.authGroup ? { authGroup: input.authGroup } : {}),
+      });
+      log(db, { storeId: id, kind: "store", ok: true, message: "Toko terhubung via OAuth" });
+      ids.push(id);
     }
-    const id = newId("st");
-    db.stores.push({ id, channel: input.channel, name: `${input.channel} ${input.externalShopId}`, externalShopId: input.externalShopId, status: "connected", autoSync: true, lastSyncAt: null, accessToken: input.accessToken, refreshToken: input.refreshToken, tokenExpiresAt });
-    log(db, { storeId: id, kind: "store", ok: true, message: "Toko terhubung via OAuth" });
+    return ids;
   });
+}
+
+type Tokens = Pick<Store, "accessToken" | "refreshToken" | "tokenExpiresAt">;
+
+/** Refreshes in flight, keyed by token owner, so concurrent callers in one isolate share one refresh. */
+const refreshing = new Map<string, Promise<Tokens>>();
+
+const groupOf = (db: DB, store: Store) => db.stores.filter((s) => s.id === store.id || (store.authGroup && s.authGroup === store.authGroup));
+
+function needsRefresh(store: Store) {
+  if (!store.tokenExpiresAt) return false;
+  return Date.parse(store.tokenExpiresAt) - Date.now() < adapters[store.channel].refreshMarginMs;
+}
+
+async function refreshTokens(store: Store): Promise<Tokens> {
+  let t;
+  try {
+    t = await adapters[store.channel].refreshToken(store);
+  } catch (e) {
+    // Rejected by the marketplace (revoked, refresh token expired): the seller has to reconnect.
+    // A timeout or 5xx is not a verdict on the token: leave the store alone and try again next time.
+    if (!(e instanceof MarketplaceError && e.transient)) {
+      const message = (e as Error).message;
+      await mutate(() =>
+        writeDB((db) => {
+          for (const s of groupOf(db, store)) {
+            s.status = "expired";
+            s.tokenError = message;
+          }
+          log(db, { storeId: store.id, kind: "store", ok: false, message: `Token gagal diperbarui, sambungkan ulang toko: ${message}` });
+        }),
+      );
+    }
+    throw e;
+  }
+  const tokens: Tokens = { accessToken: t.accessToken, refreshToken: t.refreshToken, tokenExpiresAt: new Date(Date.now() + t.expiresIn * 1000).toISOString() };
+  const stored = { accessToken: await encryptToken(t.accessToken), refreshToken: await encryptToken(t.refreshToken) };
+  // Save at once: Shopee's old refresh token stops working as soon as the new one is issued.
+  await mutate(() =>
+    writeDB((db) => {
+      for (const s of groupOf(db, store)) {
+        Object.assign(s, stored, { tokenExpiresAt: tokens.tokenExpiresAt, status: "connected" });
+        delete s.tokenError;
+      }
+      log(db, { storeId: store.id, kind: "store", ok: true, message: "Token toko diperbarui otomatis" });
+    }),
+  );
+  return tokens;
+}
+
+/**
+ * The store with decrypted tokens, ready for an API call. Tokens that expire within the adapter's
+ * margin (Shopee 30 minutes, TikTok 1 day) are refreshed first and saved at once; callers running
+ * at the same time share one refresh, and later callers see the new expiry and skip it.
+ * A store whose refresh was rejected is marked expired and throws until the seller reconnects.
+ */
+export async function liveStore(storeId: string): Promise<Store> {
+  await loadSnapshot();
+  const store = readDB().stores.find((s) => s.id === storeId);
+  if (!store) throw new Error("Toko tidak ditemukan");
+  if (store.status !== "connected") throw new MarketplaceError(store.channel, "Token toko kedaluwarsa. Sambungkan ulang toko di halaman Toko Terhubung.");
+  const plain: Store = {
+    ...store,
+    accessToken: store.accessToken ? await decryptToken(store.accessToken) : undefined,
+    refreshToken: store.refreshToken ? await decryptToken(store.refreshToken) : undefined,
+  };
+  if (!needsRefresh(store)) return plain;
+  const key = store.authGroup ?? store.id;
+  let pending = refreshing.get(key);
+  if (!pending) {
+    pending = refreshTokens(plain);
+    refreshing.set(key, pending);
+    const done = () => refreshing.delete(key);
+    pending.then(done, done);
+  }
+  try {
+    return { ...plain, ...(await pending) };
+  } catch (e) {
+    // A hiccup while the current token is still valid: carry on with it.
+    if (e instanceof MarketplaceError && e.transient && store.tokenExpiresAt && Date.parse(store.tokenExpiresAt) > Date.now()) return plain;
+    throw e;
+  }
+}
+
+/**
+ * Import every active variant of a live store as a listing (Shopee item+model, TikTok product+SKU).
+ * New listings whose seller SKU equals a master SKU are mapped automatically; listings the marketplace
+ * no longer returns are deactivated. Mapped listings then get the ERP's stock (syncStock).
+ */
+export async function importListings(storeId: string) {
+  if (MARKETPLACE_MODE !== "live") throw new Error("Impor listing hanya untuk toko live (MARKETPLACE_MODE=live)");
+  await loadSnapshot();
+  const store = readDB().stores.find((s) => s.id === storeId);
+  if (!store) throw new Error("Toko tidak ditemukan");
+  let remote: RemoteListing[];
+  try {
+    remote = await adapters[store.channel].fetchListings(await liveStore(storeId));
+  } catch (e) {
+    const message = (e as Error).message;
+    await mutate(() => writeDB((db) => log(db, { storeId, kind: "listing", ok: false, message: `Gagal impor listing: ${message}` })));
+    throw new Error(`Gagal impor listing ${store.name}: ${message}`);
+  }
+  const result = await mutate(() => writeDB((db) => applyListings(db, storeId, remote)));
+  if (result.mapped.length) await syncStock(result.mapped);
+  return result;
+}
+
+const variantKey = (l: { externalItemId: string; externalModelId?: string }) => `${l.externalItemId}:${l.externalModelId ?? ""}`;
+
+export function applyListings(db: DB, storeId: string, remote: RemoteListing[]) {
+  if (!db.stores.some((s) => s.id === storeId)) throw new Error("Toko tidak ditemukan");
+  const products = new Set(db.products.map((p) => p.sku));
+  const perItem = new Map<string, number>();
+  for (const r of remote) perItem.set(r.externalItemId, (perItem.get(r.externalItemId) ?? 0) + 1);
+  const seen = new Set<string>();
+  const mapped = new Set<string>();
+  let created = 0, updated = 0, deactivated = 0;
+  for (const r of remote) {
+    seen.add(variantKey(r));
+    const sellerSku = r.sellerSku?.trim().toUpperCase();
+    const auto = sellerSku && products.has(sellerSku) ? sellerSku : null;
+    let l = db.listings.find((x) => x.storeId === storeId && variantKey(x) === variantKey(r));
+    // An item-level listing from before variants were imported becomes the variant when the item has only one.
+    if (!l && r.externalModelId && perItem.get(r.externalItemId) === 1) {
+      l = db.listings.find((x) => x.storeId === storeId && x.externalItemId === r.externalItemId && !x.externalModelId);
+    }
+    if (!l) {
+      db.listings.push({
+        id: newId("ls"),
+        storeId,
+        sku: auto,
+        externalItemId: r.externalItemId,
+        ...(r.externalModelId ? { externalModelId: r.externalModelId } : {}),
+        ...(r.sellerSku ? { sellerSku: r.sellerSku } : {}),
+        title: r.title,
+        price: r.price,
+        stock: r.stock,
+        status: "active",
+        lastSyncedAt: null,
+      });
+      created++;
+      if (auto) mapped.add(auto);
+      continue;
+    }
+    if (r.externalModelId) l.externalModelId = r.externalModelId;
+    if (r.sellerSku) l.sellerSku = r.sellerSku;
+    l.title = r.title;
+    l.price = r.price;
+    l.stock = r.stock;
+    if (!l.sku && auto) {
+      l.sku = auto;
+      mapped.add(auto);
+    }
+    updated++;
+  }
+  // Variants the marketplace no longer returns (deleted, unlisted): stop pushing stock to them.
+  // An empty answer deactivates nothing, in case the API returned nothing by mistake.
+  if (remote.length) {
+    for (const l of db.listings) {
+      if (l.storeId === storeId && l.status === "active" && !seen.has(variantKey(l))) {
+        l.status = "inactive";
+        deactivated++;
+      }
+    }
+  }
+  log(db, {
+    storeId,
+    kind: "listing",
+    ok: true,
+    message: `Impor listing: ${created} baru, ${updated} diperbarui, ${mapped.size} SKU di-mapping otomatis${deactivated ? `, ${deactivated} dinonaktifkan` : ""}`,
+  });
+  return { created, updated, deactivated, mapped: [...mapped] };
+}
+
+/** One sync round for the cron route and the Cloudflare scheduled handler: pull orders, then push stock. */
+export async function runSync() {
+  await loadSnapshot();
+  const orders = await pullOrders();
+  const stock = await syncStock();
+  return { orders, stockUpdates: stock.length, failed: stock.filter((s) => !s.ok).length };
 }

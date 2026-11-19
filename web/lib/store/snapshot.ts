@@ -17,7 +17,7 @@ import { d1Store, type D1Like, type DocKey, type DocStore } from "./d1";
  */
 
 type Doc = { value: unknown; version: number; dirty: boolean };
-type Scope = { docs: Map<DocKey, Doc>; writable: boolean };
+type Scope = { docs: Map<DocKey, Doc>; writable: boolean; afterCommit?: (() => Promise<unknown>)[] };
 
 const ALL: DocKey[] = ["db", "users"];
 const SEEDS: Record<DocKey, () => unknown> = { db: buildSeed, users: () => [] };
@@ -120,6 +120,32 @@ export function markDirty(key: DocKey, value?: unknown) {
   doc.dirty = true;
 }
 
+/**
+ * Run `task` once the current mutate() has saved, outside of it: for marketplace calls made from inside a
+ * mutation (a stock push after a stock change). Inside mutate() on D1 the task is queued and true is
+ * returned; it is dropped when the mutation throws, and runs only once even when the mutation is retried.
+ * Elsewhere (file backend, outside a mutation) nothing is queued and false is returned: run it yourself.
+ */
+export function afterCommit(task: () => Promise<unknown>): boolean {
+  if (!remoteStore()) return false;
+  const scope = currentScope();
+  if (!scope?.writable) return false;
+  (scope.afterCommit ??= []).push(task);
+  return true;
+}
+
+async function runAfterCommit(scope: Scope) {
+  const tasks = scope.afterCommit ?? [];
+  scope.afterCommit = [];
+  for (const t of tasks) {
+    try {
+      await t();
+    } catch (e) {
+      console.error("[mutate] task after commit failed:", e);
+    }
+  }
+}
+
 /** Drop the loaded documents (after a failed mutation left a half-changed copy in memory). */
 export function discardSnapshot() {
   currentScope()?.docs.clear();
@@ -130,7 +156,8 @@ export function discardSnapshot() {
  * mutation runs once more on reloaded data; a second conflict throws CONFLICT_MESSAGE.
  * Nothing is saved when `fn` throws. Pass-through on the file backend (writeDB locks the file itself).
  *
- * `fn` may run twice, so side effects outside the documents (marketplace API calls) should be idempotent.
+ * `fn` may run twice, so keep marketplace API calls out of it: fetch first, then apply the results in a
+ * short mutate(), or queue the call with afterCommit().
  */
 export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
   const store = remoteStore();
@@ -140,6 +167,7 @@ export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
   if (scope.writable) return fn();
   for (let attempt = 0; ; attempt++) {
     scope.docs.clear();
+    scope.afterCommit = [];
     await fill(store, scope, ALL);
     scope.writable = true;
     let result: T;
@@ -147,17 +175,22 @@ export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
       result = await fn();
     } catch (e) {
       scope.docs.clear();
+      scope.afterCommit = [];
       throw e;
     } finally {
       scope.writable = false;
     }
     const dirty = [...scope.docs].filter(([, d]) => d.dirty);
-    if (!dirty.length) return result;
+    if (!dirty.length) {
+      await runAfterCommit(scope);
+      return result;
+    }
     if (await store.save(dirty.map(([key, d]) => ({ key, value: d.value, expectedVersion: d.version })))) {
       for (const [, d] of dirty) {
         d.version++;
         d.dirty = false;
       }
+      await runAfterCommit(scope);
       return result;
     }
     scope.docs.clear();

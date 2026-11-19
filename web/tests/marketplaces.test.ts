@@ -143,7 +143,8 @@ describe("Shopee live adapter", () => {
       items: [{ externalItemId: "2200000001", name: "Kemeja", qty: 2, price: 59000 }],
       subtotal: 118000, shippingFee: 12000, platformFee: 0, total: 130000, status: "to_process", courier: "SPX Express", trackingNo: null,
     });
-    expect(orders[1]).toMatchObject({ buyerName: "bob", buyerCity: "-", status: "to_process", courier: "-" });
+    // Unknown statuses are reported, never guessed as to_process.
+    expect(orders[1]).toMatchObject({ buyerName: "bob", buyerCity: "-", status: null, unknownStatus: "WEIRD_NEW_STATUS", courier: "-" });
   });
 
   it("fails clearly when credentials are missing", async () => {
@@ -158,25 +159,22 @@ describe("TikTok / Tokopedia live adapter", () => {
     await freshApp(ENV);
   });
 
-  it("updateStock reads SKU ids then POSTs signed inventory update", async () => {
+  it("updateStock reads the product's SKUs then POSTs a signed update for this listing's SKU only", async () => {
     const calls = mockFetch((url) =>
       url.pathname.endsWith("/inventory/update")
         ? { code: 0, message: "ok", data: {} }
         : { code: 0, message: "ok", data: { skus: [{ id: "sku-1", inventory: [{ warehouse_id: "w9" }] }, { id: "sku-2", inventory: [] }] } },
     );
     const { tiktok } = await import("@/lib/marketplaces/tiktok");
-    await tiktok.updateStock(ttStore, listing("1729000000002"), 5);
+    await tiktok.updateStock(ttStore, { ...listing("1729000000002"), externalModelId: "sku-1" }, 5);
     expect(calls.map((c) => [c.init.method, c.url.pathname])).toEqual([
       ["GET", "/product/202309/products/1729000000002"],
       ["POST", "/product/202309/products/1729000000002/inventory/update"],
     ]);
     calls.forEach((c) => expectTiktokSigned(c, c.url.pathname));
-    expect(JSON.parse(calls[1].init.body as string)).toEqual({
-      skus: [
-        { id: "sku-1", inventory: [{ warehouse_id: "w9", quantity: 5 }] },
-        { id: "sku-2", inventory: [{ quantity: 5 }] },
-      ],
-    });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ skus: [{ id: "sku-1", inventory: [{ warehouse_id: "w9", quantity: 5 }] }] });
+    // A listing without a SKU id on a multi-variant product is refused instead of setting every variant.
+    await expect(tiktok.updateStock(ttStore, listing("1729000000002"), 5)).rejects.toThrow(/2 varian/);
   });
 
   it("fetchOrders pages with page_token and groups per-unit line items", async () => {

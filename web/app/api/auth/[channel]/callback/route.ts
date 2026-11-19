@@ -2,12 +2,16 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
-import { addLiveStore } from "@/lib/erp";
+import { addLiveStore, importListings } from "@/lib/erp";
 import { adapters, MARKETPLACE_MODE } from "@/lib/marketplaces";
 import { mutate } from "@/lib/store/snapshot";
 import type { Channel } from "@/lib/types";
 
-/** OAuth redirect target. Shopee sends ?code&shop_id, TikTok sends ?code&state. */
+/**
+ * OAuth redirect target. Shopee sends ?code&shop_id (one shop) or ?code&main_account_id (a main account
+ * with several shops), TikTok sends ?code&state. Every authorized shop becomes a store (or gets its tokens
+ * replaced when it is already connected), then its listings are imported.
+ */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ channel: string }> }) {
   // Connecting a store is "Kelola toko" (stores.manage); deactivated accounts get no access.
   const access = await getAccess();
@@ -26,11 +30,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ chan
 
   const code = q.get("code");
   if (!code) return new Response("Kode otorisasi tidak ada", { status: 400 });
+  let storeIds: string[];
   try {
-    const t = await adapters[channel as Channel].exchangeCode(code, q.get("shop_id") ?? undefined);
-    await mutate(() => addLiveStore({ channel: channel as Channel, ...t }));
+    const auth = await adapters[channel as Channel].exchangeCode(code, { shopId: q.get("shop_id") ?? undefined, mainAccountId: q.get("main_account_id") ?? undefined });
+    storeIds = await mutate(() => addLiveStore({ channel: channel as Channel, ...auth }));
   } catch (e) {
     return new Response(`Gagal menghubungkan toko: ${(e as Error).message}`, { status: 502 });
   }
+  // The store is connected either way; a failed import is in the sync log and can be retried with "Impor listing".
+  for (const id of storeIds) await importListings(id).catch(() => undefined);
   return Response.redirect(new URL("/stores", process.env.APP_URL ?? req.nextUrl.origin));
 }

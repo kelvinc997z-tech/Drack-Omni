@@ -1,16 +1,22 @@
-import { ArrowRight, Search, TriangleAlert } from "lucide-react";
+import { ArrowRight, Download, Search, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { copyListingAction, mapListingAction, toggleListingAction } from "@/app/actions";
+import { copyListingAction, importListingsAction, mapListingAction, toggleListingAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, ChannelBadge, Empty, PageHeader } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { pushQty } from "@/lib/erp";
+import { MARKETPLACE_MODE } from "@/lib/marketplaces";
 import { dateTime, number, rupiah } from "@/lib/format";
 import { ScrollTabs } from "@/components/scroll-tabs";
 
 export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ store?: string; filter?: string; q?: string }> }) {
   const { store = "", filter = "", q = "" } = await searchParams;
   const db = await getDB();
+  const { role } = await requireAccess("products.view");
+  // Live mode: listings come from the marketplaces ("Impor listing"), one per variant.
+  const importStores = MARKETPLACE_MODE === "live" && can(role, "products.edit") ? db.stores.filter((s) => s.status === "connected") : [];
   const listings = db.listings.filter(
     (l) => (!store || l.storeId === store) && (filter !== "unmapped" || !l.sku) && (filter !== "outofsync" || (l.sku && l.stock !== pushQty(db, l.sku))) && (!q || `${l.title} ${l.sku} ${l.externalItemId}`.toLowerCase().includes(q.toLowerCase())),
   );
@@ -58,6 +64,17 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
+      {importStores.length > 0 && (
+        <ActionForm action={importListingsAction} inlineError className="mb-4 flex flex-wrap items-center gap-2">
+          <label htmlFor="ls-import-store" className="sr-only">Toko yang diimpor</label>
+          <select id="ls-import-store" name="storeId" defaultValue={store && importStores.some((s) => s.id === store) ? store : importStores[0].id} className="input max-md:flex-1">
+            {importStores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <SubmitButton className="btn" icon={<Download aria-hidden className="size-4" />}>Impor listing</SubmitButton>
+          <p className="w-full text-xs text-muted">Tarik semua produk aktif beserta variannya. Seller SKU yang sama dengan master SKU langsung di-mapping.</p>
+        </ActionForm>
+      )}
+
       <form action="/listings" className="mb-4 flex flex-wrap items-center gap-2" role="search" aria-label="Filter listing">
         <div className="relative min-w-0 flex-1 basis-full sm:basis-64 md:max-w-sm">
           <label htmlFor="ls-q" className="sr-only">Cari listing</label>
@@ -103,6 +120,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                         <div className={l.status === "inactive" ? "text-muted line-through" : ""}>{l.title}</div>
                         <div className="code text-muted">
                           ID {l.externalItemId}
+                          {l.externalModelId && <> · varian {l.externalModelId}</>}
+                          {l.sellerSku && <> · {l.sellerSku}</>}
                           {l.status === "inactive" && <span className="ml-1.5 font-sans no-underline">· nonaktif</span>}
                         </div>
                       </td>

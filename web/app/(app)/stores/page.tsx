@@ -1,5 +1,5 @@
-import { CircleCheck, CircleX, Plug, RefreshCw, Unplug } from "lucide-react";
-import { addStoreAction, pullOrdersAction, removeStoreAction, toggleAutoSyncAction } from "@/app/actions";
+import { CircleCheck, CircleX, Download, Plug, RefreshCw, Unplug } from "lucide-react";
+import { addStoreAction, importListingsAction, pullOrdersAction, removeStoreAction, toggleAutoSyncAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, ChannelBadge, Empty, PageHeader } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
@@ -36,6 +36,16 @@ export default async function StoresPage() {
                     {ok ? "Terhubung" : "Token kedaluwarsa"}
                   </span>
                 </div>
+                {!ok && (
+                  <div role="note" className="mt-3 rounded-md border border-danger/25 bg-danger-soft px-3 py-2 text-xs">
+                    <p className="text-fg">Sinkron toko ini berhenti sampai toko disambungkan ulang.{s.tokenError && <span className="mt-0.5 block text-muted">{s.tokenError}</span>}</p>
+                    {MARKETPLACE_MODE === "live" && (
+                      <form action={`/api/auth/${s.channel}`} className="mt-2">
+                        <button className="btn btn-sm">Sambungkan ulang</button>
+                      </form>
+                    )}
+                  </div>
+                )}
                 <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs">
                   <div><dt className="text-muted">Listing</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums">{number(db.listings.filter((l) => l.storeId === s.id).length)}</dd></div>
                   <div><dt className="text-muted">Sinkron terakhir</dt><dd className="mt-0.5 text-sm font-semibold">{s.lastSyncAt ? dateTime(s.lastSyncAt) : "Belum pernah"}</dd></div>
@@ -45,6 +55,12 @@ export default async function StoresPage() {
                     <input type="hidden" name="storeId" value={s.id} />
                     <SubmitButton className="btn" icon={<RefreshCw aria-hidden className="size-4" />}>Tarik pesanan</SubmitButton>
                   </ActionForm>
+                  {MARKETPLACE_MODE === "live" && ok && (
+                    <ActionForm action={importListingsAction}>
+                      <input type="hidden" name="storeId" value={s.id} />
+                      <SubmitButton className="btn" icon={<Download aria-hidden className="size-4" />}>Impor listing</SubmitButton>
+                    </ActionForm>
+                  )}
                   <ActionForm action={toggleAutoSyncAction}>
                     <input type="hidden" name="storeId" value={s.id} />
                     <input type="hidden" name="on" value={s.autoSync ? "0" : "1"} />
