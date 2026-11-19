@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, ChevronRight, CornerDownLeft, Menu, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
+import { LogoMark } from "@/components/logo";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -38,7 +39,8 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           <button type="button" onClick={openMenu} className="icon-btn -ml-2 max-md:hidden lg:hidden" aria-label="Buka menu" aria-haspopup="dialog">
             <Menu aria-hidden className="size-5" />
           </button>
-          <Link href="/dashboard" className="flex min-h-11 shrink-0 items-center font-serif text-[18px] font-bold tracking-tight" aria-label="Drack Omni, ke Dashboard">
+          <Link href="/dashboard" className="flex min-h-11 shrink-0 items-center gap-2 font-serif text-[18px] font-bold tracking-tight" aria-label="Drack Omni, ke Dashboard">
+            <LogoMark size={30} className="shrink-0" />
             Drack Omni
           </Link>
           {mode === "demo" && <span className="tag shrink-0 bg-warning-soft text-warning">Mode demo</span>}
