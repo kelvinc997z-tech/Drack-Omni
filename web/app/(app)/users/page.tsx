@@ -64,7 +64,7 @@ export default async function UsersPage() {
                           )}
                         </td>
                         <td>
-                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${u.active ? "bg-success-soft text-success" : "bg-surface-3 text-neutral-strong"}`}>
+                          <span className={`tag ${u.active ? "bg-success-soft text-success" : "bg-surface-3 text-neutral-strong"}`}>
                             {u.active ? "Aktif" : "Nonaktif"}
                           </span>
                         </td>

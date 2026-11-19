@@ -16,7 +16,7 @@ export const PO_LABEL: Record<PurchaseOrder["status"], string> = {
 };
 
 export function PoStatusBadge({ status }: { status: PurchaseOrder["status"] }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${PO_TONE[status]}`}>{PO_LABEL[status]}</span>;
+  return <span className={`tag ${PO_TONE[status]}`}>{PO_LABEL[status]}</span>;
 }
 
 const SO_TONE: Record<Stocktake["status"], string> = {
@@ -27,7 +27,7 @@ const SO_TONE: Record<Stocktake["status"], string> = {
 export const SO_LABEL: Record<Stocktake["status"], string> = { counting: "Sedang dihitung", posted: "Diposting", cancelled: "Dibatalkan" };
 
 export function StocktakeBadge({ status }: { status: Stocktake["status"] }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${SO_TONE[status]}`}>{SO_LABEL[status]}</span>;
+  return <span className={`tag ${SO_TONE[status]}`}>{SO_LABEL[status]}</span>;
 }
 
 /** Bin code chip (monospace, quiet). */

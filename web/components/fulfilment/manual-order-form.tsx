@@ -153,7 +153,7 @@ export function ManualOrderForm({ products, warehouses, tags, defaultWarehouseId
                 <legend className="label">Tag</legend>
                 <div className="flex flex-wrap gap-2">
                   {tags.map((t) => (
-                    <label key={t.id} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-2.5 text-sm has-checked:border-primary has-checked:bg-primary-soft">
+                    <label key={t.id} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border-strong px-2.5 text-sm has-checked:border-primary has-checked:bg-primary-soft">
                       <input type="checkbox" name="tags" value={t.id} className="size-3.5" />
                       <TagChip tag={t} className="bg-transparent! px-0!" />
                     </label>

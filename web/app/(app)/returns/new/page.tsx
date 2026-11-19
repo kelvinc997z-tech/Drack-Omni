@@ -28,7 +28,7 @@ export default async function NewReturnPage({ searchParams }: { searchParams: Pr
             <div className="relative min-w-0 flex-1 basis-64">
               <label htmlFor="rt-q" className="sr-only">No. pesanan, resi, atau pembeli</label>
               <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-              <input id="rt-q" name="q" type="search" defaultValue={sp.q} autoFocus placeholder="No. pesanan, resi, atau nama pembeli" className="input w-full rounded-full pl-10" />
+              <input id="rt-q" name="q" type="search" defaultValue={sp.q} autoFocus placeholder="No. pesanan, resi, atau nama pembeli" className="input w-full pl-10" />
             </div>
             <button className="btn-soft">Cari</button>
           </form>

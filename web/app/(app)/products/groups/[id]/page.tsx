@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { attachVariantAction, detachVariantAction, groupPricingAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { EditVariantGroupForm } from "@/components/inventory/catalog-forms";
-import { Card, PageHeader, ProductThumb, Stat } from "@/components/ui";
+import { Card, PageHeader, ProductThumb, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { number, rupiah } from "@/lib/format";
@@ -32,12 +32,12 @@ export default async function VariantGroupPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader title={group.name} subtitle={<><span className="code">{group.baseSku}</span> · {group.category} · {group.options.map((o) => o.name).join(" × ")}</>} back={{ href: "/products", label: "Semua produk" }} leading={<ProductThumb name={group.name} size="lg" />} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="Jumlah varian" value={number(variants.length)} />
         <Stat label="Stok fisik (semua varian)" value={number(totals.onHand)} />
         <Stat label="Tersedia" value={number(totals.available)} />
         <Stat label="Varian habis" value={number(empty)} tone={empty ? "danger" : "good"} />
-      </div>
+      </StatRow>
 
       <Card title="Stok per varian" description="Fisik / dipesan per gudang. Klik SKU untuk ubah harga atau HPP satu varian." className="mt-4">
         <div className="overflow-x-auto">
@@ -65,7 +65,7 @@ export default async function VariantGroupPage({ params }: { params: Promise<{ i
                       return <td key={w.id} className="num">{number(r?.onHand ?? 0)} <span className="text-muted">/ {number(r?.reserved ?? 0)}</span></td>;
                     })}
                     <td className="num">
-                      {s.available === 0 ? <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">Habis</span> : <span className={`font-semibold ${s.available <= threshold ? "text-warning" : ""}`}>{number(s.available)}</span>}
+                      {s.available === 0 ? <span className="tag bg-danger-soft text-danger">Habis</span> : <span className={`font-semibold ${s.available <= threshold ? "text-warning" : ""}`}>{number(s.available)}</span>}
                     </td>
                     <td className="text-right">
                       <ActionForm action={detachVariantAction} confirm={`Lepas ${v.sku} dari grup? SKU, stok dan listingnya tetap ada.`}>

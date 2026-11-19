@@ -1,9 +1,9 @@
-import { ChevronDown, ClipboardList, FileSpreadsheet, LogIn, Printer, RefreshCw, ShoppingBag, Store } from "lucide-react";
+import { ChevronDown, LogIn } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LandingBrand } from "@/components/landing/brand";
-import { MappingMock, MockCaption, OrdersMock, OversellMock, PickingMock, ReportMock, StatusFlowMock, StockSyncMock } from "@/components/landing/mocks";
+import { MappingMock, MockCaption, OversellMock, PickingMock, StatusFlowMock, StockSyncMock } from "@/components/landing/mocks";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const TITLE = "Drack Omni: pesanan dan stok Shopee, TikTok Shop & Tokopedia dalam satu dashboard";
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "#fitur", label: "Fitur" },
-  { href: "#cara-kerja", label: "Cara kerja" },
+  { href: "#cara-kerja", label: "Penyiapan" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -44,7 +44,7 @@ function LoginButton({ className = "" }: { className?: string }) {
 function SectionHeading({ id, title, lead }: { id?: string; title: ReactNode; lead?: ReactNode }) {
   return (
     <div className="max-w-2xl">
-      <h2 id={id} className="scroll-mt-24 text-2xl leading-tight font-semibold tracking-tight sm:text-[30px]">
+      <h2 id={id} className="scroll-mt-24 font-serif text-[26px] leading-tight font-semibold tracking-[-0.01em] sm:text-[32px]">
         {title}
       </h2>
       {lead && <p className="mt-3 text-base leading-relaxed text-muted">{lead}</p>}
@@ -52,16 +52,21 @@ function SectionHeading({ id, title, lead }: { id?: string; title: ReactNode; le
   );
 }
 
-function FeatureText({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function FeatureText({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h3 className="flex items-start gap-2.5 text-lg leading-8 font-semibold tracking-tight">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary [&>svg]:size-4">
-          {icon}
-        </span>
-        {title}
-      </h3>
+      <h3 className="font-serif text-xl leading-snug font-semibold tracking-[-0.005em]">{title}</h3>
       <div className="mt-2.5 space-y-3 text-[15px] leading-relaxed text-muted">{children}</div>
+    </div>
+  );
+}
+
+/** Real screenshot of the app in demo mode, framed by a hairline. */
+function Screenshot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border-strong bg-surface">
+      {/* eslint-disable-next-line @next/next/no-img-element -- static file, no optimizer on Workers */}
+      <img src={src} alt={alt} width={1440} height={900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="block h-auto w-full" />
     </div>
   );
 }
@@ -108,7 +113,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: "Buffer menyisakan sebagian stok agar tidak dijual dobel saat beberapa pesanan masuk hampir bersamaan dari marketplace yang berbeda. Dengan buffer 90%, stok tersedia 34 dikirim sebagai 30 ke setiap listing. Kalau Anda tidak butuh cadangan, atur ke 100%.",
   },
   {
-    q: "Bagaimana dengan keamanan data?",
+    q: "Bagaimana password dan sesi login disimpan?",
     a: "Halaman aplikasi hanya bisa dibuka setelah login. Password akun Drack Omni disimpan dalam bentuk hash (scrypt), bukan teks asli, dan sesi login ditandatangani agar tidak bisa dipalsukan. Akses ke toko memakai izin resmi marketplace, bukan password seller center.",
   },
   {
@@ -152,7 +157,7 @@ export default function LandingPage() {
         <section aria-labelledby="hero-title" className="overflow-hidden">
           <div className="mx-auto max-w-6xl px-4 pt-12 pb-14 md:px-6 md:pt-20 md:pb-20">
             <div className="max-w-3xl">
-              <h1 id="hero-title" className="text-[32px] leading-[1.12] font-semibold tracking-tight sm:text-[42px] lg:text-[50px]">
+              <h1 id="hero-title" className="font-serif text-[32px] leading-[1.12] font-semibold tracking-[-0.015em] sm:text-[42px] lg:text-[50px]">
                 Semua pesanan Shopee, TikTok Shop, dan Tokopedia dalam satu antrean. Stoknya ikut benar.
               </h1>
               <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-muted">
@@ -162,16 +167,14 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <LoginButton className="min-h-12 px-5 text-[15px] md:min-h-11 md:px-5" />
                 <a href="#fitur" className="btn min-h-12 px-5 text-[15px] md:min-h-11 md:px-5">
-                  Lihat fitur
+                  Lihat cara kerjanya
                 </a>
               </div>
             </div>
 
             <figure className="mt-12 md:mt-16">
-              <OrdersMock />
-              <MockCaption>
-                Halaman Pesanan di Drack Omni: pesanan dari tiga marketplace dalam satu daftar, dua pesanan dipilih untuk diproses sekaligus. Data contoh dari mode demo.
-              </MockCaption>
+              <Screenshot priority src="/landing/pesanan.png" alt="Halaman Pesanan Drack Omni dengan data demo: tab status dengan jumlah pesanan, filter toko, dan tabel pesanan Shopee, TikTok Shop dan pesanan manual berstatus Perlu Diproses." />
+              <MockCaption>Halaman Pesanan, tab Perlu Diproses. Tangkapan layar aplikasi dalam mode demo, berisi data contoh.</MockCaption>
             </figure>
           </div>
         </section>
@@ -213,7 +216,7 @@ export default function LandingPage() {
             />
 
             <div className="mt-12 grid items-start gap-10 lg:grid-cols-2 lg:gap-14">
-              <FeatureText icon={<RefreshCw />} title="Sinkron stok otomatis ke semua listing">
+              <FeatureText title="Sinkron stok otomatis ke semua listing">
                 <p>
                   Setiap pesanan dibayar, dikirim, atau dibatalkan, dan setiap kali stok gudang diubah, Drack Omni menghitung ulang stok tersedia lalu mengirimnya ke semua listing
                   yang terhubung ke SKU tersebut.
@@ -229,7 +232,7 @@ export default function LandingPage() {
 
             <div className="mt-20 border-t border-border pt-14">
               <div className="max-w-3xl">
-                <FeatureText icon={<ShoppingBag />} title="Pesanan terpusat, diproses sekaligus">
+                <FeatureText title="Pesanan terpusat, diproses sekaligus">
                   <p>
                     Satu daftar untuk semua toko, dengan tab per status. Cari berdasarkan nomor pesanan, nomor resi, nama pembeli, atau SKU. Centang beberapa pesanan lalu atur
                     pengiriman, serahkan ke kurir, atau batalkan dalam satu langkah.
@@ -240,7 +243,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-14 grid gap-12 md:grid-cols-2 md:gap-8 lg:gap-14">
                 <div>
-                  <FeatureText icon={<Store />} title="Mapping SKU">
+                  <FeatureText title="Mapping SKU">
                     <p>Satu master SKU bisa dipakai banyak listing di banyak toko, walau judulnya berbeda di tiap marketplace.</p>
                   </FeatureText>
                   <figure className="mt-5">
@@ -249,7 +252,7 @@ export default function LandingPage() {
                   </figure>
                 </div>
                 <div>
-                  <FeatureText icon={<Printer />} title="Label & picking list">
+                  <FeatureText title="Label & picking list">
                     <p>
                       Cetak label pengiriman dari pesanan yang dipilih. Picking list menjumlahkan qty per gudang dan SKU, jadi barang yang sama dari beberapa pesanan cukup diambil
                       sekali.
@@ -265,11 +268,11 @@ export default function LandingPage() {
 
             <div className="mt-20 grid items-center gap-10 border-t border-border pt-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14">
               <figure className="lg:order-1">
-                <ReportMock />
-                <MockCaption>Laporan per toko. Laba kotor = omzet dikurangi biaya platform dan HPP. Angka contoh dari mode demo.</MockCaption>
+                <Screenshot src="/landing/dashboard.png" alt="Dashboard Drack Omni dengan data demo: baris angka omzet, laba kotor dan pesanan 30 hari, antrian kerja, dan grafik omzet harian." />
+                <MockCaption>Dashboard dalam mode demo. Laba kotor = omzet dikurangi biaya platform dan HPP. Angka berasal dari data contoh.</MockCaption>
               </figure>
               <div className="lg:order-2">
-                <FeatureText icon={<FileSpreadsheet />} title="Dashboard dan laporan laba">
+                <FeatureText title="Dashboard dan laporan laba">
                   <p>
                     Dashboard menampilkan omzet hari ini dan 30 hari, grafik omzet harian per channel, produk terlaris, stok yang menipis, dan jumlah pesanan yang perlu diproses.
                   </p>
@@ -290,17 +293,14 @@ export default function LandingPage() {
             />
             <ol className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((s, i) => (
-                <li key={s.title} className={`border-t-2 pt-4 ${i === STEPS.length - 1 ? "border-primary" : "border-border-strong/50"}`}>
+                <li key={s.title} className={`border-t pt-4 ${i === STEPS.length - 1 ? "border-t-2 border-primary" : "border-rule"}`}>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-sm font-semibold text-muted tabular-nums">{i + 1}</span>
+                    <span className="font-serif text-lg font-semibold text-muted tabular-nums">{i + 1}.</span>
                     <h3 className="text-base font-semibold">{s.title}</h3>
                   </div>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted">{s.body}</p>
                   {i === STEPS.length - 1 && (
-                    <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                      <ClipboardList aria-hidden className="size-3.5" />
-                      Diulang setiap hari
-                    </p>
+                    <p className="mt-3 text-xs font-semibold text-primary">Diulang setiap hari</p>
                   )}
                 </li>
               ))}
@@ -330,12 +330,12 @@ export default function LandingPage() {
 
         {/* Final CTA: for people who already have an account, since sign-up is not open yet. */}
         <section aria-labelledby="cta-title" className="px-4 pb-16 md:px-6 md:pb-24">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 rounded-xl bg-primary-soft px-6 py-10 sm:px-10 md:flex-row md:items-center md:justify-between md:py-12">
+          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 border-t border-rule pt-8 md:flex-row md:items-center md:justify-between">
             <div className="max-w-xl">
-              <h2 id="cta-title" className="text-2xl leading-tight font-semibold tracking-tight text-fg sm:text-[28px]">
+              <h2 id="cta-title" className="font-serif text-2xl leading-tight font-semibold tracking-[-0.01em] text-fg sm:text-[28px]">
                 Antrean pesanan hari ini menunggu di dashboard
               </h2>
-              <p className="mt-2 text-[15px] text-neutral-strong">Masuk dengan akun Drack Omni Anda untuk melanjutkan.</p>
+              <p className="mt-2 text-[15px] text-muted">Masuk dengan akun Drack Omni Anda untuk melanjutkan.</p>
             </div>
             <LoginButton className="min-h-12 shrink-0 px-6 text-[15px] md:min-h-11" />
           </div>

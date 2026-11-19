@@ -2,7 +2,7 @@ import { Download, RefreshCw, Search, Wallet } from "lucide-react";
 import Link from "next/link";
 import { pullPayoutsAction, recordPayoutAction, resolvePayoutAction } from "@/app/finance-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Card, ChannelBadge, Empty, PageHeader, Stat } from "@/components/ui";
+import { Card, ChannelBadge, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
@@ -58,17 +58,17 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
       />
 
       {missing > 0 && (
-        <p className="mb-4 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
+        <p className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning">
           {number(missing)} pesanan terkirim belum punya data pencairan.{manage ? " Tekan Tarik data pencairan untuk mengambilnya." : " Minta Owner atau Admin menarik data pencairan."}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatRow>
         <Stat label="Dana diharapkan" value={rupiah(sum.expected)} hint={`${number(sum.count)} pesanan, potongan ${rupiah(sum.fees)}`} />
         <Stat label="Sudah cair" value={rupiah(sum.received)} tone="good" />
         <Stat label="Menunggu cair" value={rupiah(sum.pending)} />
         <Stat label="Selisih belum dicek" value={rupiah(sum.mismatchAmount)} hint={`${number(sum.mismatchCount)} pesanan`} tone={sum.mismatchCount ? "danger" : "default"} href={sum.mismatchCount ? link({ status: "mismatch", page: undefined }) : undefined} />
-      </div>
+      </StatRow>
 
       <Card className="mt-4">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border p-3 md:px-5">
@@ -128,7 +128,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
               </thead>
               <tbody>
                 {shown.map((p) => (
-                  <tr key={p.id} className={p.status === "mismatch" ? "bg-danger-soft/50" : ""}>
+                  <tr key={p.id}>
                     <td>
                       <PayoutStatusBadge status={p.status} resolved={p.resolved} />
                       {p.note && <div className="mt-1 max-w-48 text-xs text-muted">{p.note}</div>}

@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { Card, ChannelBadge, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
+import { Card, ChannelBadge, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { number, rupiah } from "@/lib/format";
@@ -37,15 +37,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <button className="btn-primary max-sm:w-full">Terapkan</button>
       </form>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <StatRow>
         <Stat label="Omzet" value={rupiah(r.total.revenue)} />
         <Stat label="Pesanan" value={number(r.total.orders)} hint={`${number(r.total.cancelled)} dibatalkan`} />
         <Stat label="Biaya platform" value={rupiah(r.total.fees)} />
         <Stat label="HPP" value={rupiah(r.total.cogs)} />
-        <div className="col-span-2 lg:col-span-1">
-          <Stat label="Laba kotor" value={rupiah(r.total.profit)} hint={`margin ${margin}%`} tone={r.total.profit < 0 ? "danger" : "good"} />
-        </div>
-      </div>
+        <Stat label="Laba kotor" value={rupiah(r.total.profit)} hint={`margin ${margin}%`} tone={r.total.profit < 0 ? "danger" : "good"} />
+      </StatRow>
 
       <Card title="Per toko" description="Termasuk pesanan manual (WhatsApp, Instagram, offline)" className="mt-4">
         {r.perStore.length === 0 ? (
@@ -115,7 +113,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <td className="num">{rupiah(p.revenue)}</td>
                       <td className="num">
                         <span className="inline-flex items-center justify-end gap-2">
-                          <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-surface-2 sm:block">
+                          <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden bg-surface-3 sm:block">
                             <span className="block h-full bg-primary" style={{ width: `${share}%` }} />
                           </span>
                           <span className="w-12">{share.toFixed(1)}%</span>

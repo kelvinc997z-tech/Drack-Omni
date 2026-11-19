@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createPurchaseOrderAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PoStatusBadge } from "@/components/inventory/badges";
-import { Card, Empty, PageHeader, Stat } from "@/components/ui";
+import { Card, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { dateOnly, number, rupiah } from "@/lib/format";
 import { isLate, poTotal, remainingOf } from "@/lib/inventory/purchasing";
@@ -36,12 +36,12 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   return (
     <>
       <PageHeader title="Purchase order" subtitle="Pesan barang ke pemasok, lalu terima ke gudang. Stok dan HPP ikut diperbarui saat barang diterima." />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="PO berjalan" value={number(open.length)} />
         <Stat label="Unit dalam perjalanan" value={number(incomingUnits)} />
         <Stat label="Nilai belum diterima" value={rupiah(incomingValue)} />
         <Stat label="Lewat perkiraan tiba" value={number(late)} tone={late ? "warn" : "good"} hint={late ? "Hubungi pemasok" : "Semua sesuai jadwal"} />
-      </div>
+      </StatRow>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
         <Card

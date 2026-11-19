@@ -42,13 +42,13 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
   const name = useId();
   return (
-    <fieldset className={`flex rounded-full border border-border bg-surface-2 p-1 ${className}`}>
+    <fieldset className={`flex overflow-hidden rounded-md border border-border-strong ${className}`}>
       <legend className="sr-only">Tema tampilan</legend>
       {OPTIONS.map(({ value, label, Icon }) => (
         <label
           key={value}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
-            pref === value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors duration-150 not-first:border-l not-first:border-border has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
+            pref === value ? "bg-primary font-semibold text-on-primary" : "text-neutral-strong hover:bg-surface-2 hover:text-fg"
           }`}
         >
           <input type="radio" name={name} value={value} checked={pref === value} onChange={() => apply(value)} className="sr-only" />
@@ -63,13 +63,18 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
 const NEXT: Record<Pref, Pref> = { light: "dark", dark: "system", system: "light" };
 
 /** Compact icon button for the navigation rail: cycles Terang, Gelap, Sistem. */
-export function ThemeCycleButton({ className = "", children }: { className?: string; children?: React.ReactNode }) {
+export function ThemeCycleButton({ className = "", children, withLabel = false }: { className?: string; children?: React.ReactNode; withLabel?: boolean }) {
   const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
   const current = OPTIONS.find((o) => o.value === pref)!;
   const next = OPTIONS.find((o) => o.value === NEXT[pref])!;
   return (
     <button type="button" onClick={() => apply(next.value)} aria-label={`Tema: ${current.label}. Ganti ke ${next.label}`} className={className}>
-      <current.Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+      <current.Icon aria-hidden className={withLabel ? "size-4 shrink-0" : "size-[18px]"} strokeWidth={1.75} />
+      {withLabel && (
+        <span aria-hidden className="flex-1 text-left max-lg:hidden">
+          Tema: {current.label}
+        </span>
+      )}
       {children}
     </button>
   );

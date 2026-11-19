@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { addPoLineAction, poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PoStatusBadge } from "@/components/inventory/badges";
-import { Card, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
+import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { dateOnly, dateTime, number, rupiah } from "@/lib/format";
 import { poTotal, remainingOf } from "@/lib/inventory/purchasing";
@@ -42,12 +42,12 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
           </ActionForm>
         }
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="Total PO" value={rupiah(poTotal(po))} />
         <Stat label="Unit diterima" value={`${number(received)} / ${number(totalQty)}`} tone={po.status === "received" ? "good" : "default"} />
         <Stat label="Dipesan" value={po.orderedAt ? dateOnly(po.orderedAt) : "Belum"} />
         <Stat label="Perkiraan tiba" value={po.expectedAt ? dateOnly(po.expectedAt) : "-"} hint={supplier ? `Lead time ${supplier.leadTimeDays} hari` : undefined} />
-      </div>
+      </StatRow>
 
       {draft ? (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">

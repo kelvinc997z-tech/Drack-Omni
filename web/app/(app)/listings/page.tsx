@@ -38,7 +38,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
                   <li key={v || "all"}>
                     <Link href={`/listings${p.size ? `?${p}` : ""}`} aria-current={filter === v ? "page" : undefined} className="seg-item">
                       {label}
-                      {n !== undefined && <span className={`seg-count ${n > 0 && filter !== v ? "bg-danger-soft! text-danger!" : ""}`}>{number(n)}</span>}
+                      {n !== undefined && <span className={`seg-count ${n > 0 && filter !== v ? "text-danger!" : ""}`}>{number(n)}</span>}
                     </Link>
                   </li>
                 );
@@ -49,7 +49,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
       />
 
       {unmapped > 0 && filter !== "unmapped" && (
-        <div role="note" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm md:px-5">
+        <div role="note" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-danger/25 bg-danger-soft px-4 py-3 text-sm md:px-5">
           <TriangleAlert aria-hidden className="size-4 shrink-0 text-danger" />
           <p className="flex-1 text-fg">
             <b className="font-semibold">{number(unmapped)} listing belum di-mapping.</b> Stoknya tidak ikut sinkron dan pesanannya tidak memotong stok.

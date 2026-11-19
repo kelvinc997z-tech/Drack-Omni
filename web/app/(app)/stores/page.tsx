@@ -31,7 +31,7 @@ export default async function StoresPage() {
                     <h2 className="mt-1.5 truncate font-semibold">{s.name}</h2>
                     <div className="code text-muted">Shop ID {s.externalShopId}</div>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
+                  <span className={`tag shrink-0 ${ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
                     {ok ? <CircleCheck aria-hidden className="size-3.5" /> : <CircleX aria-hidden className="size-3.5" />}
                     {ok ? "Terhubung" : "Token kedaluwarsa"}
                   </span>

@@ -1,10 +1,10 @@
 "use client";
 
-import { Bell, CornerDownLeft, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, CornerDownLeft, Package, ReceiptText, Search, Settings, ShieldX, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { activeItem, Avatar, COUNT_LABEL, ModeNote, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
+import { activeItem, Avatar, COUNT_LABEL, ModeNote, NAV_HUBS, NAV_ITEMS, openSearch, UserBox, type NavCounts, type NavUser } from "./sidebar";
 import { canSeePath, type Role } from "@/lib/auth/roles";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -13,93 +13,106 @@ function hidePopover(el: Element | null) {
 }
 
 const POP =
-  "no-print fixed inset-auto top-[72px] right-4 m-0 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-fg shadow-lg md:top-[84px] md:right-6 lg:right-8";
+  "no-print fixed inset-auto top-14 right-2 m-0 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-border bg-surface p-0 text-fg shadow-lg md:right-4 lg:right-6";
 
 /**
- * Top bar: date line and current page on the left; search pill (Ctrl/Cmd+K),
- * work-queue notifications, settings and the account menu on the right.
+ * Top bar: a white strip with a hairline under it. Left: hub and page (a breadcrumb), demo flag.
+ * Right: date, search field (Ctrl/Cmd+K), work-queue notifications, settings and the account menu.
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
-  const item = activeItem(path) ?? (path === "/akses-ditolak" ? { label: "Akses ditolak", Icon: ShieldX } : NAV_ITEMS[0]!);
+  const item = activeItem(path) ?? (path === "/akses-ditolak" ? { label: "Akses ditolak", Icon: ShieldX, href: path } : NAV_ITEMS[0]!);
+  const hub = NAV_HUBS.find((h) => h.items.length > 1 && h.items.some((i) => i.href === item.href));
   const pending = counts.toProcess + counts.unmapped;
   const notifId = useId();
   const accountId = useId();
 
   return (
-    <header className="no-print flex items-center justify-between gap-3 pt-4 pb-2 md:pt-6">
-      <div className="min-w-0">
-        <p className="text-xs text-muted">{today}</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-fg">
-          <item.Icon aria-hidden className="size-4 shrink-0 text-muted" strokeWidth={2} />
-          <span className="truncate">{item.label}</span>
-          {mode === "demo" && <span className="ml-1 rounded-full bg-warning-soft px-2 py-px text-[11px] font-semibold text-warning">Demo</span>}
-        </p>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={openSearch}
-          className="hidden h-10 w-56 items-center gap-2 rounded-full border border-border-strong bg-surface pr-1.5 pl-3.5 text-left text-sm text-muted shadow-xs transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-80"
-        >
-          <Search aria-hidden className="size-4 shrink-0" />
-          <span className="flex-1 truncate">Cari halaman, pesanan, SKU…</span>
-          <kbd className="rounded-full bg-surface-2 px-2 py-0.5 font-sans text-[11px] font-semibold text-neutral-strong">⌘K</kbd>
-        </button>
-        <button type="button" onClick={openSearch} className="icon-btn md:hidden" aria-label="Cari">
-          <Search aria-hidden className="size-[18px]" />
-        </button>
-
-        <button type="button" popoverTarget={notifId} className="icon-btn" aria-label={pending ? `Notifikasi, ${pending} perlu tindakan` : "Notifikasi"}>
-          <Bell aria-hidden className="size-[18px]" />
-          {pending > 0 && <span aria-hidden className="absolute top-2 right-2.5 size-2 rounded-full bg-danger ring-2 ring-surface" />}
-        </button>
-        <div id={notifId} popover="auto" className={POP}>
-          <p className="border-b border-border px-4 py-3 text-sm font-semibold">Perlu tindakan</p>
-          {pending === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted">Tidak ada pekerjaan tertunda. Pesanan dan listing aman.</p>
-          ) : (
-            <ul className="p-2">
-              {(
-                [
-                  { key: "toProcess", href: "/orders?status=to_process", label: "Pesanan perlu diproses", Icon: ReceiptText },
-                  { key: "unmapped", href: "/listings?filter=unmapped", label: "Listing belum di-mapping", Icon: Store },
-                ] as const
-              ).map(({ key, href, label, Icon }) =>
-                counts[key] > 0 ? (
-                  <li key={key}>
-                    <Link href={href} onClick={(e) => hidePopover(e.currentTarget)} className="flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-2">
-                      <span aria-hidden className={`grid size-9 place-items-center rounded-full ${key === "toProcess" ? "bg-warning-soft text-warning" : "bg-danger-soft text-danger"}`}>
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="flex-1 text-sm">{label}</span>
-                      <span className="text-sm font-semibold tabular-nums">
-                        {counts[key]}
-                        <span className="sr-only"> {COUNT_LABEL[key]}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ) : null,
-              )}
-            </ul>
-          )}
+    <header className="no-print sticky top-0 z-30 border-b border-border bg-surface">
+      <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/dashboard" className="flex min-h-11 items-center font-serif text-base font-semibold tracking-tight md:hidden">
+            Drack Omni
+          </Link>
+          <p className="flex min-w-0 items-center gap-1.5 text-sm max-md:hidden">
+            {hub && hub.label !== item.label && (
+              <>
+                <span className="text-muted">{hub.label}</span>
+                <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted" />
+              </>
+            )}
+            <span className="truncate font-semibold text-fg">{item.label}</span>
+          </p>
+          {mode === "demo" && <span className="tag bg-warning-soft text-warning">Mode demo</span>}
         </div>
 
-        {canSeePath(user.role ?? "owner", "/settings") && (
-          <Link href="/settings" className="icon-btn max-md:hidden" aria-label="Pengaturan">
-            <Settings aria-hidden className="size-[18px]" />
-          </Link>
-        )}
+        <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
+          <p className="mr-2 text-xs text-muted tabular-nums max-xl:hidden">{today}</p>
+          <button
+            type="button"
+            onClick={openSearch}
+            className="mr-1 hidden h-9 w-56 items-center gap-2 rounded-md border border-border-strong bg-surface pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg md:flex lg:w-72"
+          >
+            <Search aria-hidden className="size-4 shrink-0" />
+            <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
+            <kbd className="rounded-sm border border-border px-1.5 font-sans text-[11px] font-semibold text-neutral-strong">Ctrl K</kbd>
+          </button>
+          <button type="button" onClick={openSearch} className="icon-btn md:hidden" aria-label="Cari">
+            <Search aria-hidden className="size-[18px]" />
+          </button>
 
-        <button type="button" popoverTarget={accountId} className="rounded-full" aria-label={`Akun: ${user.name || user.email}`}>
-          <Avatar user={user} className="size-11 text-sm md:size-10" />
-        </button>
-        <div id={accountId} popover="auto" className={POP}>
-          <div className="space-y-3 p-4">
-            <UserBox user={user} />
-            <ThemeToggle />
-            <ModeNote mode={mode} />
+          <button type="button" popoverTarget={notifId} className="icon-btn" aria-label={pending ? `Notifikasi, ${pending} perlu tindakan` : "Notifikasi"}>
+            <Bell aria-hidden className="size-[18px]" />
+            {pending > 0 && (
+              <span aria-hidden className="absolute top-1 right-0.5 min-w-4 rounded-sm bg-danger px-0.5 text-center text-[10px] leading-4 font-bold text-on-danger tabular-nums md:top-0 md:-right-0.5">
+                {pending > 99 ? "99+" : pending}
+              </span>
+            )}
+          </button>
+          <div id={notifId} popover="auto" className={POP}>
+            <p className="border-b border-rule px-4 py-3 font-serif text-base font-semibold">Perlu tindakan</p>
+            {pending === 0 ? (
+              <p className="px-4 py-6 text-sm text-muted">Tidak ada pekerjaan tertunda. Semua pesanan sudah diproses dan semua listing sudah di-mapping.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {(
+                  [
+                    { key: "toProcess", href: "/orders?status=to_process", label: "Pesanan perlu diproses" },
+                    { key: "unmapped", href: "/listings?filter=unmapped", label: "Listing belum di-mapping" },
+                  ] as const
+                ).map(({ key, href, label }) =>
+                  counts[key] > 0 ? (
+                    <li key={key}>
+                      <Link href={href} onClick={(e) => hidePopover(e.currentTarget)} className="flex min-h-12 items-center gap-3 px-4 text-sm hover:bg-surface-2">
+                        <span className="flex-1 font-medium">{label}</span>
+                        <span className={`text-base font-semibold tabular-nums ${key === "toProcess" ? "text-warning" : "text-danger"}`}>
+                          {counts[key]}
+                          <span className="sr-only"> {COUNT_LABEL[key]}</span>
+                        </span>
+                        <ChevronRight aria-hidden className="size-4 text-muted" />
+                      </Link>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            )}
+          </div>
+
+          {canSeePath(user.role ?? "owner", "/settings") && (
+            <Link href="/settings" className="icon-btn max-md:hidden" aria-label="Pengaturan">
+              <Settings aria-hidden className="size-[18px]" />
+            </Link>
+          )}
+
+          <button type="button" popoverTarget={accountId} className="ml-1 flex min-h-11 items-center gap-2 rounded-md md:min-h-9" aria-label={`Akun: ${user.name || user.email}`}>
+            <Avatar user={user} className="size-9 text-xs md:size-8" />
+          </button>
+          <div id={accountId} popover="auto" className={POP}>
+            <div className="space-y-3 p-4">
+              <UserBox user={user} />
+              <ThemeToggle />
+              <ModeNote mode={mode} />
+            </div>
           </div>
         </div>
       </div>
@@ -202,9 +215,9 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
           placeholder="Ketik nama halaman, no. pesanan, atau SKU…"
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <kbd className="hidden rounded-full bg-surface-2 px-2 py-0.5 font-sans text-[11px] font-semibold text-muted sm:block">Esc</kbd>
+        <kbd className="hidden rounded-sm border border-border px-1.5 font-sans text-[11px] font-semibold text-muted sm:block">Esc</kbd>
       </div>
-      <ul id={listId} role="listbox" aria-label="Hasil" className="max-h-[50vh] overflow-y-auto p-2">
+      <ul id={listId} role="listbox" aria-label="Hasil" className="max-h-[50vh] overflow-y-auto py-1">
         {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Tidak ada halaman dengan nama itu.</li>}
         {results.map((r, i) => (
           <li
@@ -214,11 +227,9 @@ export function CommandPalette({ role }: { role?: Role } = {}) {
             aria-selected={i === current}
             onMouseMove={() => setActive(i)}
             onClick={() => go(r)}
-            className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 ${i === current ? "bg-primary-soft" : ""}`}
+            className={`relative flex min-h-12 cursor-pointer items-center gap-3 px-4 ${i === current ? "bg-primary-soft before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary" : ""}`}
           >
-            <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full ${i === current ? "bg-primary text-on-primary" : "bg-surface-2 text-muted"}`}>
-              <r.Icon className="size-4" />
-            </span>
+            <r.Icon aria-hidden className={`size-4 shrink-0 ${i === current ? "text-primary" : "text-muted"}`} />
             <span className="min-w-0 flex-1">
               <span className={`block truncate text-sm font-medium ${i === current ? "text-primary" : ""}`}>{r.label}</span>
               <span className="block truncate text-xs text-muted">{r.hint}</span>

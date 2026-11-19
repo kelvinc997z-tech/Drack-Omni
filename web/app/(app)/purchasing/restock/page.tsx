@@ -2,7 +2,7 @@ import { ClipboardPlus, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { poFromSuggestionsAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Card, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
+import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { number, rupiah } from "@/lib/format";
 import { DEFAULT_LEAD_TIME, restockPlan, RESTOCK_DEFAULTS } from "@/lib/inventory/restock";
@@ -32,12 +32,12 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Saran restock" subtitle={`Dihitung dari penjualan ${RESTOCK_DEFAULTS.windowDays} hari terakhir (penjualan bundle dihitung ke komponennya), lead time pemasok, stok tersedia, dan barang yang masih dalam perjalanan.`} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="SKU perlu dipesan" value={number(todo.length)} tone={todo.length ? "warn" : "good"} />
         <Stat label="Total unit disarankan" value={number(todo.reduce((a, r) => a + r.suggestQty, 0))} />
         <Stat label="Perkiraan biaya (HPP)" value={rupiah(value)} />
         <Stat label="Tanpa pemasok" value={number(noSupplier)} tone={noSupplier ? "warn" : "default"} hint={noSupplier ? "Pilih pemasok di tabel" : undefined} />
-      </div>
+      </StatRow>
 
       <Card
         className="mt-4"

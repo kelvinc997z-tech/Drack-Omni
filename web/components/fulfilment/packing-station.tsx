@@ -157,7 +157,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                   spellCheck={false}
                   enterKeyHint="go"
                   aria-describedby="pack-feedback"
-                  className="input code h-14! w-full rounded-full pl-12 text-lg!"
+                  className="input code h-14! w-full pl-12 text-lg!"
                 />
               </div>
               <button type="submit" className="btn-primary h-14 px-6" disabled={pending}>
@@ -192,8 +192,8 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                 <span className="font-medium">{v.scanned} dari {v.total} unit</span>
                 <span className="text-muted">{v.complete ? "Lengkap" : `${v.total - v.scanned} lagi`}</span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
-                <div className={`h-full rounded-full transition-[width] duration-200 ${v.complete ? "bg-success" : "bg-primary"}`} style={{ width: `${(v.scanned / Math.max(1, v.total)) * 100}%` }} />
+              <div className="mt-2 h-2 overflow-hidden bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={v.total} aria-valuenow={v.scanned} aria-label="Progres packing">
+                <div className={`h-full transition-[width] duration-200 ${v.complete ? "bg-success" : "bg-primary"}`} style={{ width: `${(v.scanned / Math.max(1, v.total)) * 100}%` }} />
               </div>
             </div>
             <ul className="divide-y divide-border py-2">
@@ -202,7 +202,7 @@ export function PackingStation({ queue }: { queue: QueueItem[] }) {
                 const done = n >= l.qty;
                 return (
                   <li key={l.key} className={`flex items-center gap-3 px-4 py-3 md:px-5 ${done ? "bg-success-soft/50" : ""}`}>
-                    <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full ${done ? "bg-success text-white" : "bg-surface-3 text-muted"}`}>
+                    <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-md ${done ? "bg-success text-on-success" : "bg-surface-3 text-muted"}`}>
                       {done ? <CircleCheck className="size-4" /> : <PackageCheck className="size-4" />}
                     </span>
                     <div className="min-w-0 flex-1">

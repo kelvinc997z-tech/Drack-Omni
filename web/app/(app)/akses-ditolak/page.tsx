@@ -11,7 +11,7 @@ export default async function ForbiddenPage({ searchParams }: { searchParams: Pr
   const { perlu } = await searchParams;
   const perm = (PERMISSIONS as readonly string[]).includes(perlu ?? "") ? (perlu as Permission) : null;
   return (
-    <div className="card mx-auto mt-6 max-w-lg">
+    <div className="mt-4 max-w-xl border-t border-rule">
       <Empty
         icon={<ShieldAlert aria-hidden />}
         title="Halaman ini tidak tersedia untuk peran Anda"

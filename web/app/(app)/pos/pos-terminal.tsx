@@ -149,7 +149,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
                     onClick={() => add(p.sku)}
                     disabled={s - inCart <= 0}
                     aria-label={`Tambah ${p.name}, ${rupiah(p.price)}, stok ${s}`}
-                    className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-lg border border-border bg-surface p-3 text-left transition-colors duration-150 hover:border-primary hover:bg-primary-soft active:bg-surface-3 disabled:opacity-50"
+                    className="flex h-full min-h-24 w-full flex-col justify-between gap-2 rounded-md border border-border bg-surface p-3 text-left transition-colors duration-150 hover:border-primary hover:bg-primary-soft active:bg-surface-3 disabled:opacity-50"
                   >
                     <span className="line-clamp-2 text-sm font-medium">{p.name}</span>
                     <span>
@@ -177,7 +177,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
         </div>
 
         {done && (
-          <div role="status" className="m-4 mb-0 rounded-lg bg-success-soft p-3 text-sm text-success">
+          <div role="status" className="m-4 mb-0 rounded-md bg-success-soft p-3 text-sm text-success">
             <p className="flex items-center gap-2 font-semibold">
               <CircleCheck aria-hidden className="size-4" /> Transaksi selesai: {rupiah(done.total)}
             </p>
@@ -287,13 +287,13 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
       {lines.length > 0 && (
         <a
           href="#pos-cart"
-          className="no-print fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex min-h-14 items-center justify-between gap-3 rounded-full bg-primary pr-2 pl-5 text-on-primary shadow-lg md:right-6 md:bottom-6 md:left-[120px] lg:hidden"
+          className="no-print fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex min-h-14 items-center justify-between gap-3 rounded-lg bg-primary pr-2 pl-5 text-on-primary shadow-lg md:right-6 md:bottom-6 md:left-[88px] lg:hidden"
         >
           <span className="flex items-center gap-2 text-sm font-medium">
             <ShoppingBasket aria-hidden className="size-5" />
             {number(lines.reduce((a, l) => a + l.qty, 0))} barang
           </span>
-          <span className="rounded-full bg-on-primary/15 px-4 py-2 text-base font-semibold tabular-nums">{rupiah(totals.total)}</span>
+          <span className="rounded-md bg-on-primary/15 px-4 py-2 text-base font-semibold tabular-nums">{rupiah(totals.total)}</span>
         </a>
       )}
     </div>

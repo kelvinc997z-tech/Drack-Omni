@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { Card, PageHeader, Stat } from "@/components/ui";
+import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { buildPnl, type PnlLine } from "@/lib/finance/pnl";
@@ -56,12 +56,12 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
         <button className="btn-primary max-sm:w-full">Terapkan</button>
       </form>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatRow>
         <Stat label="Omzet" value={rupiah(t.revenue)} hint={`${number(t.orders)} pesanan`} />
         <Stat label="Laba kotor" value={rupiah(t.grossProfit)} hint="Setelah HPP dan biaya marketplace" />
         <Stat label="Pengeluaran & refund" value={rupiah(t.expenses + t.refunds)} hint={`Refund ${rupiah(t.refunds)}`} />
         <Stat label="Laba bersih" value={rupiah(t.net)} hint={`Margin ${margin}%`} tone={t.net < 0 ? "danger" : "good"} />
-      </div>
+      </StatRow>
 
       <Card title="Laba bersih per bulan" description="Arahkan kursor ke batang untuk omzet dan laba bulan itu" className="mt-4">
         <div className="p-4 md:p-5">

@@ -9,7 +9,7 @@ const TONE: Record<PayoutStatus, string> = {
 
 export function PayoutStatusBadge({ status, resolved }: { status: PayoutStatus; resolved?: boolean }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${TONE[status]}`}>
+    <span className={`tag ${TONE[status]}`}>
       {PAYOUT_STATUS_LABEL[status]}
       {resolved ? " (selisih dicatat)" : ""}
     </span>

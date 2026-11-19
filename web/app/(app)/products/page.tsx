@@ -21,7 +21,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Produk (Master SKU)" subtitle="Satu SKU induk untuk banyak listing di banyak toko. Stok dihitung per SKU." />
 
       <details className="card group mb-4">
-        <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 list-none items-center gap-2 rounded-md px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
           <Plus aria-hidden className="size-4 transition-transform duration-150 group-open:rotate-45" />
           Tambah produk baru
         </summary>
@@ -31,7 +31,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       </details>
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
         <details className="card group">
-          <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 list-none items-center gap-2 rounded-md px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
             <Layers aria-hidden className="size-4" />
             Produk bervarian baru
             <span className="font-normal text-muted">(ukuran, warna)</span>
@@ -39,7 +39,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <div className="border-t border-border"><NewVariantGroupForm /></div>
         </details>
         <details className="card group">
-          <summary className="flex min-h-12 list-none items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 list-none items-center gap-2 rounded-md px-4 text-sm font-semibold text-primary hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
             <Boxes aria-hidden className="size-4" />
             Bundle / paket baru
           </summary>
@@ -117,8 +117,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       <td className="min-w-60"><ProductCell name={p.name} sku={p.sku} href={`/products/${encodeURIComponent(p.sku)}`} /></td>
                       <td className="whitespace-nowrap text-muted">
                         {p.category}
-                        {p.bundle?.length ? <span className="ml-1.5 rounded-full bg-primary-soft px-2 py-px text-[11px] font-semibold text-primary">Bundle</span> : null}
-                        {p.groupId ? <span className="ml-1.5 rounded-full bg-surface-3 px-2 py-px text-[11px] font-semibold text-neutral-strong">Varian</span> : null}
+                        {p.bundle?.length ? <span className="tag ml-1.5 bg-primary-soft text-primary">Bundle</span> : null}
+                        {p.groupId ? <span className="tag ml-1.5 bg-surface-3 text-neutral-strong">Varian</span> : null}
                       </td>
                       <td className="num">{rupiah(p.cost)}</td>
                       <td className="num">{rupiah(p.price)}</td>

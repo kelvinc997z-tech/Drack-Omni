@@ -157,7 +157,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               {o.buyerPhone && (
                 <p className="flex flex-wrap items-center gap-2">
                   <Phone aria-hidden className="size-4 text-muted" />
-                  <a href={`tel:${o.buyerPhone.replace(/[^\d+]/g, "")}`} className="text-primary hover:underline">{o.buyerPhone}</a>
+                  <a href={`tel:${o.buyerPhone.replace(/[^\d+]/g, "")}`} className="inline-flex min-h-11 items-center text-primary hover:underline md:min-h-0">{o.buyerPhone}</a>
                   <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="btn-soft btn-sm">
                     <MessageCircle aria-hidden className="size-4" />
                     WhatsApp
@@ -180,7 +180,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       <button
                         type="submit"
                         aria-pressed={on}
-                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors md:min-h-9 ${on ? `border-transparent ${TAG_TONE[t.color]}` : "border-border text-muted hover:border-border-strong hover:text-fg"}`}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors md:min-h-9 ${on ? `border-transparent ${TAG_TONE[t.color]}` : "border-border text-muted hover:border-border-strong hover:text-fg"}`}
                       >
                         {on && <Check aria-hidden className="size-3.5" strokeWidth={2.5} />}
                         {t.name}

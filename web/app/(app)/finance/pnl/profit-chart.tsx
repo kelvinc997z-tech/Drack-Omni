@@ -31,7 +31,7 @@ export function ProfitChart({ rows }: { rows: { month: string; net: number; reve
 
   return (
     <div className="-mx-4 overflow-x-auto px-4">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[520px]" role="img" aria-label={`Grafik laba bersih per bulan: ${summary}.`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[880px] min-w-[520px]" role="img" aria-label={`Grafik laba bersih per bulan: ${summary}.`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />

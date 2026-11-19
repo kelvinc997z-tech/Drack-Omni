@@ -205,13 +205,13 @@ export function OrdersTable({
         <div
           role="region"
           aria-label="Tindakan massal"
-          className="no-print fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-[calc(50%+3.25rem)] md:w-max md:max-w-[calc(100vw-9rem)] md:-translate-x-1/2"
+          className="no-print fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 animate-[bar-in_180ms_var(--ease-out)] md:inset-x-auto md:bottom-5 md:left-[calc(50%+2rem)] md:w-max md:max-w-[calc(100vw-7rem)] md:-translate-x-1/2 lg:left-[calc(50%+7.5rem)] lg:max-w-[calc(100vw-18rem)]"
         >
-          <ActionForm action={bulkOrderAction} id="bulk" className="rounded-[28px] border border-border bg-surface p-2 shadow-lg">
+          <ActionForm action={bulkOrderAction} id="bulk" className="rounded-xl border border-border-strong bg-surface p-2 shadow-lg">
             {ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)}
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1 pr-1 max-md:w-full max-md:justify-between">
-                <span className="pl-3 text-sm font-semibold tabular-nums" aria-live="polite">{ids.length} dipilih</span>
+                <span className="pl-2 text-sm font-semibold tabular-nums" aria-live="polite">{ids.length} pesanan dipilih</span>
                 <button type="button" onClick={() => setSel(new Set())} className="btn-ghost btn-icon" aria-label="Hapus pilihan">
                   <X aria-hidden className={ic} />
                 </button>

@@ -41,5 +41,5 @@ const RETURN_TONE: Record<ReturnStatus, string> = {
 };
 
 export function ReturnBadge({ status }: { status: ReturnStatus }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${RETURN_TONE[status]}`}>{RETURN_STATUS_LABEL[status]}</span>;
+  return <span className={`tag ${RETURN_TONE[status]}`}>{RETURN_STATUS_LABEL[status]}</span>;
 }

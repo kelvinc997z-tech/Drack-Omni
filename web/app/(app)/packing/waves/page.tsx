@@ -45,7 +45,7 @@ export default async function WavesPage() {
                         <span className="code font-medium">{w.number}</span>
                         <span className="block text-xs text-muted">{w.orderIds.length} pesanan · {p.units} unit · {dateTime(w.createdAt)}</span>
                       </span>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${w.status === "open" ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
+                      <span className={`tag ${w.status === "open" ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
                         {w.status === "open" ? `Diambil ${p.picked}/${p.lines}` : "Selesai diambil"}
                       </span>
                     </Link>

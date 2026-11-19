@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Drack Omni design tokens. Full rationale and usage rules: components/DESIGN.md.
+ * Drack Omni design tokens (institutional: navy + white, ruled, flat). Full rationale and usage rules: components/DESIGN.md.
  * Use the semantic tokens below (bg-surface, text-muted, border-border, bg-primary, ...)
  * in all app UI. Tailwind's default palette stays compiled only so older markup keeps
  * rendering; do not use slate/amber/rose/etc. in new code (they ignore dark mode).
@@ -9,109 +9,120 @@
  * resolves the user's choice (Terang / Gelap / Sistem) before first paint.
  */
 @theme {
-  /* Neutrals: cool white and slate, tinted toward the blue primary */
-  --color-bg: #f5f7fb;
+  /* Neutrals: white page, cool grey scale tinted toward the navy */
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #f0f3f9;
-  --color-surface-3: #e6ebf3;
-  --color-fg: #0f172a;
-  --color-muted: #556274;
-  --color-neutral-strong: #334155;
-  --color-border: #e3e8f0;
-  --color-border-strong: #7c879a;
-  --color-ring: #1d4ed8;
-  --color-overlay: rgb(15 23 42 / 0.45);
+  --color-surface-2: #f3f5f8;
+  --color-surface-3: #e7ebf1;
+  --color-fg: #0e1b2e;
+  --color-muted: #4f5b6d;
+  --color-neutral-strong: #2c3a50;
+  --color-border: #d5dbe4;
+  --color-border-strong: #7a8496;
+  /* Statement rule: the dark line above a section or under a table header, like a printed report */
+  --color-rule: #0e1b2e;
+  --color-ring: #1a47b8;
+  --color-overlay: rgb(14 27 46 / 0.5);
 
-  /* Primary: clear blue on white */
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-soft: #eff4ff;
+  /* Primary: one working blue for actions, links, focus and the chart */
+  --color-primary: #1a47b8;
+  --color-primary-hover: #133a99;
+  --color-primary-soft: #ebf0fa;
   --color-on-primary: #ffffff;
-  /* Legacy aliases: pre-redesign markup used brand-*; they now resolve to the primary. */
+  /* Chart: monochrome blue for a single measured series */
+  --color-chart-1: #1a47b8;
+  /* Legacy aliases: older markup used brand-*; they resolve to the primary. */
   --color-brand-50: var(--color-primary-soft);
   --color-brand-100: var(--color-primary-soft);
   --color-brand-500: var(--color-primary);
   --color-brand-600: var(--color-primary);
   --color-brand-700: var(--color-primary-hover);
 
-  /* Navigation rail: a dark navy column in both themes, active item in a blue circle */
-  --color-rail: #0f172a;
-  --color-rail-fg: #94a3b8;
-  --color-rail-hover: #1e293b;
-  --color-rail-active: #2563eb;
-  --color-rail-line: #1e293b;
+  /* Navigation: a solid navy column (same in both themes, slightly deeper in dark) */
+  --color-rail: #0b2350;
+  --color-rail-fg: #c3cee3;
+  --color-rail-dim: #8fa2c7;
+  --color-rail-hover: #143168;
+  --color-rail-active: #1f3f80;
+  --color-rail-line: #1d3a72;
 
   /* Semantic states (text color on surface and on its -soft tint both pass AA) */
-  --color-success: #12784a;
-  --color-success-soft: #e7f6ee;
+  --color-success: #12704a;
+  --color-success-soft: #e6f4ec;
+  --color-on-success: #ffffff;
   --color-warning: #8a5300;
-  --color-warning-soft: #fdf1dc;
+  --color-warning-soft: #fcf0db;
   --color-on-warning: #ffffff;
   --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
+  --color-danger-soft: #fcebe9;
   --color-on-danger: #ffffff;
   --color-info: #0d6a8a;
   --color-info-soft: #e3f2f8;
 
-  /* Channel marks: brand hues, only for small marks, bars and legends (>= 3:1 on surface) */
+  /* Channel marks: brand hues, only where channels are compared (marks, legends, channel bars) */
   --color-ch-shopee: #ee4d2d;
   --color-ch-tiktok: #111827;
   --color-ch-tokopedia: #06a015;
   /* Orders created in the ERP (WhatsApp, Instagram, offline): neutral slate, not a brand */
   --color-ch-manual: #64748b;
 
-  /* Type */
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Type: serif for document headings, hyperlegible sans for UI, hyperlegible mono for identifiers */
+  --font-serif: var(--font-source-serif), "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Radius: chips, controls, cards, sheets. Pills (rounded-full) for buttons, tabs, search. */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  /* Radius: almost square. 2px tags, 3px controls, 4px panels, 6px dialogs. No pills. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
 
-  /* Elevation: cards sit on a soft hairline shadow; hover adds lift; overlays float */
-  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -8px rgb(15 23 42 / 0.08);
-  --shadow-md: 0 2px 4px rgb(15 23 42 / 0.04), 0 14px 32px -12px rgb(29 78 216 / 0.18);
-  --shadow-lg: 0 16px 40px -10px rgb(15 23 42 / 0.25), 0 4px 10px -4px rgb(15 23 42 / 0.12);
+  /* Elevation: the page is flat. Only layers that cover content (popovers, dialogs, toasts, bulk bar) cast a shadow. */
+  --shadow-xs: 0 0 0 transparent;
+  --shadow-sm: 0 0 0 transparent;
+  --shadow-md: 0 0 0 transparent;
+  --shadow-lg: 0 10px 30px -8px rgb(14 27 46 / 0.28), 0 2px 6px -2px rgb(14 27 46 / 0.14);
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0b1120;
-  --color-surface: #111a2e;
-  --color-surface-2: #172238;
-  --color-surface-3: #1f2b44;
-  --color-fg: #e6ebf5;
-  --color-muted: #9aa6bc;
+  --color-bg: #0a1220;
+  --color-surface: #0f1a2c;
+  --color-surface-2: #15223a;
+  --color-surface-3: #1d2c47;
+  --color-fg: #e4e9f2;
+  --color-muted: #9aa7bd;
   --color-neutral-strong: #c5cedd;
-  --color-border: #24304a;
-  --color-border-strong: #64718a;
-  --color-ring: #6ea0ff;
+  --color-border: #24324d;
+  --color-border-strong: #66748e;
+  --color-rule: #8996ad;
+  --color-ring: #7fa6ff;
   --color-overlay: rgb(0 0 0 / 0.6);
 
-  --color-primary: #6ea0ff;
-  --color-primary-hover: #93b8ff;
-  --color-primary-soft: #172a54;
-  --color-on-primary: #0b1120;
+  --color-primary: #7fa6ff;
+  --color-primary-hover: #a3c0ff;
+  --color-primary-soft: #172a52;
+  --color-on-primary: #0a1220;
+  --color-chart-1: #7fa6ff;
 
-  --color-rail: #070c18;
-  --color-rail-fg: #94a3b8;
-  --color-rail-hover: #16203a;
-  --color-rail-active: #2563eb;
-  --color-rail-line: #1a2540;
+  --color-rail: #07142e;
+  --color-rail-fg: #c3cee3;
+  --color-rail-dim: #8fa2c7;
+  --color-rail-hover: #10224a;
+  --color-rail-active: #17306a;
+  --color-rail-line: #142a58;
 
   --color-success: #4cc587;
   --color-success-soft: #10301f;
+  --color-on-success: #0a1220;
   --color-warning: #edb052;
   --color-warning-soft: #382a0f;
-  --color-on-warning: #0b1120;
+  --color-on-warning: #0a1220;
   --color-danger: #f28b80;
   --color-danger-soft: #3d1815;
-  --color-on-danger: #0b1120;
+  --color-on-danger: #0a1220;
   --color-info: #5bc0e3;
   --color-info-soft: #0e2c38;
 
@@ -120,10 +131,7 @@
   --color-ch-tokopedia: #2ec23d;
   --color-ch-manual: #94a3b8;
 
-  --shadow-xs: 0 0 0 transparent;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
-  --shadow-md: 0 14px 32px -12px rgb(0 0 0 / 0.7);
-  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 8px -4px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 2px 6px -2px rgb(0 0 0 / 0.4);
 }
 
 :root {
@@ -136,6 +144,10 @@
   }
   body {
     @apply bg-bg font-sans text-fg antialiased;
+  }
+  /* Fieldsets default to min-width: min-content, which pushes forms past a 360px screen */
+  fieldset {
+    min-width: 0;
   }
   ::selection {
     @apply bg-primary-soft text-fg;
@@ -169,41 +181,101 @@
   h3 {
     text-wrap: balance;
   }
+  /* Source Serif optical size follows the rendered size */
+  .font-serif {
+    font-optical-sizing: auto;
+  }
 }
 
 @layer components {
+  /* A panel: hairline box, square corners, no shadow. Used for forms and lists; reports use ruled sections instead. */
   .card {
-    @apply min-w-0 rounded-lg border border-border bg-surface shadow-sm;
+    @apply min-w-0 rounded-lg border border-border bg-surface;
   }
-  /* Interactive cards (stat tiles, queue links, store cards) lift slightly on hover. */
+  /* A panel that is a link: border and title turn blue on hover. No lift. */
   .card-lift {
-    @apply transition-[transform,box-shadow,border-color] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md motion-reduce:hover:translate-y-0;
+    @apply transition-colors duration-150 hover:border-primary;
   }
 
-  /* Buttons: soft pills. 44px tall on touch layouts, 36px from md up */
+  /* Report section: a dark rule on top, serif heading, no box. */
+  .section-rule {
+    @apply border-t border-rule pt-3;
+  }
+  .h-section {
+    @apply font-serif text-[19px] leading-tight font-semibold tracking-[-0.005em] text-fg;
+  }
+  /* Column and figure labels: small, uppercase, lightly tracked, because staff scan them across wide tables. */
+  .eyebrow {
+    @apply text-[11px] leading-4 font-semibold tracking-[0.06em] text-muted uppercase;
+  }
+
+  /* Ruled figure row (StatRow): dark rule above, hairline below and between figures */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--color-rule);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .stat-row > * {
+    border-color: var(--color-border);
+    padding: 0.875rem 1rem;
+  }
+  @media (max-width: 63.99rem) {
+    .stat-row > :nth-child(2n) {
+      border-left-width: 1px;
+    }
+    .stat-row > :nth-child(n + 3) {
+      border-top-width: 1px;
+    }
+    .stat-row > :nth-child(2n + 1) {
+      padding-left: 0;
+    }
+  }
+  @media (min-width: 64rem) {
+    .stat-row {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+    .stat-row > * {
+      border-top-width: 0;
+      border-left-width: 0;
+      padding: 1rem 1.25rem;
+    }
+    .stat-row > * + * {
+      border-left-width: 1px;
+    }
+    .stat-row > :first-child {
+      padding-left: 0;
+    }
+  }
+
+  /* Buttons: rectangles. 44px on touch layouts, 36px from md up */
   .btn,
   .btn-primary,
   .btn-danger,
-  .btn-ghost {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150 select-none md:min-h-9 md:px-3.5;
+  .btn-ghost,
+  .btn-soft {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-150 select-none md:min-h-9 md:px-3.5;
   }
   .btn {
-    @apply border-border bg-surface text-fg shadow-xs hover:border-border-strong/60 hover:bg-surface-2 active:bg-surface-3;
+    @apply border-border-strong bg-surface text-fg hover:bg-surface-2 active:bg-surface-3;
   }
   .btn-primary {
     @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover active:translate-y-px;
   }
+  /* Quiet secondary next to a filter or in a panel header (Filter, Cari, Lihat laporan) */
   .btn-soft {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-transparent bg-primary-soft px-4 text-sm font-medium whitespace-nowrap text-primary transition-colors duration-150 select-none hover:border-primary/30 md:min-h-9 md:px-3.5;
+    @apply border-primary/40 bg-surface text-primary hover:border-primary hover:bg-primary-soft active:bg-primary-soft;
   }
   .btn-danger {
-    @apply border-danger/40 bg-surface text-danger hover:border-danger hover:bg-danger-soft active:bg-danger-soft;
+    @apply border-danger/50 bg-surface text-danger hover:border-danger hover:bg-danger-soft active:bg-danger-soft;
   }
   .btn-ghost {
-    @apply border-transparent bg-transparent text-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3;
+    @apply border-transparent bg-transparent font-medium text-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3;
   }
   .btn-sm {
-    @apply min-h-11 px-3 text-sm md:min-h-8 md:px-3 md:text-xs;
+    @apply min-h-11 px-3 text-sm md:min-h-8 md:px-2.5 md:text-[13px];
   }
   .btn-icon {
     @apply min-w-11 px-0 md:min-w-9;
@@ -212,39 +284,41 @@
   .btn-primary:disabled,
   .btn-danger:disabled,
   .btn-ghost:disabled,
+  .btn-soft:disabled,
   .btn[aria-disabled="true"] {
     @apply pointer-events-none opacity-55;
   }
 
-  /* Round icon button used in the top bar (notifications, settings, avatar) */
+  /* Square icon button used in the top bar (notifications, settings) */
   .icon-btn {
-    @apply relative grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-neutral-strong shadow-xs transition-colors duration-150 hover:border-border-strong/60 hover:text-fg md:size-10;
+    @apply relative grid size-11 shrink-0 place-items-center rounded-md border border-transparent text-neutral-strong transition-colors duration-150 hover:border-border hover:bg-surface-2 hover:text-fg md:size-9;
   }
 
-  /* Segmented pill tabs: links or buttons inside a rounded track, active one filled */
+  /* Segmented control: joined rectangular buttons with counts, like a ledger tab set */
   .seg {
-    @apply inline-flex min-w-max items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-xs;
+    @apply inline-flex min-w-max items-stretch rounded-md border border-border-strong bg-surface;
+  }
+  .seg > li + li {
+    @apply border-l border-border;
   }
   .seg-item {
-    @apply inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:min-h-8;
+    @apply inline-flex h-full min-h-11 items-center gap-2 px-3.5 text-[13px] font-medium whitespace-nowrap text-neutral-strong transition-colors duration-150 hover:bg-surface-2 hover:text-fg md:min-h-8 md:px-3;
   }
   .seg-item[aria-current="page"],
   .seg-item[aria-pressed="true"] {
-    @apply bg-primary text-on-primary hover:bg-primary-hover hover:text-on-primary;
+    @apply bg-primary font-semibold text-on-primary hover:bg-primary-hover hover:text-on-primary;
   }
   .seg-count {
-    @apply min-w-5 rounded-full bg-surface-2 px-1.5 text-center text-[11px] leading-[18px] font-semibold tabular-nums text-neutral-strong;
+    @apply text-[12px] font-semibold tabular-nums text-muted;
   }
-  .seg-item[aria-current="page"] .seg-count {
-    @apply bg-on-primary/20 text-on-primary;
+  .seg-item[aria-current="page"] .seg-count,
+  .seg-item[aria-pressed="true"] .seg-count {
+    @apply text-on-primary/85;
   }
 
   /* Inputs: 16px text on phones so iOS does not zoom, 14px from md */
   .input {
-    @apply min-h-11 rounded-md border border-border-strong bg-surface px-3.5 text-base text-fg transition-colors duration-150 placeholder:text-muted hover:border-neutral-strong focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-ring/35 md:min-h-9 md:px-2.5 md:text-sm;
-  }
-  .input[type="search"] {
-    @apply rounded-full;
+    @apply min-h-11 max-w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-base text-fg transition-colors duration-150 placeholder:text-muted hover:border-neutral-strong focus:border-primary focus:outline-2 focus:outline-offset-0 focus:outline-ring/35 md:min-h-9 md:px-2.5 md:text-sm;
   }
   select.input {
     @apply pr-8;
@@ -253,27 +327,35 @@
     @apply bg-surface-2 text-muted;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-medium text-fg;
+    @apply mb-1.5 block text-[13px] font-semibold text-fg;
   }
   .hint {
     @apply mt-1.5 text-xs text-muted;
   }
 
-  /* Data tables: compact rows, tabular figures, quiet header */
+  /* Data tables, set like a financial statement: dark rule under the header, hairlines between rows,
+     tabular figures, a heavier rule above a totals row (tfoot). */
   /* relative: sr-only labels inside cells stay clipped by the table's scroll wrapper on phones */
   .table {
     @apply relative w-full border-separate border-spacing-0 text-left text-sm;
     font-variant-numeric: tabular-nums;
   }
-  .table th {
-    @apply border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-medium whitespace-nowrap text-muted;
+  .table thead th {
+    @apply border-b border-rule bg-surface px-3 pt-2.5 pb-2 text-[11px] leading-4 font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase;
   }
   .table td {
-    @apply border-b border-border px-3 py-3 align-top;
+    @apply border-b border-border px-3 py-2.5 align-top;
   }
   /* Row headers (first cell of a matrix row) read like body cells, not like the column header */
   .table tbody th {
-    @apply bg-transparent text-left text-sm font-normal whitespace-normal text-fg;
+    @apply border-b border-border px-3 py-2.5 text-left text-sm font-normal text-fg;
+  }
+  .table tfoot td,
+  .table tfoot th {
+    @apply border-t border-rule border-b-0 px-3 py-2.5 text-left font-semibold text-fg;
+  }
+  .table tfoot .num {
+    @apply text-right;
   }
   .table th:first-child,
   .table td:first-child {
@@ -283,24 +365,55 @@
   .table td:last-child {
     @apply pr-4 md:pr-5;
   }
+  /* Flush tables sit on the page, not in a panel: header takes the page colour */
+  .table-flush thead th {
+    @apply bg-bg;
+  }
+  /* Flush tables (inside ruled report sections) start at the text edge */
+  .table-flush th:first-child,
+  .table-flush td:first-child {
+    @apply pl-0 md:pl-0;
+  }
+  .table-flush th:last-child,
+  .table-flush td:last-child {
+    @apply pr-0 md:pr-0;
+  }
   .table tbody tr:last-child td,
   .table tbody tr:last-child th {
     @apply border-b-0;
+  }
+  .table-flush tbody tr:last-child td,
+  .table-flush tbody tr:last-child th {
+    @apply border-b border-border;
   }
   .table tbody tr {
     @apply transition-colors duration-100;
   }
   .table-hover tbody tr:hover td {
-    @apply bg-surface-2/60;
+    @apply bg-surface-2;
   }
   .num {
     @apply text-right whitespace-nowrap;
     font-variant-numeric: tabular-nums;
   }
 
+  /* Phones: links inside table cells (order no., PO no.) get a 44px touch height */
+  @media (max-width: 47.99rem) {
+    .table td a:not(.btn, .btn-primary, .btn-danger, .btn-ghost, .btn-soft) {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
+    }
+  }
+
   /* Marketplace identifiers (order no., SKU, resi, shop ID) always read as code */
   .code {
-    @apply font-mono text-[12.5px] tracking-tight;
+    @apply font-mono text-[12.5px];
+  }
+
+  /* Status and tag labels: square-cornered, tinted, always with text */
+  .tag {
+    @apply inline-flex items-center gap-1 rounded-sm px-1.5 py-px text-xs font-semibold whitespace-nowrap;
   }
 
   .sr-only-focusable:not(:focus) {
@@ -339,6 +452,9 @@
   }
   .card {
     box-shadow: none;
+  }
+  :root {
+    --color-rule: #000000;
   }
 }
 

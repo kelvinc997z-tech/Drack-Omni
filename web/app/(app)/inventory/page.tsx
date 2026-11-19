@@ -2,7 +2,7 @@ import { ArrowLeftRight, ClipboardCheck, History, MapPin, RefreshCw, SlidersHori
 import Link from "next/link";
 import { adjustStockAction, syncAllStockAction, transferStockAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Card, Empty, PageHeader, ProductCell, Stat } from "@/components/ui";
+import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
@@ -38,12 +38,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="Total unit di gudang" value={number(totals.units)} />
         <Stat label="Nilai persediaan (HPP)" value={rupiah(totals.value)} />
         <Stat label="Unit dipesan (belum dikirim)" value={number(totals.reserved)} />
         <Stat label="Listing belum sinkron" value={number(outOfSync)} tone={outOfSync ? "warn" : "good"} hint={outOfSync ? "Tekan Sinkron stok untuk memperbarui" : "Semua listing sesuai"} />
-      </div>
+      </StatRow>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
         <Card title="Stok per SKU" description={`Angka per gudang: fisik / dipesan. Merah = habis, kuning = di bawah ${threshold}.`} className="xl:col-span-2">
@@ -83,7 +83,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                         })}
                         <td className="num">
                           {s.available === 0 ? (
-                            <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">Habis</span>
+                            <span className="tag bg-danger-soft text-danger">Habis</span>
                           ) : (
                             <span className={`font-semibold ${s.available <= threshold ? "text-warning" : ""}`}>{number(s.available)}</span>
                           )}

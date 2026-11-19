@@ -1,7 +1,7 @@
 import { Plus, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { ReturnBadge } from "@/components/fulfilment/bits";
-import { ChannelBadge, Empty, PageHeader, Stat } from "@/components/ui";
+import { ChannelBadge, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { listReturns, orderChannel, RETURN_STATUS_LABEL } from "@/lib/fulfilment/common";
 import { dateTime, number, rupiah } from "@/lib/format";
@@ -32,12 +32,12 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           </Link>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:mb-5 lg:grid-cols-4">
+      <StatRow className="mb-4 md:mb-5">
         <Stat label="Menunggu barang" value={number(count("requested"))} tone={count("requested") ? "warn" : "default"} href="/returns?status=requested" />
         <Stat label="Perlu refund" value={number(count("received"))} href="/returns?status=received" />
         <Stat label="Unit kembali ke stok" value={number(units("sellable"))} hint={`${number(units("damaged"))} unit rusak`} />
         <Stat label="Total refund" value={rupiah(refunded)} hint="Retur selesai" />
-      </div>
+      </StatRow>
 
       <ScrollTabs label="Status retur" activeKey={status} className="-mx-4 mb-4 px-4 py-0.5 md:mx-0 md:px-0">
         <ul className="seg">

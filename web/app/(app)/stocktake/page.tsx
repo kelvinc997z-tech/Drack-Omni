@@ -21,7 +21,7 @@ export default async function StocktakeListPage() {
         subtitle="Hitung stok fisik per gudang, cek selisihnya, lalu posting semua penyesuaian sekaligus."
         actions={<Link href="/inventory" className="btn">Kembali ke stok</Link>}
       />
-      <div className="grid items-start gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
         <Card title="Sesi opname" className="xl:col-span-2">
           {sessions.length === 0 ? (
             <Empty icon={<ClipboardCheck aria-hidden />} title="Belum ada sesi">Buat sesi pertama lewat formulir di samping.</Empty>

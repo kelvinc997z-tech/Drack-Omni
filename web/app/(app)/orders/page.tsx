@@ -94,7 +94,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <li key={t}>
                   <Link href={link({ status: t, page: undefined })} aria-current={active ? "page" : undefined} className="seg-item">
                     {t === "all" ? "Semua" : STATUS_LABEL[t]}
-                    <span className={`seg-count ${t === "to_process" && n > 0 && !active ? "bg-warning-soft! text-warning!" : ""}`}>{number(n)}</span>
+                    <span className={`seg-count ${t === "to_process" && n > 0 && !active ? "text-warning!" : ""}`}>{number(n)}</span>
                   </Link>
                 </li>
               );
@@ -109,21 +109,21 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <input type="hidden" name="status" value={status} />
             <div className="relative min-w-0 flex-1 basis-full sm:basis-64 md:max-w-sm">
               <label htmlFor="orders-q" className="sr-only">Cari pesanan</label>
-              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-              <input id="orders-q" name="q" type="search" defaultValue={sp.q} placeholder="Cari no. pesanan, pembeli, SKU, resi…" className="input w-full rounded-full pl-10" />
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+              <input id="orders-q" name="q" type="search" defaultValue={sp.q} placeholder="Cari no. pesanan, pembeli, SKU, resi…" className="input w-full pl-9" />
             </div>
-            <div className="min-w-0 max-md:flex-1 md:w-56">
+            <div className="min-w-0 max-md:flex-1 max-md:basis-40 md:w-56">
               <label htmlFor="orders-store" className="sr-only">Toko</label>
-              <select id="orders-store" name="store" defaultValue={storeId} className="input w-full rounded-full">
+              <select id="orders-store" name="store" defaultValue={storeId} className="input w-full">
                 <option value="">Semua toko</option>
                 {db.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 <option value={MANUAL_STORE_ID}>Pesanan manual</option>
               </select>
             </div>
             {tags.length > 0 && (
-              <div className="min-w-0 max-md:flex-1 md:w-40">
+              <div className="min-w-0 max-md:flex-1 max-md:basis-40 md:w-40">
                 <label htmlFor="orders-tag" className="sr-only">Tag</label>
-                <select id="orders-tag" name="tag" defaultValue={tagId} className="input w-full rounded-full">
+                <select id="orders-tag" name="tag" defaultValue={tagId} className="input w-full">
                   <option value="">Semua tag</option>
                   {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>

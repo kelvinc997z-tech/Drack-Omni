@@ -66,7 +66,7 @@ export default async function SuppliersPage() {
   return (
     <>
       <PageHeader title="Pemasok" subtitle="Data kontak, lead time, dan SKU yang dipasok tiap pemasok." />
-      <div className="grid items-start gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
         <Card title={`${number(suppliers.length)} pemasok`} className="xl:col-span-2">
           {suppliers.length === 0 ? (
             <Empty icon={<Truck aria-hidden />} title="Belum ada pemasok">Tambahkan pemasok lewat formulir di samping.</Empty>

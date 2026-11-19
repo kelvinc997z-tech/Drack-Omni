@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Factory,
   FilePlus,
+  ChevronDown,
   Grid3x3,
   Layers,
   LayoutDashboard,
@@ -32,7 +33,7 @@ import {
 import { canSeePath, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/auth-actions";
 import { ThemeCycleButton, ThemeToggle } from "./theme-toggle";
 
@@ -126,7 +127,7 @@ export function activeItem(path: string, items: NavItem[] = NAV_ITEMS) {
 const BOTTOM_HREFS = ["/dashboard", "/orders", "/inventory", "/products"];
 
 export const COUNT_LABEL: Record<keyof NavCounts, string> = { toProcess: "perlu diproses", unmapped: "belum di-mapping" };
-const COUNT_TONE: Record<keyof NavCounts, string> = { toProcess: "bg-warning text-on-warning", unmapped: "bg-danger text-on-danger" };
+const COUNT_TONE: Record<keyof NavCounts, string> = { toProcess: "bg-warning-soft text-warning", unmapped: "bg-danger-soft text-danger" };
 
 function hubCount(hub: NavHub, counts: NavCounts) {
   const keys = new Set(hub.items.map((i) => i.count).filter((k): k is keyof NavCounts => !!k));
@@ -138,153 +139,143 @@ export function openSearch() {
   window.dispatchEvent(new Event("drack:search"));
 }
 
+/** Tooltip for the icon-only column (md to lg). Pure CSS, shown on hover and keyboard focus. */
 function Tip({ children }: { children: React.ReactNode }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 -translate-x-1 -translate-y-1/2 rounded-md bg-rail px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+      className="pointer-events-none absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 rounded-md bg-fg px-2 py-1 text-xs font-medium whitespace-nowrap text-bg opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 lg:hidden"
     >
       {children}
     </span>
   );
 }
 
-const RAIL_BASE = "group relative grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-150 focus-visible:outline-white";
-const RAIL_BTN = `${RAIL_BASE} text-rail-fg hover:bg-rail-hover hover:text-white`;
-const RAIL_ON = `${RAIL_BASE} bg-rail-active text-white shadow-[0_6px_16px_-4px_rgb(37_99_235/0.6)]`;
+// Current page: white text, deeper navy fill and a white bar on the left edge, so the marker
+// survives the icon-only column and does not rely on color alone.
+const ROW = "group relative flex items-center gap-3 rounded-sm text-[13.5px] transition-colors duration-150 focus-visible:outline-white";
+const ROW_OFF = "text-rail-fg hover:bg-rail-hover hover:text-white";
+const ROW_ON = "bg-rail-active font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-white";
 
-/**
- * One rail entry. Hover or keyboard focus opens a flyout beside the rail with the hub's pages
- * (or just the name for a one-page hub). The flyout is position: fixed so the rail can scroll
- * on very short screens without clipping it.
- */
-function RailHub({ hub, path, counts, open, onOpen, onClose }: { hub: NavHub; path: string; counts: NavCounts; open: boolean; onOpen: () => void; onClose: () => void }) {
-  const li = useRef<HTMLLIElement>(null);
-  const [top, setTop] = useState(0);
-  const current = activeItem(path, hub.items);
-  const active = !!current;
-  const { n, key } = hubCount(hub, counts);
-  const single = hub.items.length === 1;
-
-  useLayoutEffect(() => {
-    if (!open || !li.current) return;
-    const r = li.current.getBoundingClientRect();
-    const panelH = single ? 44 : 56 + hub.items.length * 44;
-    setTop(Math.max(12, Math.min(r.top + (single ? 0 : -8), window.innerHeight - panelH - 12)));
-  }, [open, single, hub.items.length]);
-
+function CountTag({ k, n }: { k: keyof NavCounts; n: number }) {
   return (
-    <li
-      ref={li}
-      onMouseEnter={onOpen}
-      onMouseLeave={onClose}
-      onFocus={onOpen}
-      onBlur={(e) => {
-        if (!li.current?.contains(e.relatedTarget as Node | null)) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          onClose();
-          (li.current?.querySelector("a") as HTMLElement | null)?.focus();
-        }
-      }}
-    >
-      <Link
-        href={hub.items[0]!.href}
-        aria-current={active ? (path === hub.items[0]!.href ? "page" : "true") : undefined}
-        aria-label={n > 0 && key ? `${hub.label}, ${n} ${COUNT_LABEL[key]}` : hub.label}
-        className={active ? RAIL_ON : `${RAIL_BTN} ${open ? "bg-rail-hover text-white" : ""}`}
-      >
-        <hub.Icon aria-hidden className="size-[19px]" strokeWidth={active ? 2.1 : 1.75} />
-        {n > 0 && key && (
-          <span aria-hidden className={`absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full px-1 text-center text-[10px] leading-[18px] font-bold tabular-nums ring-2 ring-rail ${COUNT_TONE[key]}`}>
-            {n > 99 ? "99+" : n}
-          </span>
-        )}
-      </Link>
-      {open &&
-        (single ? (
-          <span aria-hidden style={{ top }} className="pointer-events-none fixed left-[92px] z-50 flex h-11 items-center">
-            <span className="rounded-md bg-rail px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-lg">{hub.label}</span>
-          </span>
-        ) : (
-          // pl-2 bridges the gap to the rail so the pointer can travel into the panel.
-          <div style={{ top }} className="fixed left-[84px] z-50 pl-2">
-            <div className="w-60 rounded-xl border border-rail-line bg-rail p-1.5 text-white shadow-lg">
-              <p className="px-3 pt-2 pb-1.5 text-[11px] font-semibold text-rail-fg">{hub.label}</p>
-              <ul aria-label={hub.label}>
-                {hub.items.map((i) => {
-                  const on = current?.href === i.href;
-                  const c = i.count ? counts[i.count] : 0;
-                  return (
-                    <li key={i.href}>
-                      <Link
-                        href={i.href}
-                        onClick={onClose}
-                        aria-current={on && path === i.href ? "page" : undefined}
-                        className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-white ${on ? "bg-rail-active font-semibold text-white" : "text-rail-fg hover:bg-rail-hover hover:text-white"}`}
-                      >
-                        <i.Icon aria-hidden className="size-4 shrink-0" strokeWidth={on ? 2.1 : 1.75} />
-                        <span className="flex-1">{i.label}</span>
-                        {c > 0 && i.count && (
-                          <span className={`min-w-6 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold tabular-nums ${COUNT_TONE[i.count]}`}>
-                            {c}
-                            <span className="sr-only"> {COUNT_LABEL[i.count]}</span>
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </div>
-        ))}
-    </li>
+    <span className={`min-w-5 rounded-sm px-1 text-center text-[11px] leading-[18px] font-bold tabular-nums ${COUNT_TONE[k]}`}>
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> {COUNT_LABEL[k]}</span>
+    </span>
   );
 }
 
-/** Desktop and tablet (md and up): slim floating dark icon rail. Labels and sub-pages live in flyouts. */
+/**
+ * Desktop (lg and up): a labeled navy column. Each hub with several pages is a group whose header
+ * collapses it (aria-expanded); the group holding the current page starts open, so the list fits a
+ * 768px-tall laptop. Tablet (md to lg): the same column at icon width, one icon per hub, with
+ * tooltips; the section tabs above the page title reach the other pages of the hub.
+ */
 export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
   const path = usePathname();
-  // The open flyout is tied to the path it opened on, so navigating closes it without an effect.
-  const [opened, setOpened] = useState<{ id: string; path: string } | null>(null);
-  const openId = opened?.path === path ? opened.id : null;
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const openHub = (id: string) => {
-    clearTimeout(closeTimer.current);
-    setOpened({ id, path });
-  };
-  const closeHub = (id: string) => {
-    clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setOpened((cur) => (cur?.id === id ? null : cur)), 120);
-  };
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  const hubs = navHubsFor(role);
+  const current = activeItem(path, hubs.flatMap((h) => h.items));
+  const currentHub = hubs.find((h) => h.items.some((i) => i.href === current?.href))?.id;
+  // Groups the user opened or closed by hand; everything else follows the current page.
+  const [manual, setManual] = useState<Record<string, boolean>>({});
+  const isOpen = (id: string) => manual[id] ?? id === currentHub;
 
   return (
-    <aside className="no-print fixed top-4 bottom-4 left-4 z-40 hidden w-[72px] flex-col items-center rounded-[28px] border border-rail-line bg-rail py-4 shadow-lg md:flex">
-      <Link href="/dashboard" aria-label="Drack Omni, ke Dashboard" className="group relative grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-[17px] font-bold text-rail focus-visible:outline-white">
-        <span aria-hidden>D</span>
-        <span aria-hidden className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full bg-rail-active ring-2 ring-rail" />
+    <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-16 flex-col border-r border-rail-line bg-rail md:flex lg:w-60">
+      <Link
+        href="/dashboard"
+        aria-label="Drack Omni, ke Dashboard"
+        className="group relative flex h-14 shrink-0 items-center gap-2.5 border-b border-rail-line px-4 text-white focus-visible:outline-white focus-visible:-outline-offset-2 max-lg:justify-center lg:px-5"
+      >
+        <span aria-hidden className="font-serif text-[17px] font-semibold tracking-tight lg:hidden">DO</span>
+        <span aria-hidden className="leading-tight max-lg:hidden">
+          <span className="block font-serif text-[17px] font-semibold tracking-tight">Drack Omni</span>
+          <span className="block text-[11px] text-rail-dim">ERP Shopee · TikTok Shop · Tokopedia</span>
+        </span>
         <Tip>Drack Omni</Tip>
       </Link>
 
-      <span aria-hidden className="mt-4 h-px w-6 shrink-0 bg-rail-line" />
-      {/* Scrolls only on very short screens; flyouts are fixed so they are never clipped. */}
-      <nav aria-label="Menu utama" className="mt-4 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <ul className="flex flex-col items-center gap-2 py-0.5">
-          {navHubsFor(role).map((h) => (
-            <RailHub key={h.id} hub={h} path={path} counts={counts} open={openId === h.id} onOpen={() => openHub(h.id)} onClose={() => closeHub(h.id)} />
-          ))}
+      <nav aria-label="Menu utama" className="min-h-0 flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:thin] lg:px-3">
+        <ul className="space-y-0.5">
+          {hubs.map((h) => {
+            const single = h.items.length === 1;
+            const { n, key } = hubCount(h, counts);
+            const hubActive = h.id === currentHub;
+            const open = isOpen(h.id);
+            const listId = `nav-${h.id}`;
+            return (
+              <li key={h.id} className={!single ? "lg:pt-2" : ""}>
+                {/* Icon-only column: one entry per hub */}
+                <Link
+                  href={h.items[0]!.href}
+                  aria-current={hubActive ? (path === h.items[0]!.href ? "page" : "true") : undefined}
+                  aria-label={n > 0 && key ? `${h.label}, ${n} ${COUNT_LABEL[key]}` : h.label}
+                  className={`${ROW} ${hubActive ? ROW_ON : ROW_OFF} h-11 justify-center lg:hidden`}
+                >
+                  <h.Icon aria-hidden className="size-[18px]" strokeWidth={hubActive ? 2.1 : 1.75} />
+                  {n > 0 && key && (
+                    <span aria-hidden className={`absolute top-1 right-1 min-w-4 rounded-sm px-0.5 text-center text-[10px] leading-4 font-bold tabular-nums ${COUNT_TONE[key]}`}>
+                      {n > 99 ? "99+" : n}
+                    </span>
+                  )}
+                  <Tip>{h.label}</Tip>
+                </Link>
+
+                {/* Labeled column */}
+                {single ? (
+                  <Link
+                    href={h.items[0]!.href}
+                    aria-current={hubActive && path === h.items[0]!.href ? "page" : undefined}
+                    className={`${ROW} ${hubActive ? ROW_ON : ROW_OFF} min-h-[38px] px-3 max-lg:hidden`}
+                  >
+                    <h.Icon aria-hidden className="size-4 shrink-0" strokeWidth={hubActive ? 2.1 : 1.75} />
+                    <span className="flex-1">{h.label}</span>
+                  </Link>
+                ) : (
+                  <div className="max-lg:hidden">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={listId}
+                      onClick={() => setManual((m) => ({ ...m, [h.id]: !open }))}
+                      className="flex min-h-8 w-full items-center gap-2 rounded-sm px-3 text-left text-[11px] font-semibold tracking-[0.06em] text-rail-dim uppercase hover:text-white focus-visible:outline-white"
+                    >
+                      <span className="flex-1">{h.label}</span>
+                      {!open && n > 0 && key && <CountTag k={key} n={n} />}
+                      <ChevronDown aria-hidden className={`size-3.5 shrink-0 transition-transform duration-150 ${open ? "" : "-rotate-90"}`} />
+                    </button>
+                    <ul id={listId} hidden={!open} className="space-y-0.5">
+                      {h.items.map((i) => {
+                        const on = current?.href === i.href;
+                        const c = i.count ? counts[i.count] : 0;
+                        return (
+                          <li key={i.href}>
+                            <Link href={i.href} aria-current={on && path === i.href ? "page" : undefined} className={`${ROW} ${on ? ROW_ON : ROW_OFF} min-h-[38px] px-3`}>
+                              <i.Icon aria-hidden className="size-4 shrink-0" strokeWidth={on ? 2.1 : 1.75} />
+                              <span className="flex-1">{i.label}</span>
+                              {c > 0 && i.count && <CountTag k={i.count} n={c} />}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
-      <div className="mt-3 flex shrink-0 flex-col items-center gap-1.5 border-t border-rail-line pt-3">
-        <button type="button" onClick={openSearch} aria-label="Cari (Ctrl+K)" className={RAIL_BTN}>
-          <Search aria-hidden className="size-[18px]" strokeWidth={1.75} />
+      <div className="flex shrink-0 flex-col gap-0.5 border-t border-rail-line px-2 py-2 lg:px-3">
+        <button type="button" onClick={openSearch} aria-label="Cari (Ctrl+K)" className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`}>
+          <Search aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+          <span className="flex-1 text-left max-lg:hidden">Cari</span>
+          <kbd className="font-sans text-[11px] text-rail-dim max-lg:hidden">Ctrl K</kbd>
           <Tip>Cari</Tip>
         </button>
-        <ThemeCycleButton className={RAIL_BTN}>
+        <ThemeCycleButton className={`${ROW} ${ROW_OFF} min-h-[38px] px-3 max-lg:h-11 max-lg:justify-center`} withLabel>
           <Tip>Ganti tema</Tip>
         </ThemeCycleButton>
       </div>
@@ -295,6 +286,7 @@ export function Sidebar({ counts, role }: { counts: NavCounts; role?: Role }) {
 /**
  * Section tabs above the page title for hubs with more than one page (Pesanan, Stok, Katalog,
  * Laporan & keuangan, Admin). Shown on the hub's list pages only; detail pages have a back link.
+ * Underlined text tabs, like the tab row of a ledger.
  */
 export function SectionNav({ role }: { role?: Role }) {
   const path = usePathname();
@@ -306,8 +298,8 @@ export function SectionNav({ role }: { role?: Role }) {
   if (!tabs || tabs.items.length < 2) return null;
   const hub = tabs;
   return (
-    <nav ref={ref} aria-label={`Bagian ${hub.label}`} className="no-print -mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-5 md:px-0 [&::-webkit-scrollbar]:hidden">
-      <ul className="flex min-w-max items-center gap-1">
+    <nav ref={ref} aria-label={`Bagian ${hub.label}`} className="no-print -mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mb-6 md:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex min-w-max items-stretch gap-5 border-b border-border md:min-w-0 md:gap-6">
         {hub.items.map((i) => {
           const on = i.href === path;
           return (
@@ -315,11 +307,10 @@ export function SectionNav({ role }: { role?: Role }) {
               <Link
                 href={i.href}
                 aria-current={on ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] whitespace-nowrap transition-colors duration-150 md:min-h-9 ${
-                  on ? "border-border bg-surface font-semibold text-fg shadow-xs" : "border-transparent text-muted hover:bg-surface-2 hover:text-fg"
+                className={`-mb-px inline-flex min-h-11 items-center border-b-2 text-[13.5px] whitespace-nowrap transition-colors duration-150 md:min-h-10 ${
+                  on ? "border-primary font-semibold text-fg" : "border-transparent text-muted hover:border-border-strong hover:text-fg"
                 }`}
               >
-                <i.Icon aria-hidden className={`size-4 shrink-0 ${on ? "text-primary" : ""}`} strokeWidth={on ? 2.1 : 1.75} />
                 {i.label}
               </Link>
             </li>
@@ -347,7 +338,7 @@ export function ModeNote({ mode }: { mode: "demo" | "live" }) {
     <p className="text-xs text-muted">
       Mode{" "}
       <span className={`font-semibold ${mode === "live" ? "text-success" : "text-warning"}`}>
-        {mode === "live" ? "LIVE (API asli)" : "DEMO (data contoh)"}
+        {mode === "live" ? "live (API marketplace asli)" : "demo (data contoh)"}
       </span>
     </p>
   );
@@ -385,9 +376,10 @@ export function initials(user: NavUser) {
   );
 }
 
+/** Initials in a square navy tile (no photo: none was supplied). */
 export function Avatar({ user, className = "size-9 text-xs" }: { user: NavUser; className?: string }) {
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-primary font-semibold text-on-primary ${className}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md bg-rail font-semibold text-white ${className}`}>
       {initials(user)}
     </span>
   );
@@ -397,11 +389,11 @@ function NavList({ path, counts, onNavigate, role }: { path: string; counts: Nav
   const hubs = navHubsFor(role);
   const current = activeItem(path, hubs.flatMap((h) => h.items));
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {hubs.map((h) => (
         <div key={h.id}>
-          {h.items.length > 1 && <p className="mb-1.5 px-4 text-[11px] font-semibold text-muted">{h.label}</p>}
-          <ul className="space-y-1">
+          {h.items.length > 1 && <p className="eyebrow mb-1 px-3">{h.label}</p>}
+          <ul className="divide-y divide-border border-y border-border">
             {h.items.map(({ href, label, Icon, count }) => {
               const active = current?.href === href;
               const n = count ? counts[count] : 0;
@@ -411,18 +403,13 @@ function NavList({ path, counts, onNavigate, role }: { path: string; counts: Nav
                     href={href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] transition-colors duration-150 ${
-                      active ? "bg-primary font-semibold text-on-primary" : "text-neutral-strong hover:bg-surface-2 hover:text-fg"
+                    className={`relative flex min-h-12 items-center gap-3 px-3 text-[15px] transition-colors duration-150 ${
+                      active ? "bg-primary-soft font-semibold text-primary before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary" : "text-fg hover:bg-surface-2"
                     }`}
                   >
-                    <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={active ? 2.25 : 1.75} />
+                    <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={active ? 2.1 : 1.75} />
                     <span className="flex-1">{label}</span>
-                    {n > 0 && (
-                      <span className={`min-w-6 rounded-full px-2 py-px text-center text-[11px] font-semibold tabular-nums ${COUNT_TONE[count!]}`}>
-                        {n}
-                        <span className="sr-only"> {COUNT_LABEL[count!]}</span>
-                      </span>
-                    )}
+                    {n > 0 && <CountTag k={count!} n={n} />}
                   </Link>
                 </li>
               );
@@ -434,7 +421,7 @@ function NavList({ path, counts, onNavigate, role }: { path: string; counts: Nav
   );
 }
 
-/** Phones and small tablets: floating dark bottom bar for daily screens, full menu in a sheet. */
+/** Phones (below md): a white bottom bar for the daily screens, full menu in a sheet. */
 export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -457,17 +444,15 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
   const inBottom = (href: string) => current?.href === href;
   const moreActive = !bottom.some((i) => inBottom(i.href));
 
+  // Active: blue text, heavier glyph and a 2px bar on the top edge.
   const cell = (active: boolean) =>
-    `flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-white" : "text-rail-fg"}`;
-  const bubble = (active: boolean) =>
-    `relative grid h-8 w-12 place-items-center rounded-full transition-colors duration-150 ${active ? "bg-rail-active" : ""}`;
+    `relative flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] ${
+      active ? "font-semibold text-primary before:absolute before:inset-x-3 before:top-0 before:h-[2px] before:bg-primary" : "font-medium text-muted"
+    }`;
 
   return (
     <>
-      <nav
-        aria-label="Navigasi cepat"
-        className="no-print fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-[24px] border border-rail-line bg-rail px-1 shadow-lg md:hidden"
-      >
+      <nav aria-label="Navigasi cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, minmax(0, 1fr))` }}>
           {bottom.map(({ href, short, Icon, count }) => {
             const active = inBottom(href);
@@ -475,10 +460,10 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
             return (
               <li key={href}>
                 <Link href={href} aria-current={active ? "page" : undefined} className={cell(active)}>
-                  <span className={bubble(active)}>
+                  <span className="relative">
                     <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.75} />
                     {n > 0 && (
-                      <span className={`absolute -top-1 right-0.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-bold tabular-nums ring-2 ring-rail ${COUNT_TONE[count!]}`}>
+                      <span className={`absolute -top-1.5 left-3.5 min-w-4 rounded-sm px-0.5 text-center text-[10px] leading-4 font-bold tabular-nums ${COUNT_TONE[count!]}`}>
                         {n > 99 ? "99+" : n}
                         <span className="sr-only"> {COUNT_LABEL[count!]}</span>
                       </span>
@@ -491,9 +476,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
           })}
           <li>
             <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} className={cell(moreActive)}>
-              <span className={bubble(moreActive)}>
-                <Menu aria-hidden className="size-5" strokeWidth={1.75} />
-              </span>
+              <Menu aria-hidden className="size-5" strokeWidth={1.75} />
               Menu
             </button>
           </li>
@@ -507,13 +490,13 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
         onClick={(e) => {
           if (e.target === e.currentTarget) close();
         }}
-        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-[28px] bg-surface p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
+        className="no-print m-0 mt-auto h-auto max-h-[88dvh] w-full max-w-none rounded-t-xl bg-surface p-0 text-fg shadow-lg backdrop:bg-overlay open:animate-[sheet-in_200ms_var(--ease-out)] md:hidden"
       >
         {open && (
           <div className="flex max-h-[88dvh] flex-col">
-            <div className="flex items-center justify-between px-4 pt-3 pb-1">
-              <p className="pl-1 text-base font-semibold">Menu</p>
-              <div className="flex items-center gap-1">
+            <div className="flex items-center justify-between border-b border-border py-1 pr-2 pl-4">
+              <p className="font-serif text-lg font-semibold">Menu</p>
+              <div className="flex items-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -530,7 +513,7 @@ export function MobileNav({ mode, counts, user }: { mode: "demo" | "live"; count
                 </button>
               </div>
             </div>
-            <nav aria-label="Menu utama" className="overflow-y-auto px-3 py-3">
+            <nav aria-label="Menu utama" className="overflow-y-auto py-4">
               <NavList path={path} counts={counts} onNavigate={close} role={user.role} />
             </nav>
             <div className="space-y-3 border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">

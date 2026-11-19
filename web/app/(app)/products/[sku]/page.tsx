@@ -5,7 +5,7 @@ import { copyListingAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { EditBundleForm } from "@/components/inventory/catalog-forms";
 import { ProductForm } from "@/components/product-form";
-import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductCell, ProductThumb, Stat } from "@/components/ui";
+import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductCell, ProductThumb, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
@@ -33,19 +33,19 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2">
             <span className="code">{p.sku}</span>
-            {bundle && <span className="rounded-full bg-primary-soft px-2 py-px text-[11px] font-semibold text-primary">Bundle</span>}
-            {group && <Link href={`/products/groups/${group.id}`} className="rounded-full bg-surface-3 px-2 py-px text-[11px] font-semibold text-neutral-strong hover:text-primary">Varian dari {group.name}: {Object.values(p.options ?? {}).join(" / ")}</Link>}
+            {bundle && <span className="tag bg-primary-soft text-primary">Bundle</span>}
+            {group && <Link href={`/products/groups/${group.id}`} className="tag bg-surface-3 text-neutral-strong hover:text-primary hover:underline">Varian dari {group.name}: {Object.values(p.options ?? {}).join(" / ")}</Link>}
           </span>
         }
         back={{ href: "/products", label: "Semua produk" }}
         leading={<ProductThumb name={p.name} size="lg" />}
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="Stok fisik" value={number(s.onHand)} />
         <Stat label="Dipesan (reserved)" value={number(s.reserved)} />
         <Stat label="Tersedia" value={number(s.available)} tone={s.available === 0 ? "danger" : s.available <= db.settings.lowStockThreshold ? "warn" : "good"} />
         <Stat label="Dikirim ke marketplace" value={number(pushQty(db, p.sku))} hint={`${db.settings.stockPushPercent}% dari stok tersedia`} />
-      </div>
+      </StatRow>
 
       <Card title="Data produk" className="mt-4"><ProductForm product={p} /></Card>
 

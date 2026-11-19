@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cancelStocktakeAction, postStocktakeAction, saveCountsAction, scanCountAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { BinChip, StocktakeBadge } from "@/components/inventory/badges";
-import { Card, PageHeader, Stat } from "@/components/ui";
+import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { dateTime, number, rupiah } from "@/lib/format";
 import { binOf, compareBins } from "@/lib/inventory/bins";
@@ -52,12 +52,12 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
           ) : undefined
         }
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatRow>
         <Stat label="SKU dihitung" value={`${number(counted.length)} / ${number(rows.length)}`} />
         <Stat label="Lebih" value={`+${number(plus)}`} tone={plus ? "good" : "default"} />
         <Stat label="Kurang" value={number(minus)} tone={minus ? "danger" : "default"} />
         <Stat label="Nilai selisih (HPP)" value={rupiah(value)} tone={value < 0 ? "danger" : "default"} />
-      </div>
+      </StatRow>
 
       {counting && (
         <Card title={<span className="inline-flex items-center gap-2"><ScanBarcode aria-hidden className="size-4 text-muted" />Scan barang</span>} description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan." className="mt-4">

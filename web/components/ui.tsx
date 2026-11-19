@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -18,9 +18,9 @@ export function PageHeader({
   leading?: ReactNode;
 }) {
   return (
-    <header className="mb-6 md:mb-8">
+    <header className="mb-6 md:mb-7">
       {back && (
-        <Link href={back.href} className="no-print mb-3 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-full px-1 text-sm text-muted hover:text-fg md:min-h-0">
+        <Link href={back.href} className="no-print mb-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-sm px-1 text-sm text-muted hover:text-fg hover:underline md:min-h-8">
           <ChevronLeft aria-hidden className="size-4" />
           {back.label}
         </Link>
@@ -29,8 +29,8 @@ export function PageHeader({
         <div className="flex min-w-0 items-center gap-3">
           {leading}
           <div className="min-w-0">
-            <h1 className="text-[28px] leading-[1.15] font-normal tracking-[-0.02em] md:text-[34px]">{title}</h1>
-            {subtitle && <p className="mt-1.5 max-w-3xl text-sm text-muted">{subtitle}</p>}
+            <h1 className="font-serif text-[24px] leading-[1.15] font-semibold tracking-[-0.01em] md:text-[28px]">{title}</h1>
+            {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted">{subtitle}</p>}
           </div>
         </div>
         {actions && <div className="no-print flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -42,12 +42,16 @@ export function PageHeader({
 type Tone = "default" | "warn" | "good" | "danger";
 const TONE_TEXT: Record<Tone, string> = { default: "text-fg", warn: "text-warning", good: "text-success", danger: "text-danger" };
 
+/**
+ * One figure in a ruled figure row: label, value, note. No box and no icon: a row of Stats sits
+ * inside <StatRow>, which draws the rules, like the summary line of a printed report.
+ * `icon` is accepted for older call sites and ignored.
+ */
 export function Stat({
   label,
   value,
   hint,
   tone = "default",
-  icon,
   href,
 }: {
   label: string;
@@ -55,25 +59,30 @@ export function Stat({
   hint?: ReactNode;
   tone?: Tone;
   icon?: ReactNode;
-  /** When set, the whole tile is a link and lifts on hover. */
+  /** When set, the figure links to the page behind it. */
   href?: string;
 }) {
   const body = (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <div className="text-[13px] font-medium text-muted">{label}</div>
-        {icon && <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary [&>svg]:size-4">{icon}</span>}
-      </div>
-      <div className={`mt-2 text-xl font-semibold tracking-tight tabular-nums md:text-[26px] ${TONE_TEXT[tone]}`}>{value}</div>
+      <div className={`eyebrow ${href ? "group-hover:text-primary group-hover:underline" : ""}`}>{label}</div>
+      <div className={`mt-1.5 text-xl leading-tight font-semibold tabular-nums md:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </>
   );
+  // With href the whole figure is the link (a large touch target); the label underlines on hover.
   return href ? (
-    <Link href={href} className="card card-lift block px-4 py-4 md:px-5">
+    <Link href={href} className="group block min-w-0 hover:bg-surface-2">
       {body}
     </Link>
   ) : (
-    <div className="card px-4 py-4 md:px-5">{body}</div>
+    <div className="min-w-0">{body}</div>
+  );
+}
+
+/** Ruled row of figures: dark rule on top, hairline below, hairline between figures. */
+export function StatRow({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`stat-row ${className}`}>{children}</div>
   );
 }
 
@@ -95,7 +104,7 @@ export function Card({
   return (
     <section id={id} className={`card ${className}`}>
       {title && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3.5 md:px-5 md:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-3 md:px-5">
           <div className="min-w-0">
             <h2 className="text-[15px] font-semibold">{title}</h2>
             {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
@@ -108,11 +117,47 @@ export function Card({
   );
 }
 
+/**
+ * Report section without a box: dark rule, serif heading, optional note and actions.
+ * Used where a screen reads as a report (dashboard, reports, finance).
+ */
+export function Section({
+  title,
+  description,
+  actions,
+  children,
+  className = "",
+  id,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  return (
+    <section aria-labelledby={id} className={`min-w-0 ${className}`}>
+      <div className="section-rule mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 id={id} className="h-section">
+            {title}
+          </h2>
+          {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
+        </div>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Text link used in card headers ("Lihat laporan"). */
 export function CardLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="btn-soft btn-sm">
+    <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline md:min-h-8">
       {children}
+      <ChevronRight aria-hidden className="size-4" />
     </Link>
   );
 }
@@ -132,7 +177,7 @@ export function ProductThumb({ name, size = "md" }: { name: string; size?: "sm" 
       .join("") || "?";
   const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-9 text-xs";
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-[10px] bg-primary-soft font-semibold text-primary ${cls}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md border border-border bg-surface-2 font-semibold text-neutral-strong ${cls}`}>
       {initials}
     </span>
   );
@@ -150,7 +195,7 @@ export function ProductCell({ name, sku, href, thumb = true }: { name: string; s
     </span>
   );
   return href ? (
-    <Link href={href} className="group block rounded-sm hover:[&_span.font-medium]:text-primary hover:[&_span.font-medium]:underline">
+    <Link href={href} className="group flex min-h-11 items-center rounded-sm hover:[&_span.font-medium]:text-primary hover:[&_span.font-medium]:underline">
       {body}
     </Link>
   ) : (

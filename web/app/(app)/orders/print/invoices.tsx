@@ -21,7 +21,7 @@ export function Invoices({ db, orders, size = "a4" }: { db: DB; orders: Order[];
         return (
           <article
             key={o.id}
-            className={`mx-auto not-last:break-after-page rounded-lg border border-border bg-white text-black shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${
+            className={`mx-auto not-last:break-after-page rounded-md border border-border bg-white text-black shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none ${
               size === "a5" ? "max-w-[148mm] p-5 text-[12px] print:text-[10.5px]" : "max-w-3xl p-6 text-sm md:p-8"
             }`}
           >
