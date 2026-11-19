@@ -103,6 +103,24 @@ Bagian 1.1 sampai 1.4 menggambarkan commit `c4cf2e1`. Sekarang produksi berjalan
 
 Batasnya: satu baris D1 ~2 MB (data demo ~32 KB gzip; penyimpanan ditolak di atas ~1,9 MB) dan setiap aksi menulis ulang seluruh dokumen. Jalur ke tabel sebenarnya: pindahkan entitas satu per satu dari dokumen ke tabel D1 mengikuti skema bagian 2.2 (mulai dari `orders`/`order_items` dan `stock`, yang paling cepat tumbuh), dengan repository async per entitas; `mutate()` tetap menjadi batas transaksi (D1 `batch()`) sampai semua entitas pindah. Detail operasional: [deploy-cloudflare.md](deploy-cloudflare.md).
 
+### 1.6 Pembaruan 19 November 2026: integrasi live siap uji sandbox
+
+Status temuan K2, K3, K5 dan sebagian T4, T5, T6, T7, S4, S5, S8 (bagian 4) setelah perubahan ini. Mode demo tidak berubah.
+
+| Area | Sekarang | Kode |
+| --- | --- | --- |
+| Impor listing (K2) | `fetchListings(store)` di adapter. Shopee: `get_item_list` (paged, `item_status=NORMAL`) → `get_item_base_info` → `get_model_list` per item bervarian. TikTok 202309: `products/search` (`status: ACTIVATE`) + detail produk untuk nama varian. Setiap varian satu `Listing` (`externalItemId` + `externalModelId`). `importListings()` meng-upsert per varian, mapping otomatis bila seller SKU sama dengan master SKU, menonaktifkan varian yang tidak dikembalikan lagi, lalu push stok untuk SKU yang baru ter-mapping. Tombol **Impor listing** di halaman Listing dan Toko (izin `products.edit`); callback OAuth langsung mengimpor. `copyListing` tetap demo-only. | `lib/marketplaces/*.ts`, `lib/erp.ts` (`importListings`, `applyListings`) |
+| Varian (K3) | Item pesanan Shopee membawa `model_id`, line item TikTok dikelompokkan per `sku_id`; `matchListing()` mencocokkan item+model, fallback ke listing level item. `update_stock` Shopee mengirim `model_id` listing (0 untuk item tanpa varian); TikTok hanya mengubah SKU listing itu dan menolak listing lama tanpa `sku_id` pada produk multi-varian. Bundle tetap lewat master SKU bundle. | `lib/erp.ts` (`matchListing`), adapter |
+| Token (K5) | Disimpan terenkripsi AES-256-GCM (WebCrypto, kunci dari secret `TOKEN_ENC_KEY`; tanpa kunci: plaintext + peringatan di dev/test, ditolak di production). `liveStore()` mendekripsi dan me-refresh bila sisa < 30 menit (Shopee, refresh token berotasi) atau < 1 hari (TikTok), menyimpan token baru seketika dalam `mutate()` sendiri, berbagi satu refresh untuk pemanggil paralel (per `authGroup`/toko), dan menandai toko `expired` + `tokenError` bila marketplace menolak (timeout/5xx tidak). Halaman Toko menampilkan **Sambungkan ulang**; OAuth ulang memperbarui toko yang ada. | `lib/erp.ts` (`liveStore`), `lib/token-crypto.ts` |
+| Sinkron & D1 (K4 parsial, S5 parsial) | Panggilan API di luar `mutate()`: `pullOrders`/`processOrders`/`importListings`/`syncStock` mengambil dulu, lalu menerapkan hasil dalam `mutate()` pendek. Action marketplace (`runMarketplace` di `app/actions.ts`) tidak dibungkus satu `mutate()` di mode live; push stok yang dipicu dari dalam mutasi diantrekan dengan `afterCommit()` sampai mutasi tersimpan. Cron Cloudflare tiap 5 menit (`custom-worker.ts` → `/api/cron/sync`, no-op kecuali `MARKETPLACE_MODE=live`). Belum ada lock cron dan rate limit QPS. | `lib/store/snapshot.ts`, `lib/scheduled.ts` |
+| HTTP | Timeout per percobaan (AbortController, 15 detik), retry backoff untuk 429/5xx maks. 3 kali (Retry-After dihormati), error jaringan hanya di-retry untuk request idempoten, parsing JSON aman. | `lib/marketplaces/http.ts` |
+| Polling (T4) | Shopee berjalan per jendela 15 hari dari `lastSyncAt`; cursor = `max(update_time)` yang diterima (tidak mundur), atau waktu mulai fetch bila kosong. | `lib/erp.ts` (`syncCursor`) |
+| Status (T5, S4) | `IN_CANCEL` tidak lagi `cancelled`: status dan reservasi dibiarkan sampai `CANCELLED`. Status tak dikenal tidak mengubah pesanan yang ada, pesanan baru masuk `unpaid` tanpa reservasi, dan dicatat di log sinkron + `console.warn`. `TO_RETURN` masih `cancelled` (retur tetap lewat modul Retur). | adapter, `applyOrders` |
+| Resi & kirim (T6, T7 parsial) | Resi yang baru muncul diambil ulang di sinkron berikutnya (`getTrackingNumber`, maks. 20 pesanan/toko, 14 hari terakhir) dan resi dari data pesanan diperbarui walau status tidak berubah. `shipOrder` Shopee/TikTok idempoten: pesanan yang sudah diatur di marketplace dianggap sukses, error `ship_order` dicek ulang ke status remote. Pickup tetap slot pertama; pengiriman parsial belum ada. | adapter, `fillTrackingNumbers` |
+| OAuth (S8 parsial) | Shopee akun utama (`main_account_id` → `shop_id_list`) membuat satu toko per shop; TikTok menyimpan semua toko yang diotorisasi dengan `authGroup` bersama; `addLiveStore` memperbarui token toko yang sudah ada secara eksplisit (keluarga channel TikTok/Tokopedia dianggap sama). Channel TikTok vs Tokopedia masih diambil dari path URL. | callback route, `addLiveStore` |
+
+Yang perlu diverifikasi di sandbox: apakah refresh token Shopee dari otorisasi akun utama boleh dipakai per toko (sekarang setiap toko me-refresh sendiri dengan `shop_id`; bila ditolak, toko lain berstatus `expired` dan cukup disambungkan ulang), bentuk respons `products/search` TikTok untuk harga/inventori, dan kode error Shopee saat `ship_order` dipanggil untuk pesanan yang sudah diproses.
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
@@ -536,7 +554,7 @@ Ketika mapping varian ditambahkan belakangan, job `remapUnmappedLines(listing_va
 - Job `refreshTokens` berjalan tiap 15 menit, memilih akun dengan `access_expires_at < now() + 30 menit`.
 - **Single-flight per akun**: `pg_try_advisory_xact_lock(hash(channel_account_id))`. Shopee merotasi refresh token setiap refresh *(verifikasi masa berlaku: access token sekitar 4 jam, refresh token sekitar 30 hari)*, sehingga dua refresh paralel dengan refresh token lama akan membuat salah satu gagal dan bisa mengunci akun. Simpan token baru dan `token_version++` dalam satu transaksi.
 - Setiap pemanggilan API mengecek `access_expires_at`; bila hampir habis, minta refresh sinkron (dengan lock yang sama) sebelum memanggil.
-- Gagal refresh karena refresh token kedaluwarsa/dicabut: `status='reauth_required'`, hentikan push/poll untuk akun itu, tampilkan banner dan kirim notifikasi. Status `expired` di MVP (`lib/types.ts:9`) tidak pernah di-set di kode mana pun.
+- Gagal refresh karena refresh token kedaluwarsa/dicabut: `status='reauth_required'`, hentikan push/poll untuk akun itu, tampilkan banner dan kirim notifikasi. Di MVP ini sudah ada versi sederhananya: `liveStore()` di `lib/erp.ts` (bagian 1.6), dengan single-flight per isolate Worker, bukan advisory lock.
 - Webhook deauthorization dari marketplace langsung men-set `disconnected`.
 
 ### 3.6 Multi-tenant
@@ -563,18 +581,22 @@ Skala keparahan: **Kritis** = kehilangan data/uang atau akses tak sah di produks
 **K2. Mode live tidak pernah mengimpor listing, sehingga stok tidak pernah direservasi atau di-push.**
 Interface adapter tidak punya metode untuk mengambil produk/listing (`lib/marketplaces/types.ts:8-20`). Listing hanya dibuat oleh seed (`lib/seed.ts:87`) dan `copyListing` yang menolak mode live (`lib/erp.ts:368-372`). Akibatnya untuk toko live: setiap item pesanan diresolusi ke `sku: null` (`lib/erp.ts:191-192`), reservasi dan deduksi melewati item tanpa SKU (`lib/erp.ts:59`, `lib/erp.ts:65`), dan `syncStock` tidak punya target (`lib/erp.ts:98-101`). Fitur inti (sinkron stok lintas channel) tidak berfungsi sama sekali di live.
 *Perbaikan:* `fetchListings(store, cursor)` di adapter (Shopee `get_item_list` + `get_model_list`; TikTok `products/search`) *(verifikasi)*, job impor + UI mapping per varian.
+*Status 19 Nov 2026:* diperbaiki, lihat bagian 1.6.
 
 **K3. Varian produk tidak dimodelkan; push stok TikTok memasang qty yang sama ke semua varian.**
 `Listing.sku` tunggal (`lib/types.ts:42`) dan `OrderItem` tidak menyimpan id varian (`lib/types.ts:59-65`). Shopee: item pesanan dipetakan dari `item_id` saja, `model_id` diabaikan (`lib/marketplaces/shopee.ts:86`), dan `update_stock` selalu mengirim `model_id: 0` (`lib/marketplaces/shopee.ts:165`), yang salah atau ditolak untuk item bervarian. TikTok: line item dikelompokkan per `product_id` (`lib/marketplaces/tiktok.ts:90`), dan `updateStock` menulis `quantity: qty` yang sama ke **setiap** SKU produk (`lib/marketplaces/tiktok.ts:166`). Produk kaos 5 ukuran dengan stok master 10 akan tampil 10 untuk tiap ukuran, total 50: oversell langsung. Selain itu bundle (contoh nyata di seed: `[BUNDLING] Kaos Basic Isi 2`, `lib/seed.ts:103`) tidak bisa dipetakan karena satu listing hanya ke satu SKU.
 *Perbaikan:* tabel `listing_variants`, mapping per varian, `bundle_components` (bagian 2.2).
+*Status 19 Nov 2026:* varian dimodelkan per listing (`externalModelId`), pesanan dan push stok per varian; lihat bagian 1.6. Bundle dipetakan lewat SKU bundle (modul inventory).
 
 **K4. Penyimpanan JSON tidak transaksional dan tidak aman multi-instance.**
 `load()` menyimpan cache per proses dan tidak pernah membaca ulang file (`lib/db.ts:15-23`); `persist()` menimpa seluruh file (`lib/db.ts:26-31`). Dua instance (atau dev server + skrip cron di proses lain) saling menimpa: last-writer-wins atas seluruh database. `writeDB` tidak punya rollback (`lib/db.ts:39-44`): bila `fn` melempar setelah memutasi objek, cache in-memory sudah berubah tetapi file tidak, sehingga state memori dan disk berbeda sampai mutasi berikutnya menyimpan perubahan setengah jadi itu. Contoh konkret: di `syncStock` listing diperbarui (`lib/erp.ts:117-122`) lalu `db.listings.find(...)!` (`lib/erp.ts:126`) melempar bila listing dihapus (`removeStore`) di antara fase baca dan tulis. `readDB()` juga mengembalikan referensi objek hidup (`lib/db.ts:34-36`), bukan snapshot, sehingga komentar "Read-only snapshot" menyesatkan. Tidak ada `fsync`, sehingga crash setelah `rename` bisa kehilangan tulisan terakhir.
 *Perbaikan:* PostgreSQL (ADR-002).
+*Status 19 Nov 2026:* di Cloudflare penyimpanan sudah D1 dengan optimistic concurrency (bagian 1.5); panggilan marketplace kini di luar `mutate()` (bagian 1.6).
 
 **K5. Token OAuth plaintext dan tanpa refresh; toko live berhenti sinkron diam-diam.**
 Token disimpan apa adanya di `Store` (`lib/types.ts:13-15`, `lib/erp.ts:436`, `lib/erp.ts:441`) dan ikut ter-serialize ke `data/db.json`. Tidak ada kode refresh; status `"expired"` (`lib/types.ts:9`) tidak pernah di-set di mana pun. Dengan masa berlaku access token Shopee yang hanya beberapa jam *(verifikasi)*, semua panggilan live gagal setelah itu dan hanya muncul sebagai baris `syncLogs` (yang juga dipangkas ke 500 entri, `lib/erp.ts:39`).
 *Perbaikan:* bagian 3.5.
+*Status 19 Nov 2026:* token terenkripsi AES-GCM dan di-refresh otomatis, toko `expired` dengan jalur "Sambungkan ulang"; lihat bagian 1.6. Envelope encryption per tenant (KMS) belum.
 
 ### Tinggi
 
@@ -613,6 +635,7 @@ Hanya `to_process`/`ready_to_ship`/`shipped` yang mereservasi (`lib/erp.ts:55-58
 
 **S4. Status tak dikenal diam-diam menjadi `to_process`.**
 `STATUS_MAP[...] ?? "to_process"` (`lib/marketplaces/shopee.ts:103`, `lib/marketplaces/tiktok.ts:105`). Status baru atau yang tidak terpetakan (misalnya status invoice/pending di Shopee) langsung mereservasi stok dan muncul di antrean proses. Status mentah channel tidak disimpan, sehingga debugging sulit.
+*Status 19 Nov 2026:* diperbaiki (dicatat, tidak ditebak), lihat bagian 1.6.
 
 **S5. Pemanggilan API berurutan di dalam request, tanpa rate limit dan tanpa lock cron.**
 `syncStock` memanggil API per listing di dalam Server Action (`lib/erp.ts:104-113`); TikTok butuh 2 panggilan per listing (`lib/marketplaces/tiktok.ts:157-168`). Dengan ratusan SKU, sinkron paksa melampaui timeout request dan limit QPS. Endpoint cron tidak punya lock, sehingga run yang tumpang tindih menjalankan pull dan push ganda (`app/api/cron/sync/route.ts:12-13`).

@@ -11,6 +11,8 @@ Website (`web/`) berjalan di **Cloudflare Workers** lewat adapter [`@opennextjs/
 | Skema | `migrations/0001_documents.sql` |
 | Var biasa | `APP_URL=https://drack.online`, `NODE_ENV=production`, `MARKETPLACE_MODE=demo` (di `wrangler.jsonc`) |
 | Secret | `AUTH_SECRET`, `ADMIN_EMAIL` (sudah di-set), `ADMIN_PASSWORD` (diisi pemilik, lihat langkah 1) |
+| Secret mode live | `TOKEN_ENC_KEY`, `CRON_SECRET`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` (lihat [Integrasi marketplace (mode live)](#integrasi-marketplace-mode-live)) |
+| Cron Trigger | `*/5 * * * *` → `scheduled()` di `custom-worker.ts`, hanya bekerja bila `MARKETPLACE_MODE=live` |
 
 Status 18 November 2026: Worker `drack-omni` sudah dibuat, secret `AUTH_SECRET` dan `ADMIN_EMAIL` sudah di-set, dan migrasi D1 sudah diterapkan ke database remote. Kode aplikasi belum ter-upload: deploy pertama dilakukan lewat Workers Builds (langkah 2) atau `npm run cf:deploy` dari komputer sendiri. Sampai itu terjadi, URL workers.dev hanya berisi Worker kosong.
 
@@ -19,7 +21,7 @@ Status 18 November 2026: Worker `drack-omni` sudah dibuat, secret `AUTH_SECRET` 
 - `npm run cf:build` menjalankan `next build` lalu mengubah hasilnya menjadi Worker di `.open-next/` (`worker.js` + file statis untuk binding `ASSETS`).
 - Worker tidak punya disk, jadi penyimpanan file JSON diganti D1. Seluruh data ERP disimpan sebagai **satu dokumen JSON terkompresi gzip** di tabel `documents` (baris `db`), akun pengguna di baris `users`.
 - Setiap request memuat dokumen itu sekali dari D1 (`lib/store/snapshot.ts`), lalu semua logika bisnis membaca/menulis salinan di memori secara sinkron seperti sebelumnya (`readDB()`/`writeDB()`).
-- Setiap aksi (server action, cron, callback OAuth) berjalan di dalam `mutate()`: data dimuat ulang segar, aksi dijalankan, dan perubahan disimpan di akhir dengan **optimistic concurrency**. Kolom `version` harus naik tepat satu; kalau request lain sudah menyimpan duluan, trigger SQL membatalkan penyimpanan, aksi diulang sekali dengan data terbaru, dan kalau masih bentrok pengguna melihat pesan "Data baru saja diubah oleh pengguna lain".
+- Setiap aksi (server action, callback OAuth) berjalan di dalam `mutate()`: data dimuat ulang segar, aksi dijalankan, dan perubahan disimpan di akhir dengan **optimistic concurrency**. Pengecualian di mode live: tarik pesanan, atur pengiriman, sinkron stok, impor listing dan cron memanggil API marketplace dulu di luar `mutate()`, lalu menyimpan hasilnya dalam `mutate()` pendek, supaya bentrok versi tidak mengulang panggilan API. Kolom `version` harus naik tepat satu; kalau request lain sudah menyimpan duluan, trigger SQL membatalkan penyimpanan, aksi diulang sekali dengan data terbaru, dan kalau masih bentrok pengguna melihat pesan "Data baru saja diubah oleh pengguna lain".
 - Di luar Cloudflare (`npm run dev`, test, cPanel) tidak ada binding `DB`, jadi aplikasi tetap memakai file `data/db.json` dan `data/users.json` seperti dulu.
 - Database D1 yang masih kosong otomatis diisi data demo pada request pertama.
 
@@ -69,6 +71,60 @@ Lalu **Actions → Web – deploy to Cloudflare Workers → Run workflow**. Sete
 
 GitHub Actions `Web – build & deploy to cPanel` sekarang hanya jalan manual (tab **Actions** → **Run workflow**).
 
+## Integrasi marketplace (mode live)
+
+Produksi saat ini `MARKETPLACE_MODE=demo`: toko, pesanan dan stok disimulasikan, dan Cron Trigger tidak melakukan apa-apa. Langkah ke uji sandbox lalu live:
+
+### 1. Daftar aplikasi dan redirect URL
+
+| Marketplace | Tempat | Isi |
+| --- | --- | --- |
+| Shopee | [Shopee Open Platform](https://open.shopee.com) → App → **Test (sandbox)** dulu, lalu Live | Redirect URL domain: `https://drack.online`. Callback yang dipakai aplikasi: `https://drack.online/api/auth/shopee/callback` |
+| TikTok Shop | [TikTok Shop Partner Center](https://partner.tiktokshop.com) → App → **Redirect URL** | `https://drack.online/api/auth/tiktok/callback` |
+| Tokopedia | Lewat app TikTok Shop yang sama (Tokopedia sudah memakai API TikTok Shop) | `https://drack.online/api/auth/tokopedia/callback`; kalau Partner Center hanya menerima satu redirect URL, pakai URL TikTok dan hubungkan toko Tokopedia lewat tombol "Hubungkan TikTok Shop" |
+
+Sebelum domain dipindah ke Worker (lihat [Domain](#domain)), ganti `drack.online` dengan URL workers.dev dan sesuaikan var `APP_URL`. Halaman yang biasanya diminta saat review partner: `https://drack.online/kebijakan-privasi` dan `https://drack.online/syarat-layanan`.
+
+Izin API yang dibutuhkan: Shopee (Product, Order, Logistics, Shop); TikTok Shop (Authorization, Product, Order, Fulfillment).
+
+### 2. Secret
+
+Di **Workers & Pages** → **drack-omni** → **Settings** → **Variables and Secrets** → **Add** (Type: **Secret**), atau `npx wrangler secret put NAMA`:
+
+| Secret | Isi |
+| --- | --- |
+| `TOKEN_ENC_KEY` | Kunci enkripsi token toko. Buat sekali: `openssl rand -base64 32`. **Jangan diganti** setelah toko terhubung: token lama tidak bisa dibuka lagi dan semua toko harus disambungkan ulang. Tanpa secret ini production menolak menyimpan token. |
+| `CRON_SECRET` | String acak (`openssl rand -hex 32`); dipakai Cron Trigger untuk memanggil `/api/cron/sync`. |
+| `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` | Partner ID dan Key dari app Shopee (sandbox dan live punya pasangan berbeda). |
+| `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` | Dari app TikTok Shop Partner Center. |
+
+Var biasa (di `wrangler.jsonc`, bagian `vars`):
+
+| Var | Sandbox | Live |
+| --- | --- | --- |
+| `SHOPEE_HOST` | `https://partner.test-stable.shopeemobile.com` | tidak perlu (bawaan `https://partner.shopeemobile.com`) |
+| `TIKTOK_HOST` | biarkan bawaan (`https://open-api.tiktokglobalshop.com`) kecuali Partner Center menyebut host lain untuk toko uji | tidak perlu |
+| `MARKETPLACE_MODE` | `live` | `live` |
+
+### 3. Pindah ke `MARKETPLACE_MODE=live`
+
+1. Isi semua secret di atas.
+2. Di `web/wrangler.jsonc` ubah `"MARKETPLACE_MODE": "demo"` menjadi `"live"` (untuk sandbox tambahkan juga `"SHOPEE_HOST": "https://partner.test-stable.shopeemobile.com"`), commit, deploy.
+3. Data di D1 masih berisi toko, listing dan pesanan demo. Putuskan ketiga toko demo di **Toko Terhubung** (listing demo ikut terhapus; pesanan demo tetap ada sebagai riwayat). Untuk awal yang benar-benar bersih, pakai database D1 baru (`wrangler d1 create`, ganti `database_id`, `npm run cf:migrate`).
+4. **Toko Terhubung** → **Hubungkan Shopee / TikTok Shop / Tokopedia** → login seller (akun uji sandbox) → kembali ke `/stores`. Setiap toko yang diotorisasi (termasuk semua toko akun utama Shopee) menjadi satu toko, dan listingnya langsung diimpor.
+5. **Listing**: periksa mapping. Varian yang seller SKU-nya sama dengan master SKU sudah ter-mapping otomatis dan langsung menerima stok dari ERP, jadi pastikan stok master benar sebelum menghubungkan toko asli. Sisanya di-mapping manual; **Impor listing** bisa diulang kapan saja.
+6. Pesanan ditarik otomatis tiap 5 menit (atau tombol **Tarik pesanan**).
+
+Kembali ke demo: set `MARKETPLACE_MODE` ke `demo` lagi dan deploy. Token toko live tetap tersimpan terenkripsi sampai toko diputus.
+
+### Token dan "Sambungkan ulang"
+
+Token di-refresh otomatis sebelum habis (Shopee kurang dari 30 menit, TikTok kurang dari 1 hari) di awal setiap sinkron dan sebelum setiap panggilan, lalu langsung disimpan. Kalau marketplace menolak refresh (izin dicabut, refresh token kedaluwarsa), toko berstatus **Token kedaluwarsa**, sinkron toko itu berhenti, dan kartunya menampilkan tombol **Sambungkan ulang**. Menyambungkan ulang memperbarui toko yang sama (listing, pesanan dan pengaturan tetap).
+
+### Sinkron terjadwal
+
+`wrangler.jsonc` punya `"triggers": { "crons": ["*/5 * * * *"] }` dan `"main": "custom-worker.ts"`. `custom-worker.ts` memakai fetch handler OpenNext (`.open-next/worker.js`, dibuat `npm run cf:build`) dan menambah `scheduled()`, yang memanggil `/api/cron/sync` lewat handler itu dengan `CRON_SECRET`. Di mode demo atau tanpa `CRON_SECRET` handler ini tidak melakukan apa-apa (pesanan demo tidak pernah dibuat oleh jadwal). Log ada di `npx wrangler tail` (`[scheduled] sinkron selesai: ...`). Uji lokal: `npx wrangler dev --test-scheduled --var MARKETPLACE_MODE:live --var CRON_SECRET:tes` lalu buka `http://localhost:8787/__scheduled`.
+
 ## Domain
 
 Zona `drack.online` sudah aktif di Cloudflare, tetapi `drack.online` dan `www.drack.online` masih punya record A/AAAA/CNAME ke hosting lama (Hostinger). Custom Domain Worker tidak bisa dipasang selama record itu ada, dan menghapusnya memindahkan website dari hosting lama ke Worker. Data di D1 dimulai dari data demo, bukan salinan `data/db.json` cPanel.
@@ -107,7 +163,7 @@ Simpan file backup di luar repo (file ini berisi token toko dan hash password).
 - **CPU per request.** Paket Workers **Free** membatasi ~10 ms CPU per request; halaman dashboard (render Next.js + gunzip + parse JSON) diukur di lokal sekitar 25–95 ms per request, dan login (scrypt) lebih berat lagi. Di paket Free request seperti itu bisa gagal dengan error 1102. Pakai **Workers Paid** (US$5/bulan, 30 detik CPU per request, termasuk 10 juta request): **Workers & Pages** → **Plans** → **Workers Paid**.
 - **Ukuran Worker.** Hasil build sekitar 1,7 MB setelah gzip (batas Free 3 MB, Paid 10 MB).
 - **Rate limit login** masih di memori per instance Worker, jadi tidak berlaku global. Untuk proteksi tambahan, aktifkan aturan Rate Limiting Cloudflare untuk `POST /login`.
-- **Cron sinkron marketplace** (`/api/cron/sync`) belum dijadwalkan di Cloudflare. Untuk mode live: set secret `CRON_SECRET` dan panggil endpoint itu dari scheduler eksternal, atau tambahkan Cron Trigger.
+- **Cron sinkron marketplace** berjalan lewat Cron Trigger Worker tiap 5 menit (lihat [Sinkron terjadwal](#sinkron-terjadwal)). Belum ada lock: kalau satu putaran lebih lama dari 5 menit, putaran berikutnya bisa tumpang tindih (data tetap aman karena optimistic concurrency, tetapi API dipanggil dua kali).
 
 ## Perintah manual
 
