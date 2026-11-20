@@ -54,7 +54,7 @@ export function PixelWord({ text, className = "" }: { text: string; className?: 
     <span className={`lp-pixel ${className}`}>
       <span className="sr-only">{text}</span>
       <svg aria-hidden viewBox={`-0.6 -0.6 ${width + 1.2} 8.2`} className="lp-pixel-svg">
-        <g fill="#9cc4ff">
+        <g fill="#ffffff">
           {dots.map((d) => (
             <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r="0.36" style={{ animationDelay: `${d.x * 22}ms, ${700 + d.x * 45}ms` }} />
           ))}

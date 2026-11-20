@@ -937,9 +937,6 @@ html:has(.lp) body {
   flex-shrink: 0;
   border-radius: 999px;
 }
-.lp-hl {
-  color: #8fbcff;
-}
 /* ID | EN language switch */
 .lp-lang {
   display: inline-flex;

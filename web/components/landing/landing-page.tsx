@@ -39,15 +39,9 @@ const PRODUCT_IDS = ["produk-dashboard", "produk-stok", "produk-laba"];
 
 type Title = { pre: string; hl: string; post: string };
 
-/** Heading text with one emphasised phrase in a single solid colour (no gradient text). */
+/** Heading text in one colour: the owner asked for no highlighted words. */
 function T({ t }: { t: Title }) {
-  return (
-    <>
-      {t.pre}
-      <span className="lp-hl">{t.hl}</span>
-      {t.post}
-    </>
-  );
+  return <>{t.pre + t.hl + t.post}</>;
 }
 
 function Heading({ id, eyebrow, title, lead, center = false, as: As = "h2" }: { id: string; eyebrow?: string; title: Title; lead?: ReactNode; center?: boolean; as?: "h2" | "h3" }) {
