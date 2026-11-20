@@ -27,6 +27,7 @@ import { COPY, type Lang } from "./copy";
 import { IndonesiaMap } from "./indonesia-map";
 import { PixelWord } from "./pixel-word";
 import { ScrollReveal } from "./scroll-reveal";
+import { TiltTiles } from "./tilt-tiles";
 
 /*
  * The public landing page, rendered at / (Indonesian) and /en (English) from the same markup
@@ -142,6 +143,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
       </header>
 
       <ScrollReveal />
+      <TiltTiles />
       <main id="konten">
         {/* Hero: aurora, the headline with a dot-matrix phrase, two pill actions. */}
         <BoardLive className="lp-hero relative isolate overflow-hidden">
@@ -189,12 +191,14 @@ export function LandingPage({ lang }: { lang: Lang }) {
             {c.advantages.map((a, i) => {
               const Art = ART[i]!;
               return (
-                <li key={a.title} className="lp-tile flex flex-col items-center px-3 pt-5 pb-5 text-center sm:px-5 sm:pt-6 sm:pb-6">
-                  <div className="w-full max-w-[220px]">
-                    <Art />
+                <li key={a.title} className="lp-rv flex">
+                  <div className="lp-tile lp-adv flex w-full flex-col items-center px-3 pt-5 pb-5 text-center sm:px-5 sm:pt-6 sm:pb-6">
+                    <div className="lp-adv-art w-full max-w-[220px]">
+                      <Art />
+                    </div>
+                    <h3 className="mt-3 text-[18px] font-semibold text-white sm:mt-4 sm:text-[20px]">{a.title}</h3>
+                    <p className="mt-1 text-[14px] leading-relaxed text-[#a3adbd] sm:text-[15px]">{a.body}</p>
                   </div>
-                  <h3 className="mt-3 text-[18px] font-semibold text-white sm:mt-4 sm:text-[20px]">{a.title}</h3>
-                  <p className="mt-1 text-[14px] leading-relaxed text-[#a3adbd] sm:text-[15px]">{a.body}</p>
                 </li>
               );
             })}

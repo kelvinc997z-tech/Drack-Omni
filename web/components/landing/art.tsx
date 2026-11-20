@@ -48,14 +48,20 @@ export function ParcelsArt() {
   return (
     <svg aria-hidden viewBox="0 0 200 160" className="h-auto w-full">
       <Defs id={id} />
-      <ellipse cx="100" cy="132" rx="80" ry="18" fill={`url(#${id}-glow)`} />
+      <ellipse className="art-glow" cx="100" cy="132" rx="80" ry="18" fill={`url(#${id}-glow)`} />
       <Box id={id} x={40} y={92} w={56} d={56} h={30} />
-      <Box id={id} x={70} y={58} w={44} d={44} h={26} />
-      <Box id={id} x={92} y={28} w={32} d={32} h={20} />
-      {/* tape and label */}
+      {/* tape and label on the bottom parcel */}
       <path d="M68 106 l28 14 v30 l-28 -14 z" fill="rgb(15 29 51 / 0.35)" />
-      <path d="M116 99 l18 -9 v10 l-18 9 z" fill="#ffffff" opacity="0.9" />
-      <path d="M119 101 l12 -6 M119 104 l9 -4.5" stroke="#1e2a3d" strokeWidth="1" />
+      <g className="art-label">
+        <path d="M116 99 l18 -9 v10 l-18 9 z" fill="#ffffff" opacity="0.9" />
+        <path d="M119 101 l12 -6 M119 104 l9 -4.5" stroke="#1e2a3d" strokeWidth="1" />
+      </g>
+      <g className="art-bob art-bob-1">
+        <Box id={id} x={70} y={58} w={44} d={44} h={26} />
+      </g>
+      <g className="art-bob art-bob-2">
+        <Box id={id} x={92} y={28} w={32} d={32} h={20} />
+      </g>
     </svg>
   );
 }
@@ -67,7 +73,7 @@ export function BarcodeArt() {
   return (
     <svg aria-hidden viewBox="0 0 200 160" className="h-auto w-full">
       <Defs id={id} />
-      <ellipse cx="100" cy="134" rx="82" ry="18" fill={`url(#${id}-glow)`} />
+      <ellipse className="art-glow" cx="100" cy="134" rx="82" ry="18" fill={`url(#${id}-glow)`} />
       <Box id={id} x={44} y={70} w={64} d={50} h={46} />
       {/* label on the left face, skewed to the face */}
       <g transform="matrix(1 0.5 0 1 52 76)">
@@ -77,10 +83,13 @@ export function BarcodeArt() {
         ))}
         <rect x="5" y="24" width="30" height="2" fill="#8592a6" />
       </g>
-      {/* scan beam */}
-      <path d="M150 40 L76 102" stroke="#5fe0e4" strokeWidth="1.5" opacity="0.8" />
-      <path d="M150 40 L66 96 L86 108 z" fill="#22c3c9" opacity="0.12" />
-      <rect x="146" y="30" width="22" height="14" rx="3" transform="rotate(-30 157 37)" fill={`url(#${id}-r)`} stroke={STROKE} />
+      {/* scan beam: sweeps across the label */}
+      <g className="art-scan">
+        <path d="M150 40 L76 102" stroke="#5fe0e4" strokeWidth="1.5" opacity="0.8" />
+        <path d="M150 40 L66 96 L86 108 z" fill="#22c3c9" opacity="0.12" />
+        <rect x="146" y="30" width="22" height="14" rx="3" transform="rotate(-30 157 37)" fill={`url(#${id}-r)`} stroke={STROKE} />
+      </g>
+      <circle className="art-blink" cx="76" cy="102" r="2.5" fill="#5fe0e4" />
     </svg>
   );
 }
@@ -91,18 +100,18 @@ export function ShelvesArt() {
   return (
     <svg aria-hidden viewBox="0 0 200 160" className="h-auto w-full">
       <Defs id={id} />
-      <ellipse cx="100" cy="138" rx="86" ry="16" fill={`url(#${id}-glow)`} />
+      <ellipse className="art-glow" cx="100" cy="138" rx="86" ry="16" fill={`url(#${id}-glow)`} />
       <g stroke="#c8d0dc" strokeWidth="3" strokeLinecap="round">
         <path d="M40 46 v86 M150 18 v86 M118 30 v86 M72 34 v86" opacity="0.85" />
       </g>
       {[0, 1, 2].map((lvl) => (
         <path key={lvl} d={`M40 ${60 + lvl * 34} L118 ${99 + lvl * 34 - 39} L150 ${44 + lvl * 34} L72 ${5 + lvl * 34 + 39}`} fill="none" stroke="#e2e8f0" strokeWidth="2.5" strokeLinejoin="round" opacity="0.9" />
       ))}
-      <Box id={id} x={50} y={34} w={18} d={16} h={14} />
-      <Box id={id} x={86} y={48} w={20} d={16} h={14} />
-      <Box id={id} x={60} y={70} w={22} d={18} h={14} />
-      <Box id={id} x={100} y={80} w={18} d={16} h={14} />
-      <Box id={id} x={52} y={106} w={18} d={18} h={12} />
+      <g className="art-pick art-pick-1"><Box id={id} x={50} y={34} w={18} d={16} h={14} /></g>
+      <g className="art-pick art-pick-2"><Box id={id} x={86} y={48} w={20} d={16} h={14} /></g>
+      <g className="art-pick art-pick-3"><Box id={id} x={60} y={70} w={22} d={18} h={14} /></g>
+      <g className="art-pick art-pick-4"><Box id={id} x={100} y={80} w={18} d={16} h={14} /></g>
+      <g className="art-pick art-pick-5"><Box id={id} x={52} y={106} w={18} d={18} h={12} /></g>
     </svg>
   );
 }
@@ -119,12 +128,14 @@ export function ChartArt() {
   return (
     <svg aria-hidden viewBox="0 0 200 160" className="h-auto w-full">
       <Defs id={id} />
-      <ellipse cx="100" cy="136" rx="84" ry="18" fill={`url(#${id}-glow)`} />
+      <ellipse className="art-glow" cx="100" cy="136" rx="84" ry="18" fill={`url(#${id}-glow)`} />
       {bars.map((b, i) => (
-        <Box key={i} id={id} x={b.x} y={118 - b.h - (i * 13) / 2 + 6} w={14} d={10} h={b.h} />
+        <g key={i} className="art-bar" style={{ animationDelay: `${i * 0.12}s` }}>
+          <Box id={id} x={b.x} y={118 - b.h - (i * 13) / 2 + 6} w={14} d={10} h={b.h} />
+        </g>
       ))}
-      <path d="M40 104 L78 80 L104 70 L132 40 L160 22" fill="none" stroke="#5fe0e4" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="160" cy="22" r="4" fill="#5fe0e4" />
+      <path className="art-line" pathLength={1} d="M40 104 L78 80 L104 70 L132 40 L160 22" fill="none" stroke="#5fe0e4" strokeWidth="2" strokeLinecap="round" />
+      <circle className="art-dot" cx="160" cy="22" r="4" fill="#5fe0e4" />
     </svg>
   );
 }
