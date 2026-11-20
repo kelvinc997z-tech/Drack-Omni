@@ -1,29 +1,35 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import { buildSeed } from "./seed";
+import { buildEmptyDB, buildSeed } from "./seed";
+import { withFileLock, writeJsonAtomic } from "./store/file-lock";
 import { discardSnapshot, markDirty, snapshotDoc } from "./store/snapshot";
+import { currentTenant, DEMO_TENANT, isTenantId, PRIMARY_TENANT, tenantDocKey } from "./tenant";
 import type { DB } from "./types";
 
 /**
- * On Cloudflare (D1 binding present) readDB/writeDB work on the request's snapshot instead of the
- * file: see lib/store/snapshot.ts. Everything below about files applies to the file backend only.
+ * readDB/writeDB work on the data of the current tenant (lib/tenant.ts). On Cloudflare (D1 binding
+ * present) that is the request's snapshot instead of a file: see lib/store/snapshot.ts. Everything below about files applies to the file backend only.
  *
  * Minimal JSON-file database. Fine for one small shop on one server (VPS or cPanel);
  * swap for Postgres/MySQL (e.g. via Prisma or Drizzle) when traffic or team size grows.
  */
 const DATA_FILE = process.env.ERP_DATA_FILE ?? path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "db.json");
 
-let cache: DB | null = null;
-let cacheMtime = "";
-
-function mtimeOf(file: string) {
-  try {
-    return fs.statSync(/*turbopackIgnore: true*/ file).mtimeMs;
-  } catch {
-    return -1;
-  }
+/**
+ * Data file of a tenant: tenant #1 keeps the legacy file (ERP_DATA_FILE, data/db.json), so existing data
+ * never moves; every other tenant gets tenants/<id>.json next to it.
+ */
+export function tenantDataFile(tenantId: string) {
+  if (!isTenantId(tenantId)) throw new Error("ID bisnis tidak valid");
+  return tenantId === PRIMARY_TENANT ? DATA_FILE : path.join(/*turbopackIgnore: true*/ path.dirname(DATA_FILE), "tenants", `${tenantId}.json`);
 }
+
+/** Seed for a tenant whose file does not exist yet: demo data for tenant #1 and the demo tenant, empty otherwise. */
+const seedOf = (tenantId: string) => (tenantId === PRIMARY_TENANT || tenantId === DEMO_TENANT ? buildSeed() : buildEmptyDB());
+
+/** In-memory copy per data file, with the file version it was read at. */
+const caches = new Map<string, { db: DB; version: string }>();
 
 /**
  * Version of the data file: every write renames a new file into place, so the inode changes
@@ -39,35 +45,37 @@ function versionOf(file: string) {
 }
 
 /**
- * Load the DB, re-reading the file when another process changed it.
+ * Load a tenant's DB, re-reading the file when another process changed it.
  * Hosts like cPanel (Passenger) may run several Node processes for one app,
  * so an in-memory copy alone would go stale.
  */
-function load(): DB {
-  const version = versionOf(DATA_FILE);
-  if (cache && version && version === cacheMtime) return cache;
+function load(tenantId: string): DB {
+  const file = tenantDataFile(tenantId);
+  const version = versionOf(file);
+  const cached = caches.get(file);
+  if (cached && version && version === cached.version) return cached.db;
   let text: string;
   try {
-    text = fs.readFileSync(/*turbopackIgnore: true*/ DATA_FILE, "utf8");
+    text = fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    // First run: seed demo data. Never overwrite a file that exists but cannot be read or parsed
-    // (that would replace real data with the demo seed); fail loudly instead.
-    seedIfMissing();
-    return load();
+    // First run: seed. Never overwrite a file that exists but cannot be read or parsed
+    // (that would replace real data with the seed); fail loudly instead.
+    seedIfMissing(file, seedOf(tenantId));
+    return load(tenantId);
   }
-  cache = JSON.parse(text) as DB;
-  cacheMtime = version;
-  return cache;
+  const db = JSON.parse(text) as DB;
+  caches.set(file, { db, version });
+  return db;
 }
 
 /** Create the data file with the seed unless another process created it first (link fails on EEXIST). */
-function seedIfMissing() {
-  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(DATA_FILE), { recursive: true });
-  const tmp = `${DATA_FILE}.${process.pid}.seed.tmp`;
-  fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(buildSeed()));
+function seedIfMissing(file: string, seed: DB) {
+  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.seed.tmp`;
+  fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(seed));
   try {
-    fs.linkSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ DATA_FILE);
+    fs.linkSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ file);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
   } finally {
@@ -75,57 +83,32 @@ function seedIfMissing() {
   }
 }
 
-function persist(db: DB) {
-  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(DATA_FILE), { recursive: true });
-  const tmp = `${DATA_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(db));
-  fs.renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ DATA_FILE);
-  cacheMtime = versionOf(DATA_FILE);
+function persist(file: string, db: DB) {
+  writeJsonAtomic(file, db);
+  caches.set(file, { db, version: versionOf(file) });
 }
 
-const LOCK_FILE = `${DATA_FILE}.lock`;
-const LOCK_STALE_MS = 10_000;
-const sleeper = new Int32Array(new SharedArrayBuffer(4));
-
-/** Cross-process write lock (lock file created with O_EXCL); stale locks are broken after 10s. */
-function withLock<T>(fn: () => T): T {
-  fs.mkdirSync(/*turbopackIgnore: true*/ path.dirname(DATA_FILE), { recursive: true });
-  const deadline = Date.now() + 5_000;
-  let fd: number | null = null;
-  while (fd === null) {
-    try {
-      fd = fs.openSync(/*turbopackIgnore: true*/ LOCK_FILE, "wx");
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      if (Date.now() - mtimeOf(LOCK_FILE) > LOCK_STALE_MS) {
-        fs.rmSync(/*turbopackIgnore: true*/ LOCK_FILE, { force: true });
-        continue;
-      }
-      if (Date.now() > deadline) throw new Error("Data sedang dipakai proses lain, coba lagi");
-      Atomics.wait(sleeper, 0, 0, 25);
-    }
-  }
-  try {
-    return fn();
-  } finally {
-    fs.closeSync(fd);
-    fs.rmSync(/*turbopackIgnore: true*/ LOCK_FILE, { force: true });
-  }
+/** File backend: create a new tenant's data file (registration). No-op when it exists. */
+export function createTenantDataFile(tenantId: string, db: DB) {
+  seedIfMissing(tenantDataFile(tenantId), db);
 }
 
-/** Read-only snapshot. */
+/** Read-only snapshot of the current tenant's data (lib/tenant.ts). */
 export function readDB(): DB {
-  return snapshotDoc<DB>("db")?.value ?? load();
+  const tenant = currentTenant();
+  return snapshotDoc<DB>(tenantDocKey(tenant))?.value ?? load(tenant);
 }
 
 /**
- * Mutate the DB inside `fn` and persist. Serialized across processes by a lock file;
+ * Mutate the current tenant's DB inside `fn` and persist. Serialized across processes by a lock file;
  * the DB is re-read under the lock so concurrent writers don't overwrite each other.
  */
 export function writeDB<T>(fn: (db: DB) => T): T {
-  const snap = snapshotDoc<DB>("db");
+  const tenant = currentTenant();
+  const key = tenantDocKey(tenant);
+  const snap = snapshotDoc<DB>(key);
   if (snap) {
-    markDirty("db");
+    markDirty(key);
     try {
       return fn(snap.value);
     } catch (e) {
@@ -134,27 +117,28 @@ export function writeDB<T>(fn: (db: DB) => T): T {
       throw e;
     }
   }
-  return withLock(() => {
-    const db = load();
+  const file = tenantDataFile(tenant);
+  return withFileLock(file, () => {
+    const db = load(tenant);
     try {
       const result = fn(db);
-      persist(db);
+      persist(file, db);
       return result;
     } catch (e) {
       // Drop the half-mutated in-memory copy; the next read reloads the file.
-      cache = null;
-      cacheMtime = "";
+      caches.delete(file);
       throw e;
     }
   });
 }
 
+/** Replace the current tenant's data with the demo seed ("Reset data demo", tests). */
 export function resetDB() {
-  if (snapshotDoc<DB>("db")) return markDirty("db", buildSeed());
-  withLock(() => {
-    cache = buildSeed();
-    persist(cache);
-  });
+  const tenant = currentTenant();
+  const key = tenantDocKey(tenant);
+  if (snapshotDoc<DB>(key)) return markDirty(key, buildSeed());
+  const file = tenantDataFile(tenant);
+  withFileLock(file, () => persist(file, buildSeed()));
 }
 
 let idCounter = 0;

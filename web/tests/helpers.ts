@@ -107,3 +107,9 @@ export async function testSessionToken() {
   const { encrypt } = await import("@/lib/auth/session");
   return encrypt({ userId: "u_test", email: "test@drack.site", name: "Tester" });
 }
+
+/** The signed OAuth state cookie the start route would set for this tenant and user (lib/auth/oauth-state.ts). */
+export async function oauthStateCookie(state: string, userId = "u_test", tenantId = "t1") {
+  const { signOAuthState } = await import("@/lib/auth/oauth-state");
+  return signOAuthState({ state, tenantId, userId, channel: "test" });
+}

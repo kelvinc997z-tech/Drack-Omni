@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { freshApp, testSessionToken } from "./helpers";
+import { freshApp, oauthStateCookie, testSessionToken } from "./helpers";
 
 // cookies() needs a Next request scope; replace it with an in-memory jar.
 const jar = vi.hoisted(() => {
@@ -112,7 +112,10 @@ describe("GET /api/auth/[channel]", () => {
     const { GET } = await import("@/app/api/auth/[channel]/route");
     const res = await GET(new NextRequest("http://localhost/api/auth/shopee"), ctx("shopee"));
     expect(res.status).toBe(302);
-    const state = jar.store.get("oauth_state")!;
+    const { readOAuthState } = await import("@/lib/auth/oauth-state");
+    const signed = (await readOAuthState(jar.store.get("oauth_state")))!;
+    expect(signed).toMatchObject({ tenantId: "t1", userId: "u_test" });
+    const state = signed.state;
     expect(state).toMatch(/^[0-9a-f]{32}$/);
     const loc = new URL(res.headers.get("location")!);
     expect(loc.pathname).toBe("/api/v2/shop/auth_partner");
@@ -128,12 +131,12 @@ describe("GET /api/auth/[channel]/callback", () => {
   };
 
   it("404 when not in live mode", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     expect((await cb("shopee", "state=abc&code=x", {})).status).toBe(404);
   });
 
   it.each(["lazada", "toString", "constructor"])("404 for unknown channel %s", async (channel) => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     expect((await cb(channel, "state=abc&code=x")).status).toBe(404);
   });
 
@@ -142,23 +145,23 @@ describe("GET /api/auth/[channel]/callback", () => {
   });
 
   it("400 with a mismatched state and the cookie is consumed", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     expect((await cb("shopee", "state=zzz&code=x")).status).toBe(400);
     expect(jar.store.has("oauth_state")).toBe(false);
   });
 
   it("400 with an empty state even if the cookie is set", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     expect((await cb("tiktok", "code=x")).status).toBe(400);
   });
 
   it("400 when the code is missing after a valid state", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     expect((await cb("shopee", "state=abc")).status).toBe(400);
   });
 
   it("502 when the token exchange fails (no store is added)", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_code", message: "bad code" }, { status: 400 })));
     const res = await cb("shopee", "state=abc&code=x&shop_id=42");
     expect(res.status).toBe(502);
@@ -166,7 +169,7 @@ describe("GET /api/auth/[channel]/callback", () => {
   });
 
   it("accepts TikTok's echoed callback URL as state and stores the shop", async () => {
-    jar.store.set("oauth_state", "abc");
+    jar.store.set("oauth_state", await oauthStateCookie("abc"));
     vi.stubGlobal("fetch", vi.fn(async (u: string | URL) => {
       const url = new URL(String(u));
       if (url.pathname === "/api/v2/token/get")

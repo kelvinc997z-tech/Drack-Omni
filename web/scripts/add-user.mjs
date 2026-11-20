@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Create or update a login account.
+// Create or update a login account (new accounts belong to tenant #1, the business from before multi-tenancy).
 // Usage: npm run user:add -- <email> <password> [name]
 import crypto from "node:crypto";
 import fs from "node:fs";

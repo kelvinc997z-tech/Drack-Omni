@@ -50,7 +50,7 @@ export async function loginAction(_: LoginState, f: FormData): Promise<LoginStat
 
   try {
     const role = normalizeRole(loadUsers().find((u) => u.id === user.id)?.role);
-    await createSession({ userId: user.id, email: user.email, name: user.name, role });
+    await createSession({ userId: user.id, email: user.email, name: user.name, role, tenantId: user.tenantId });
   } catch (e) {
     return { error: (e as Error).message, email };
   }

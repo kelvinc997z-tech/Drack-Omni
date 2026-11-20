@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { assertPermission } from "@/lib/auth/access";
+import { assertPermission, inSessionTenant } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { TAG_COLORS } from "@/lib/fulfilment/common";
@@ -23,10 +23,12 @@ type Out = string | { message: string; href?: string };
 
 async function run(perm: Permission, fn: (s: Session) => Promise<Out> | Out): Promise<Result> {
   try {
-    const out = await mutate(async () => {
-      const { session: s } = await assertPermission(perm);
-      return fn(s);
-    });
+    const out = await inSessionTenant(() =>
+      mutate(async () => {
+        const { session: s } = await assertPermission(perm);
+        return fn(s);
+      }),
+    );
     revalidatePath("/", "layout");
     return typeof out === "string" ? { ok: true, message: out } : { ok: true, ...out };
   } catch (e) {
@@ -194,9 +196,11 @@ export async function deleteWaveAction(_: ActionResult, f: FormData) {
 
 export async function lookupPackOrderAction(code: string): Promise<{ ok: boolean; message: string; order?: PackOrder }> {
   try {
-    await assertPermission("orders.process");
-    await loadSnapshot();
-    const r = lookupPackOrder(String(code));
+    const r = await inSessionTenant(async () => {
+      await assertPermission("orders.process");
+      await loadSnapshot();
+      return lookupPackOrder(String(code));
+    });
     return r.order ? { ok: true, message: `Pesanan ${r.order.externalOrderId}`, order: r.order } : { ok: false, message: r.error ?? "Tidak ditemukan" };
   } catch (e) {
     return { ok: false, message: (e as Error).message };

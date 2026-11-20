@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { freshApp, type App } from "./helpers";
+import { freshApp, oauthStateCookie, type App } from "./helpers";
 
 const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 vi.mock("next/cache", () => cache);
@@ -68,7 +68,7 @@ describe("TikTok Shop vs Tokopedia", () => {
         ? { code: 0, data: { access_token: "TA", refresh_token: "TR", access_token_expire_in: Math.floor(Date.now() / 1000) + 604800, open_id: "op" } }
         : { code: 0, data: { shops: [{ cipher: "C_TT", name: "Toko TT", seller_type: "LOCAL" }, { cipher: "C_TP", name: "Toko TP", platform: "TOKOPEDIA" }] } },
     );
-    jar.store.set("oauth_state", "st8");
+    jar.store.set("oauth_state", await oauthStateCookie("st8", "u_owner"));
     const { GET } = await import("@/app/api/auth/[channel]/callback/route");
     const res = await GET(new NextRequest("http://localhost/api/auth/tiktok/callback?code=abc&state=st8"), { params: Promise.resolve({ channel: "tiktok" }) });
     expect(res.status).toBe(302);

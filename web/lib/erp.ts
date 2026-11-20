@@ -5,7 +5,9 @@ import { refreshBundleCosts } from "./inventory/ledger";
 import { adapters, channelReady, KEY_OWNER, MARKETPLACE_MODE } from "./marketplaces";
 import { MarketplaceError, type AuthResult, type RemoteListing, type RemoteOrder, type RemoteOrderItem } from "./marketplaces/types";
 import { buildSeed, makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
-import { afterCommit, loadSnapshot, mutate } from "./store/snapshot";
+import { loadTenants, setTenantLiveStores } from "./auth/tenants";
+import { afterCommit, loadSnapshot, mutate, withScope } from "./store/snapshot";
+import { currentTenant, withTenant, type Tenant } from "./tenant";
 import { decryptToken, encryptToken } from "./token-crypto";
 import type { Channel, DB, Listing, Order, OrderStatus, StockMovement, Store, SyncLog } from "./types";
 
@@ -746,7 +748,8 @@ export async function liveStore(storeId: string): Promise<Store> {
     refreshToken: store.refreshToken ? await decryptToken(store.refreshToken) : undefined,
   };
   if (!needsRefresh(store)) return plain;
-  const key = store.authGroup ?? store.id;
+  // Keyed by tenant too: two businesses may have connected the same marketplace account.
+  const key = `${currentTenant()}:${store.authGroup ?? store.id}`;
   let pending = refreshing.get(key);
   if (!pending) {
     pending = refreshTokens(plain);
@@ -950,10 +953,74 @@ export function wipeDemoData() {
   });
 }
 
-/** One sync round for the cron route and the Cloudflare scheduled handler: pull orders, then push stock. */
+/** One sync round of the current tenant: pull orders, then push stock. */
 export async function runSync() {
   await loadSnapshot();
   const orders = await pullOrders();
   const stock = await syncStock();
   return { orders, stockUpdates: stock.length, failed: stock.filter((s) => !s.ok).length };
+}
+
+// ---------------------------------------------------------------------------
+// Cron: every tenant with live stores, a bounded number per run
+// ---------------------------------------------------------------------------
+
+/** Tenants synced per cron run (Workers cap subrequests per invocation). Override with SYNC_TENANTS_PER_RUN. */
+export function syncTenantsPerRun() {
+  const n = Number(process.env.SYNC_TENANTS_PER_RUN);
+  return Number.isSafeInteger(n) && n > 0 ? n : 5;
+}
+
+export const SYNC_SLOT_MS = 5 * 60 * 1000;
+
+/**
+ * The tenants one cron run visits: in live mode those with stores connected through OAuth, in demo mode
+ * every registered tenant. With more candidates than `perRun`, a round-robin window that moves one step
+ * per 5-minute slot, so every tenant is visited once every ceil(n / perRun) runs without a stored cursor.
+ */
+export function tenantsForRun(tenants: Tenant[], perRun: number, slot: number, live = MARKETPLACE_MODE === "live"): string[] {
+  const ids = tenants.filter((t) => !live || t.liveStores).map((t) => t.id).sort();
+  if (ids.length <= perRun) return ids;
+  const start = (slot * perRun) % ids.length;
+  return Array.from({ length: perRun }, (_, i) => ids[(start + i) % ids.length]);
+}
+
+export type TenantSyncResult = { tenant: string; orders: number; stockUpdates: number; failed: number; error?: string };
+
+/**
+ * The cron route's work (Cloudflare Cron Trigger every 5 minutes): one sync round per selected tenant,
+ * each in its own tenant context and its own snapshot scope, so one tenant's data never reaches another's
+ * run and one failing tenant does not stop the others. A tenant whose live stores are all gone loses
+ * its flag and drops out of later runs.
+ */
+export async function runSyncAllTenants(now = Date.now()) {
+  await loadSnapshot(["tenants"]);
+  const all = loadTenants();
+  const ids = tenantsForRun(all, syncTenantsPerRun(), Math.floor(now / SYNC_SLOT_MS));
+  const results: TenantSyncResult[] = [];
+  for (const tenant of ids) {
+    try {
+      const r = await withScope(() =>
+        withTenant(tenant, async () => {
+          await loadSnapshot();
+          const res = await runSync();
+          if (MARKETPLACE_MODE === "live" && !readDB().stores.some((s) => s.accessToken)) await mutate(() => setTenantLiveStores(tenant, false));
+          return res;
+        }),
+      );
+      results.push({ tenant, ...r });
+    } catch (e) {
+      console.error(`[cron] sinkron tenant ${tenant} gagal:`, (e as Error).message);
+      results.push({ tenant, orders: 0, stockUpdates: 0, failed: 0, error: (e as Error).message });
+    }
+  }
+  const sum = (k: "orders" | "stockUpdates" | "failed") => results.reduce((a, r) => a + r[k], 0);
+  return {
+    tenants: results.length,
+    candidates: all.filter((t) => MARKETPLACE_MODE !== "live" || t.liveStores).length,
+    orders: sum("orders"),
+    stockUpdates: sum("stockUpdates"),
+    failed: sum("failed") + results.filter((r) => r.error).length,
+    results,
+  };
 }

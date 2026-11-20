@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/app/actions";
-import { assertPermission } from "@/lib/auth/access";
+import { assertPermission, inSessionTenant } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
 import * as catalog from "@/lib/inventory/catalog";
 import { setBins } from "@/lib/inventory/locations";
@@ -16,10 +16,12 @@ import { mutate } from "@/lib/store/snapshot";
 
 async function run(perm: Permission, fn: () => Promise<string> | string): Promise<ActionResult> {
   try {
-    const message = await mutate(async () => {
-      await assertPermission(perm);
-      return fn();
-    });
+    const message = await inSessionTenant(() =>
+      mutate(async () => {
+        await assertPermission(perm);
+        return fn();
+      }),
+    );
     revalidatePath("/", "layout");
     return { ok: true, message };
   } catch (e) {

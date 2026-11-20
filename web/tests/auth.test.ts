@@ -49,7 +49,7 @@ describe("authenticate", () => {
     const { hashPassword } = await load({ NODE_ENV: "production" });
     const m = await load({ NODE_ENV: "production" }, [{ id: "u1", email: "kasir@toko.id", name: "Kasir", passwordHash: hashPassword("rahasia-panjang"), createdAt: "2026-01-01" }]);
     expect(m.demoLoginEnabled()).toBe(false);
-    expect(m.authenticate("kasir@toko.id", "rahasia-panjang")).toEqual({ id: "u1", email: "kasir@toko.id", name: "Kasir", createdAt: "2026-01-01" });
+    expect(m.authenticate("kasir@toko.id", "rahasia-panjang")).toEqual({ id: "u1", email: "kasir@toko.id", name: "Kasir", createdAt: "2026-01-01", tenantId: "t1" });
     expect(m.authenticate("kasir@toko.id", "salah")).toBeNull();
     expect(m.authenticate("orang@lain.id", "rahasia-panjang")).toBeNull();
   });

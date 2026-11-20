@@ -7,13 +7,15 @@ import { PERMISSION_LABEL, PERMISSIONS, ROLE_HINT, ROLE_LABEL, ROLE_PERMISSIONS,
 import { builtInUsers, listUsers } from "@/lib/auth/user-admin";
 import { demoLoginEnabled } from "@/lib/auth/users";
 import { dateOnly } from "@/lib/format";
+import { withTenant } from "@/lib/tenant";
 
 export const metadata = { title: "Pengguna | Drack Omni" };
 
 export default async function UsersPage() {
-  const { session } = await requireAccess("users.manage");
+  const { session, tenantId } = await requireAccess("users.manage");
   const demo = demoLoginEnabled();
-  const rows = [...builtInUsers(demo), ...listUsers()];
+  // Only the accounts of the Owner's own business.
+  const rows = withTenant(tenantId, () => [...builtInUsers(demo), ...listUsers()]);
 
   return (
     <>

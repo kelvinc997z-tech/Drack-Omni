@@ -1,5 +1,5 @@
 /**
- * Document store on Cloudflare D1: one row per document (`db`, `users`) holding gzip-compressed JSON.
+ * Document store on Cloudflare D1: one row per document (`users`, `tenants`, `db`, `db:<tenantId>`) holding gzip-compressed JSON.
  * Schema and the version trigger: migrations/0001_documents.sql.
  *
  * A D1 row (and a bound BLOB) is limited to about 2 MB, so the compressed document must stay below
@@ -17,7 +17,8 @@ export interface D1StatementLike {
   run(): Promise<unknown>;
 }
 
-export type DocKey = "db" | "users";
+/** `users`, `tenants`, `db` (tenant #1) or `db:<tenantId>` (lib/tenant.ts). */
+export type DocKey = "users" | "tenants" | "db" | `db:${string}`;
 export type StoredDoc = { value: unknown; version: number };
 
 export interface DocStore {

@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { assertPermission } from "@/lib/auth/access";
+import { assertPermission, inSessionTenant } from "@/lib/auth/access";
 import type { Permission } from "@/lib/auth/roles";
 import * as erp from "@/lib/erp";
 import { channelReady, MARKETPLACE_MODE, missingKeys } from "@/lib/marketplaces";
 import { checkTiktokKeys } from "@/lib/marketplaces/tiktok";
-import { readDB, resetDB } from "@/lib/db";
+import { renameTenant } from "@/lib/auth/tenants";
+import { readDB, resetDB, writeDB } from "@/lib/db";
 import { loadSnapshot, mutate } from "@/lib/store/snapshot";
 import type { Channel, OrderStatus } from "@/lib/types";
 
@@ -19,10 +20,12 @@ async function run(fn: () => Promise<string> | string): Promise<ActionResult> {
   try {
     // Signed in and not deactivated; actions of protected areas also call need(perm) first.
     // mutate(): on Cloudflare D1, loads fresh data and saves the changes (lib/store/snapshot.ts).
-    const message = await mutate(async () => {
-      await assertPermission();
-      return fn();
-    });
+    const message = await inSessionTenant(() =>
+      mutate(async () => {
+        await assertPermission();
+        return fn();
+      }),
+    );
     revalidatePath("/", "layout");
     return { ok: true, message };
   } catch (e) {
@@ -44,9 +47,11 @@ async function runMarketplace(perm: Permission, fn: () => Promise<string>): Prom
     });
   }
   try {
-    await loadSnapshot();
-    await assertPermission(perm);
-    const message = await fn();
+    const message = await inSessionTenant(async () => {
+      await assertPermission(perm);
+      await loadSnapshot();
+      return fn();
+    });
     revalidatePath("/", "layout");
     return { ok: true, message };
   } catch (e) {
@@ -244,7 +249,7 @@ export async function wipeDemoDataAction(_: ActionResult, f: FormData) {
 /** Owner/Admin, any mode: harmless call showing whether TikTok accepts the app key and secret (no shop token needed). */
 export async function checkTiktokKeysAction(): Promise<ActionResult> {
   try {
-    await assertPermission("stores.manage");
+    await inSessionTenant(() => assertPermission("stores.manage"));
     if (!channelReady("tiktok")) throw new Error(`Kunci belum lengkap: ${missingKeys("tiktok").join(", ")}`);
     const r = await checkTiktokKeys();
     if (r.status === "accepted") return { ok: true, message: `Kunci TikTok diterima. Respons uji: ${r.message}` };
@@ -262,6 +267,19 @@ export async function saveSettingsAction(_: ActionResult, f: FormData) {
     if (pct > 100) throw new Error("Persentase maksimal 100");
     await erp.updateSettings({ stockPushPercent: pct, lowStockThreshold: int(f, "lowStockThreshold"), defaultWarehouseId: str(f, "defaultWarehouseId") });
     return "Pengaturan disimpan";
+  });
+}
+
+/** Owner only: rename the business (tenant registry and the name printed on invoices). */
+export async function renameBusinessAction(_: ActionResult, f: FormData) {
+  return run(async () => {
+    const { role, tenantId } = await assertPermission("settings.manage");
+    if (role !== "owner") throw new Error("Hanya Owner yang boleh mengganti nama bisnis");
+    const name = renameTenant(tenantId, str(f, "businessName"));
+    writeDB((db) => {
+      db.settings.businessName = name;
+    });
+    return `Nama bisnis diganti menjadi "${name}"`;
   });
 }
 

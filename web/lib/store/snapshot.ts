@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { buildSeed } from "../seed";
+import { buildEmptyDB, buildSeed } from "../seed";
+import { DEMO_TENANT, legacyTenants, PRIMARY_TENANT, tenantDocKey, tenantOrNull } from "../tenant";
 import { d1Store, type D1Like, type DocKey, type DocStore } from "./d1";
 
 /**
@@ -12,6 +13,10 @@ import { d1Store, type D1Like, type DocKey, type DocStore } from "./d1";
  * saves the changed documents at the end with optimistic concurrency (version column) and re-runs the
  * mutation once when another request saved in between.
  *
+ * Documents: `users` (all accounts), `tenants` (the business registry) and one ERP document per tenant
+ * (`db` for tenant #1, `db:<tenantId>` for the others, see lib/tenant.ts). A request loads the shared
+ * documents plus the document of the tenant it runs in (withTenant), never another tenant's.
+ *
  * Without a D1 binding (next dev, tests, cPanel) there is no remote store: every function here is a
  * pass-through and lib/db.ts keeps using the JSON files.
  */
@@ -19,8 +24,27 @@ import { d1Store, type D1Like, type DocKey, type DocStore } from "./d1";
 type Doc = { value: unknown; version: number; dirty: boolean };
 type Scope = { docs: Map<DocKey, Doc>; writable: boolean; afterCommit?: (() => Promise<unknown>)[] };
 
-const ALL: DocKey[] = ["db", "users"];
-const SEEDS: Record<DocKey, () => unknown> = { db: buildSeed, users: () => [] };
+/** The documents a request in the current tenant works with (only the shared ones outside a tenant). */
+function requestKeys(): DocKey[] {
+  const tenant = tenantOrNull();
+  return tenant ? ["users", "tenants", tenantDocKey(tenant)] : ["users", "tenants"];
+}
+
+/**
+ * Content of a document that does not exist yet. Tenant #1 and the demo tenant start with demo data (as
+ * the single-business app did); a registered tenant's document is created at registration, and if it is
+ * ever missing it comes back empty, never with demo data. The registry starts as tenant #1 only, named
+ * after the legacy document: that is the whole data migration (lib/tenant.ts, legacyTenants).
+ */
+async function seedFor(store: DocStore, key: DocKey): Promise<unknown> {
+  if (key === "users") return [];
+  if (key === "tenants") {
+    const legacy = (await store.load([tenantDocKey(PRIMARY_TENANT)])).get(tenantDocKey(PRIMARY_TENANT))?.value as Parameters<typeof legacyTenants>[0];
+    return legacyTenants(legacy);
+  }
+  if (key === tenantDocKey(PRIMARY_TENANT) || key === tenantDocKey(DEMO_TENANT)) return buildSeed();
+  return buildEmptyDB();
+}
 
 export const CONFLICT_MESSAGE = "Data baru saja diubah oleh pengguna lain. Muat ulang halaman lalu coba lagi.";
 
@@ -46,6 +70,11 @@ function cloudflareContext(): { env?: Record<string, unknown> } | null {
     // Not running in the Workers runtime (next dev, next start, tests).
     return null;
   }
+}
+
+/** The raw D1 binding when running on Cloudflare (tables other than `documents`, e.g. auth codes), else null. */
+export function d1Binding(): D1Like | null {
+  return (cloudflareContext()?.env?.DB as D1Like | undefined) ?? null;
 }
 
 /** The D1 document store when running on Cloudflare with the DB binding, else null (file backend). */
@@ -79,7 +108,7 @@ async function fill(store: DocStore, scope: Scope, keys: DocKey[]) {
   const missing = keys.filter((k) => !found.has(k));
   if (missing.length) {
     // First run on an empty database: seed, then read back whatever won the race.
-    for (const k of missing) await store.insertIfMissing(k, SEEDS[k]());
+    for (const k of missing) await store.insertIfMissing(k, await seedFor(store, k));
     found = new Map([...found, ...(await store.load(missing))]);
   }
   for (const k of keys) {
@@ -93,7 +122,7 @@ async function fill(store: DocStore, scope: Scope, keys: DocKey[]) {
  * Load the documents for this request (no-op when already loaded, or on the file backend).
  * Call at every entry point before any sync read: getDB(), lib/auth/access.ts, login, route handlers.
  */
-export async function loadSnapshot(keys: DocKey[] = ALL) {
+export async function loadSnapshot(keys: DocKey[] = requestKeys()) {
   const store = remoteStore();
   if (!store) return;
   const scope = currentScope();
@@ -168,7 +197,7 @@ export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     scope.docs.clear();
     scope.afterCommit = [];
-    await fill(store, scope, ALL);
+    await fill(store, scope, requestKeys());
     scope.writable = true;
     let result: T;
     try {
@@ -196,4 +225,15 @@ export async function mutate<T>(fn: () => Promise<T> | T): Promise<T> {
     scope.docs.clear();
     if (attempt >= 1) throw new Error(CONFLICT_MESSAGE);
   }
+}
+
+/**
+ * Create a document on D1 unless it exists (a new tenant's ERP document at registration). Returns false
+ * on the file backend, where the caller writes the file itself.
+ */
+export async function createDocument(key: DocKey, value: unknown): Promise<boolean> {
+  const store = remoteStore();
+  if (!store) return false;
+  await store.insertIfMissing(key, value);
+  return true;
 }

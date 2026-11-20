@@ -70,9 +70,9 @@ describe("D1 snapshot backend", () => {
       return dbm.readDB().products.length;
     });
     expect(products).toBeGreaterThan(0);
-    expect(versions()).toEqual({ db: 1, users: 1 });
+    expect(versions()).toEqual({ db: 1, users: 1, tenants: 1 });
     await snap.withScope(() => snap.loadSnapshot());
-    expect(versions()).toEqual({ db: 1, users: 1 });
+    expect(versions()).toEqual({ db: 1, users: 1, tenants: 1 });
   });
 
   it("writes outside mutate() are rejected instead of silently lost", async () => {
@@ -87,7 +87,7 @@ describe("D1 snapshot backend", () => {
     const { d1, snap, dbm, erp, versions } = await cfApp();
     await snap.withScope(() => snap.loadSnapshot());
     await snap.withScope(() => snap.mutate(() => erp.updateSettings({ stockPushPercent: 70 })));
-    expect(versions()).toEqual({ db: 2, users: 1 });
+    expect(versions()).toEqual({ db: 2, users: 1, tenants: 1 });
     const pct = await snap.withScope(async () => {
       await snap.loadSnapshot();
       return dbm.readDB().settings.stockPushPercent;
@@ -180,7 +180,7 @@ describe("D1 snapshot backend", () => {
       { key: "users", value: [], expectedVersion: 1 },
     ]);
     expect(ok).toBe(false);
-    expect(versions()).toEqual({ db: 1, users: 2 });
+    expect(versions()).toEqual({ db: 1, users: 2, tenants: 1 });
     // And through the normal path: user accounts persist via saveUsers inside mutate().
     await snap.withScope(() => snap.mutate(() => users.saveUsers([{ id: "u1", email: "a@b.co", name: "A", passwordHash: "x", createdAt: "" }])));
     const list = await snap.withScope(async () => {

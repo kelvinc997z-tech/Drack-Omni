@@ -215,3 +215,22 @@ export function buildSeed(now = new Date()): DB {
     settings: { stockPushPercent: 100, lowStockThreshold: 10, defaultWarehouseId: "wh_jkt" },
   })));
 }
+
+/**
+ * Data for a newly registered business: no demo records, only default settings and one warehouse
+ * (orders and stock need a default warehouse to point at; the Owner can rename it).
+ */
+export function buildEmptyDB(businessName?: string): DB {
+  return {
+    version: 1,
+    stores: [],
+    products: [],
+    warehouses: [{ id: "wh_utama", name: "Gudang Utama", city: "" }],
+    stock: [],
+    listings: [],
+    orders: [],
+    movements: [],
+    syncLogs: [],
+    settings: { stockPushPercent: 100, lowStockThreshold: 10, defaultWarehouseId: "wh_utama", ...(businessName ? { businessName } : {}) },
+  };
+}
