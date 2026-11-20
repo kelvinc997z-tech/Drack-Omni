@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction } from "@/app/auth-actions";
 
@@ -15,6 +16,9 @@ export function LoginForm({ next }: { next: string }) {
       <div>
         <label htmlFor="password" className="label">Password</label>
         <input id="password" name="password" type="password" autoComplete="current-password" required className="input w-full" />
+        <p className="mt-1 text-right">
+          <Link href="/lupa-password" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-9">Lupa password?</Link>
+        </p>
       </div>
       {state?.error && (
         <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">{state.error}</p>

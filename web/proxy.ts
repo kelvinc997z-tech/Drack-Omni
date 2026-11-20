@@ -10,12 +10,16 @@ const PROTECTED = [...new Set(["/dashboard", "/api/auth", "/akses-ditolak", ...P
 
 /** Public without a session: landing (Indonesian and English), login, and the legal pages the marketplace partner review links to. */
 const PUBLIC_PAGES = ["/", "/en", "/login", "/kebijakan-privasi", "/syarat-layanan"];
+/** Public flows with steps below them: self-registration and password reset by email code. */
+const PUBLIC_FLOWS = ["/daftar", "/lupa-password"];
+const inFlow = (path: string) => PUBLIC_FLOWS.some((p) => path === p || path.startsWith(`${p}/`));
 
 async function hasSession(token: string | undefined) {
   if (!token) return false;
   try {
-    await jwtVerify(token, authSecret(), { algorithms: ["HS256"] });
-    return true;
+    const { payload } = await jwtVerify(token, authSecret(), { algorithms: ["HS256"] });
+    // Other tokens signed with AUTH_SECRET (OAuth state, email-code tickets) carry a `typ`; never a session.
+    return payload.typ === undefined;
   } catch {
     return false;
   }
@@ -23,7 +27,7 @@ async function hasSession(token: string | undefined) {
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const isProtected = !PUBLIC_PAGES.includes(path) && PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
+  const isProtected = !PUBLIC_PAGES.includes(path) && !inFlow(path) && PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
   const signedIn = await hasSession(req.cookies.get(SESSION_COOKIE)?.value);
 
   if (isProtected && !signedIn) {
@@ -32,7 +36,8 @@ export async function proxy(req: NextRequest) {
     url.searchParams.set("next", path + req.nextUrl.search);
     return NextResponse.redirect(url);
   }
-  if (path === "/login" && signedIn) return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
+  // Signed in already: no login or registration form (password reset stays reachable).
+  if ((path === "/login" || path === "/daftar") && signedIn) return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   // Tell getDB() (lib/data.ts) which path is being rendered so it can check the path's permission.
   // Always overwritten here, so a client cannot spoof it.
   const requestHeaders = new Headers(req.headers);
