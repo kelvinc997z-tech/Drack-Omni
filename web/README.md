@@ -46,11 +46,12 @@ Data disimpan di `data/db.json` (otomatis dibuat dengan data contoh pada pertama
 
 Semua halaman aplikasi (`/dashboard`, `/orders`, dst.) butuh login. Pilihan akun:
 
-- **Development:** akun demo `demo@drack.site` / `demo12345` (otomatis nonaktif setelah ada akun Owner asli; akun staf tidak mematikannya).
-- **VPS:** `npm run user:add -- email@kamu.com passwordkamu "Nama"` (disimpan di `data/users.json`, hash scrypt).
+- **Daftar sendiri:** `/daftar` (email → kode 6 digit → nama bisnis dan password). Setiap pendaftar menjadi Owner bisnis (tenant) baru dengan data kosong dan terpisah dari bisnis lain. Di lokal tanpa `RESEND_API_KEY` kode muncul di log server.
+- **Development:** akun demo `demo@drack.site` / `demo12345`, dengan data contoh di tenant demo tersendiri (otomatis nonaktif setelah tenant #1 punya akun Owner asli; akun staf dan bisnis yang mendaftar sendiri tidak mematikannya).
+- **VPS:** `npm run user:add -- email@kamu.com passwordkamu "Nama"` (disimpan di `data/users.json`, hash scrypt; akun ini milik tenant #1).
 - **Cloudflare / Cloud Run / Google AI Studio:** set `ADMIN_EMAIL` dan `ADMIN_PASSWORD` (di Cloudflare sebagai secret, lihat [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md)).
 
-Akun demo, akun `ADMIN_EMAIL` dan akun dari `npm run user:add` berperan **Owner**. Owner membuat akun staf (Admin, Gudang, CS), mengubah peran dan menonaktifkan akun di halaman **Pengguna**; perubahan berlaku di permintaan berikutnya tanpa login ulang.
+Akun demo, akun `ADMIN_EMAIL`, akun dari `npm run user:add` dan pendaftar baru berperan **Owner** bisnisnya. Owner membuat akun staf (Admin, Gudang, CS), mengubah peran dan menonaktifkan akun di halaman **Pengguna**; perubahan berlaku di permintaan berikutnya tanpa login ulang.
 
 Production wajib `AUTH_SECRET` (min. 32 karakter). Daftar lengkap env var ada di [`.env.example`](.env.example).
 

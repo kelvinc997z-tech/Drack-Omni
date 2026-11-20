@@ -31,7 +31,8 @@
   "triggers": {
     "crons": ["*/5 * * * *"]
   },
-  // Secrets (not here): AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD; for live mode also TOKEN_ENC_KEY, CRON_SECRET,
+  // Secrets (not here): AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD; RESEND_API_KEY and MAIL_FROM for self-registration
+  // and password reset emails; for live mode also TOKEN_ENC_KEY, CRON_SECRET,
   // SHOPEE_PARTNER_ID, SHOPEE_PARTNER_KEY, TIKTOK_APP_KEY, TIKTOK_APP_SECRET, TIKTOK_SERVICE_ID (docs/deploy-cloudflare.md).
   "vars": {
     "APP_URL": "https://drack.online",

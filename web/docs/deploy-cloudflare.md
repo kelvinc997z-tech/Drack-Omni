@@ -8,9 +8,10 @@ Website (`web/`) berjalan di **Cloudflare Workers** lewat adapter [`@opennextjs/
 | URL bawaan | `https://drack-omni.kelvinc997z.workers.dev` |
 | Domain | `drack.online`, `www.drack.online` (lihat bagian [Domain](#domain)) |
 | Database | D1 `drack-omni` (id `cf97ca37-31cc-4dad-8833-13fd5c341be5`), binding `DB` |
-| Skema | `migrations/0001_documents.sql` |
+| Skema | `migrations/0001_documents.sql`, `migrations/0002_tenancy_auth_codes.sql` |
 | Var biasa | `APP_URL=https://drack.online`, `NODE_ENV=production`, `MARKETPLACE_MODE=demo` (di `wrangler.jsonc`) |
 | Secret | `AUTH_SECRET`, `ADMIN_EMAIL` (sudah di-set), `ADMIN_PASSWORD` (diisi pemilik, lihat langkah 1) |
+| Secret pendaftaran | `RESEND_API_KEY`, `MAIL_FROM` (lihat [Pendaftaran mandiri dan email](#pendaftaran-mandiri-dan-email)) |
 | Secret mode live | `TOKEN_ENC_KEY`, `CRON_SECRET`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` (lihat [Integrasi marketplace (mode live)](#integrasi-marketplace-mode-live)) |
 | Cron Trigger | `*/5 * * * *` → `scheduled()` di `custom-worker.ts`, hanya bekerja bila `MARKETPLACE_MODE=live` |
 
@@ -19,11 +20,11 @@ Status 18 November 2026: Worker `drack-omni` sudah dibuat, secret `AUTH_SECRET` 
 ## Cara kerjanya
 
 - `npm run cf:build` menjalankan `next build` lalu mengubah hasilnya menjadi Worker di `.open-next/` (`worker.js` + file statis untuk binding `ASSETS`).
-- Worker tidak punya disk, jadi penyimpanan file JSON diganti D1. Seluruh data ERP disimpan sebagai **satu dokumen JSON terkompresi gzip** di tabel `documents` (baris `db`), akun pengguna di baris `users`.
+- Worker tidak punya disk, jadi penyimpanan file JSON diganti D1. Data ERP setiap bisnis (tenant) disimpan sebagai **satu dokumen JSON terkompresi gzip** di tabel `documents`: baris `db` untuk tenant #1 (bisnis yang sudah ada sebelum multi-tenant), `db:<tenantId>` untuk bisnis yang mendaftar sendiri, `db:demo` untuk akun demo. Semua akun pengguna ada di baris `users`, daftar bisnis di baris `tenants`. Kode verifikasi email ada di tabel `auth_codes` dan `auth_rate_events`. Detail: [architecture.md](architecture.md) bagian 1.7.
 - Setiap request memuat dokumen itu sekali dari D1 (`lib/store/snapshot.ts`), lalu semua logika bisnis membaca/menulis salinan di memori secara sinkron seperti sebelumnya (`readDB()`/`writeDB()`).
 - Setiap aksi (server action, callback OAuth) berjalan di dalam `mutate()`: data dimuat ulang segar, aksi dijalankan, dan perubahan disimpan di akhir dengan **optimistic concurrency**. Pengecualian di mode live: tarik pesanan, atur pengiriman, sinkron stok, impor listing dan cron memanggil API marketplace dulu di luar `mutate()`, lalu menyimpan hasilnya dalam `mutate()` pendek, supaya bentrok versi tidak mengulang panggilan API. Kolom `version` harus naik tepat satu; kalau request lain sudah menyimpan duluan, trigger SQL membatalkan penyimpanan, aksi diulang sekali dengan data terbaru, dan kalau masih bentrok pengguna melihat pesan "Data baru saja diubah oleh pengguna lain".
 - Di luar Cloudflare (`npm run dev`, test, cPanel) tidak ada binding `DB`, jadi aplikasi tetap memakai file `data/db.json` dan `data/users.json` seperti dulu.
-- Database D1 yang masih kosong otomatis diisi data demo pada request pertama.
+- Database D1 yang masih kosong otomatis diisi data demo untuk tenant #1 pada request pertama. Bisnis yang mendaftar lewat `/daftar` mulai dengan data kosong.
 
 ## 1. Isi password admin (wajib, sekali saja)
 
@@ -136,6 +137,41 @@ Token di-refresh otomatis sebelum habis (Shopee kurang dari 30 menit, TikTok kur
 
 `wrangler.jsonc` punya `"triggers": { "crons": ["*/5 * * * *"] }` dan `"main": "custom-worker.ts"`. `custom-worker.ts` memakai fetch handler OpenNext (`.open-next/worker.js`, dibuat `npm run cf:build`) dan menambah `scheduled()`, yang memanggil `/api/cron/sync` lewat handler itu dengan `CRON_SECRET`. Di mode demo atau tanpa `CRON_SECRET` handler ini tidak melakukan apa-apa (pesanan demo tidak pernah dibuat oleh jadwal). Log ada di `npx wrangler tail` (`[scheduled] sinkron selesai: ...`). Uji lokal: `npx wrangler dev --test-scheduled --var MARKETPLACE_MODE:live --var CRON_SECRET:tes` lalu buka `http://localhost:8787/__scheduled`.
 
+## Pendaftaran mandiri dan email
+
+Seller mendaftar sendiri di `/daftar` (email → kode 6 digit → nama, nama bisnis, password) dan langsung menjadi Owner bisnis baru dengan data kosong. Login punya tautan **Lupa password** (`/lupa-password`) dengan kode yang sama. Detail keamanan: [architecture.md](architecture.md) bagian 1.7.
+
+### Langkah produksi (sekali)
+
+1. **Migrasi D1** (menambah tabel `auth_codes` dan `auth_rate_events`; data tidak disentuh). Deploy command Workers Builds sudah menjalankannya; manual:
+   ```bash
+   cd web
+   npm run cf:migrate   # = npx wrangler d1 migrations apply drack-omni --remote
+   ```
+   Jalankan **sebelum** atau bersama deploy kode ini. Tanpa tabel itu, `/daftar` dan Lupa password gagal (login, dashboard dan sinkron tetap jalan).
+2. **Resend**: buat akun di [resend.com](https://resend.com), **Domains** → **Add domain** → `drack.online`, lalu tambahkan record DNS (SPF/DKIM, dan MX `send` bila diminta) yang ditampilkan Resend di tab DNS Cloudflare sampai statusnya **Verified**. Record MX/TXT email Hostinger yang sudah ada jangan dihapus. **API Keys** → **Create API key** (izin *Sending access*, domain `drack.online`).
+3. **Secret** (type **Secret**, lihat catatan di [Secret](#2-secret)), di dashboard atau:
+   ```bash
+   npx wrangler secret put RESEND_API_KEY      # re_...
+   npx wrangler secret put MAIL_FROM           # Drack Omni <noreply@drack.online>
+   ```
+   Alamat `MAIL_FROM` harus memakai domain yang sudah diverifikasi di Resend.
+4. Deploy, lalu uji: daftar dengan email sendiri di `/daftar`. Kode masuk dengan subjek "123456 adalah kode verifikasi Drack Omni Anda". Kalau email tidak datang, `npx wrangler tail` menampilkan `[mail] Resend menolak email: ...` (misalnya domain belum terverifikasi).
+
+Tanpa `RESEND_API_KEY` production menolak mengirim kode dengan pesan "Pengiriman email belum dikonfigurasi". Di lokal (`npm run dev`) tanpa kunci, isi email termasuk kodenya ditulis ke log server.
+
+### Tenant #1 (data yang sudah ada)
+
+Tidak ada langkah manual. Pada request pertama setelah deploy, aplikasi membuat baris `tenants` dari baris `db` yang sudah ada: data itu menjadi **tenant #1** (nama dari nama bisnis di pengaturan, atau "Drack Omni"), semua akun yang sudah ada menjadi milik tenant #1, dan `ADMIN_EMAIL` tetap Owner-nya. Baris `db` dan `users` tidak ditulis ulang atau dipindah, jadi tidak ada data yang hilang; cookie login lama tetap berlaku. Nama bisnis bisa diganti Owner di **Pengaturan** → **Profil bisnis**.
+
+Untuk memastikan: `npx wrangler d1 execute drack-omni --remote --command "SELECT key, version FROM documents"` menampilkan `db`, `users` dan (setelah request pertama) `tenants`, plus `db:<id>` untuk setiap bisnis yang mendaftar.
+
+### Batas
+
+- Cron melayani maksimal `SYNC_TENANTS_PER_RUN` bisnis (bawaan 5, var biasa) yang punya toko live per putaran 5 menit, bergiliran. Dengan 20 bisnis live, tiap bisnis disinkron sekitar tiap 20 menit; naikkan var itu bila paket Workers dan batas subrequest mengizinkan (Paid: 1.000 subrequest per invocation).
+- Satu toko marketplace belum dicegah terhubung ke dua bisnis sekaligus. Kalau terjadi, rotasi refresh token Shopee membuat salah satunya berstatus "Token kedaluwarsa".
+- Reset password tidak mengeluarkan sesi lain yang masih aktif (cookie berlaku 7 hari).
+
 ## Domain
 
 Zona `drack.online` sudah aktif di Cloudflare, tetapi `drack.online` dan `www.drack.online` masih punya record A/AAAA/CNAME ke hosting lama (Hostinger). Custom Domain Worker tidak bisa dipasang selama record itu ada, dan menghapusnya memindahkan website dari hosting lama ke Worker. Data di D1 dimulai dari data demo, bukan salinan `data/db.json` cPanel.
@@ -148,7 +184,7 @@ Kalau sudah siap pindah:
    - Atau di `web/wrangler.jsonc` hapus komentar di blok `"routes"` (dua custom domain) lalu push/deploy.
 3. Tunggu sertifikat aktif (beberapa menit), lalu buka `https://drack.online/login`.
 
-Kalau ingin memindahkan data dari cPanel: download `data/db.json` dan `data/users.json` dari cPanel. Belum ada skrip impor; data perlu dikompresi gzip lalu ditulis ke baris `db`/`users` dengan `version` dinaikkan.
+Kalau ingin memindahkan data dari cPanel: download `data/db.json` dan `data/users.json` dari cPanel. Belum ada skrip impor; data perlu dikompresi gzip lalu ditulis ke baris `db`/`users` dengan `version` dinaikkan (bisnis lain ada di `data/tenants/<id>.json` → baris `db:<id>`, registry di `data/tenants.json` → baris `tenants`).
 
 ## Backup D1
 
@@ -188,7 +224,7 @@ npx wrangler tail           # log Worker produksi secara live
 openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put AUTH_SECRET   # ganti AUTH_SECRET
 ```
 
-Untuk `cf:preview` buat file `web/.dev.vars` (sudah di-.gitignore) berisi `ADMIN_EMAIL`, `ADMIN_PASSWORD` dan `AUTH_SECRET` untuk tes, lalu jalankan sekali `npx wrangler d1 migrations apply drack-omni --local`. D1 lokal tersimpan di `web/.wrangler/` (juga di-.gitignore).
+Untuk `cf:preview` buat file `web/.dev.vars` (sudah di-.gitignore) berisi `ADMIN_EMAIL`, `ADMIN_PASSWORD` dan `AUTH_SECRET` untuk tes (build Worker selalu `NODE_ENV=production`, jadi `/daftar` butuh `RESEND_API_KEY` dan `MAIL_FROM` juga), lalu jalankan sekali `npx wrangler d1 migrations apply drack-omni --local`. D1 lokal tersimpan di `web/.wrangler/` (juga di-.gitignore).
 
 ## Kembali ke cPanel
 

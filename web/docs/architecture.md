@@ -123,6 +123,40 @@ Mode live tanpa kunci suatu channel: tombol hubungkan nonaktif ("Kunci X belum d
 
 Yang perlu diverifikasi di sandbox: apakah refresh token Shopee dari otorisasi akun utama boleh dipakai per toko (sekarang setiap toko me-refresh sendiri dengan `shop_id`; bila ditolak, toko lain berstatus `expired` dan cukup disambungkan ulang), bentuk respons `products/search` TikTok untuk harga/inventori, dan kode error Shopee saat `ship_order` dipanggil untuk pesanan yang sudah diproses.
 
+### 1.7 Pembaruan 20 November 2026: multi-tenant dan pendaftaran mandiri
+
+Drack Omni sekarang SaaS multi-tenant: setiap seller mendaftar sendiri (email + kode OTP) dan mendapat **bisnis (tenant)** dengan data terpisah. Model penyimpanan tetap dokumen (bagian 1.5), dipecah per tenant.
+
+**Model data**
+
+| Data | D1 (`documents`) | File backend (dev, test, cPanel) |
+| --- | --- | --- |
+| Registry bisnis `{id, name, createdAt, liveStores?}` | baris `tenants` | `tenants.json` di folder `USERS_FILE` |
+| Akun (semua tenant), tiap akun punya `tenantId` | baris `users` | `users.json` |
+| Data ERP tenant #1 (bisnis lama) | baris `db` (tidak dipindah) | `data/db.json` (`ERP_DATA_FILE`, tidak dipindah) |
+| Data ERP tenant lain | baris `db:<tenantId>` | `tenants/<tenantId>.json` di sebelah `db.json` |
+| Data akun demo | baris `db:demo` | `tenants/demo.json` |
+| Kode OTP dan rate limit | tabel `auth_codes`, `auth_rate_events` (migrasi `0002`) | `auth-codes.json` |
+
+Email unik di seluruh tenant (login hanya dengan email). Tenant id acak `b` + 16 hex; divalidasi `^[a-z0-9][a-z0-9_-]{0,47}$` karena menjadi key D1 dan nama file.
+
+**Scoping.** `lib/tenant.ts` menyimpan tenant aktif dalam `AsyncLocalStorage`. Sesi JWT membawa `tenantId`; setiap entry point menjalankan pekerjaannya di `withTenant(session.tenantId, ...)`: `getDB()`/`loadTenantDB()` (halaman dan route export), `guarded()` dan runner action (`inSessionTenant()` di `lib/auth/access.ts`), callback OAuth, dan cron per tenant. `readDB()`/`writeDB()`/`resetDB()` dan `loadSnapshot()`/`mutate()` memakai dokumen tenant itu saja; di luar konteks tenant `readDB()` melempar error (fail closed, bukan jatuh ke data tenant #1). `resolveRole()` menolak sesi yang `tenantId`-nya tidak sama dengan tenant akun, tenant yang tidak ada, akun demo di luar tenant `demo` dan env admin di luar tenant #1. Halaman Pengguna dan `lib/auth/user-admin.ts` hanya melihat dan mengubah akun tenant sendiri (id akun tenant lain dianggap tidak ada). Token lain yang ditandatangani `AUTH_SECRET` (state OAuth, tiket OTP) membawa klaim `typ` dan tidak pernah diterima sebagai sesi. Di test, `tests/setup.ts` memberi tenant cadangan `t1` hanya untuk pemanggilan lib langsung; `tests/tenancy.test.ts` mematikannya.
+
+**Migrasi data lama (otomatis, idempoten).** Tidak ada data yang disalin: tenant #1 (`t1`) memakai baris `db`/file `db.json` yang sudah ada, akun tanpa `tenantId` dibaca sebagai milik `t1`, dan cookie sesi lama tanpa `tenantId` juga `t1`. Registry `tenants` dibuat pada request pertama setelah deploy dari dokumen lama: nama dari `settings.businessName`, atau "Drack Omni"; flag `liveStores` bila ada toko ber-token OAuth. Env admin (`ADMIN_EMAIL`) tetap Owner tenant #1. Migrasi SQL `0002_tenancy_auth_codes.sql` hanya menambah tabel OTP.
+
+**Pendaftaran dan reset password** (`lib/auth/otp.ts`, `otp-store.ts`, `signup.ts`, `app/signup-actions.ts`, halaman `/daftar`, `/daftar/verifikasi`, `/daftar/lengkapi`, `/lupa-password`, `/lupa-password/verifikasi`, `/lupa-password/baru`):
+
+- Kode 6 digit `crypto.randomInt`, disimpan hanya sebagai HMAC-SHA256 (`AUTH_SECRET`) yang terikat ke email dan tujuan; email pun disimpan sebagai HMAC. Berlaku 10 menit, sekali pakai (UPDATE bersyarat `consumed_at IS NULL`), dibandingkan constant-time.
+- Maks. 5 percobaan per kode, dihitung **sebelum** membandingkan dengan satu `UPDATE ... WHERE attempts < 5 RETURNING`, jadi tebakan paralel pun tidak bisa lebih dari 5. Kirim: jeda 60 detik per email (UPSERT bersyarat), maks. 5 kode per email per jam, 20 per IP (`CF-Connecting-IP`) per jam; percobaan maks. 60 per IP per jam.
+- Anti-enumerasi: email yang sudah terdaftar (termasuk akun demo dan `ADMIN_EMAIL`) menerima email "sudah terdaftar" berisi tautan login dan reset, bukan kode; reset untuk email tanpa akun yang bisa direset menerima email "tidak ada akun". Kode acak tetap disimpan dan dibatasi sama persis, sehingga respons, jeda, dan pesan salah kode identik.
+- Setelah kode benar, server memberi tiket JWT 15 menit (cookie `otp_ticket`, httpOnly). Pendaftaran: tiket habis karena email langsung terdaftar. Reset: tiket membawa sidik jari hash password saat itu, jadi tidak berlaku lagi setelah password diganti.
+- Pendaftaran membuat tenant baru dengan data **kosong** (`buildEmptyDB()`: pengaturan bawaan dan satu gudang, tanpa data demo) dan user sebagai Owner, lalu login; Dashboard menampilkan langkah awal (hubungkan toko, tambah produk, ajak tim). Di D1 dokumen tenant dibuat dulu, lalu akun dan registry disimpan bersama dalam satu `mutate()`.
+- Email lewat Resend (`lib/mail.ts`, `RESEND_API_KEY`, `MAIL_FROM`, header `Idempotency-Key`), template berlogo warna navy/biru (`lib/auth/email-templates.ts`). Tanpa kunci: production menolak dengan pesan jelas; development menulis email ke log server dan halaman verifikasi menampilkan catatan mode pengembangan. Kode tidak pernah ditulis ke log di production.
+
+**Marketplace.** Start OAuth menandatangani cookie state bersama `tenantId` dan `userId` (`lib/auth/oauth-state.ts`); callback menolak state yang diterbitkan untuk tenant atau user lain, lalu menyimpan toko ke tenant sesi dan memberi tenant flag `liveStores`. Refresh token yang sedang berjalan di-key per tenant. Cron (`runSyncAllTenants()` di `lib/erp.ts`) membaca registry, memilih tenant ber-`liveStores` (mode demo: semua tenant terdaftar), maksimal `SYNC_TENANTS_PER_RUN` (bawaan 5) per putaran dengan jendela round-robin yang bergeser tiap slot 5 menit (tanpa cursor tersimpan), dan menjalankan tiap tenant di konteks dan snapshot sendiri; tenant tanpa toko live kehilangan flag. "Hapus data demo" dan "Reset data demo" hanya mengenai tenant sendiri. Akun demo memakai tenant `demo` dengan data contoh sendiri.
+
+**Belum ada / risiko:** satu toko marketplace belum dicegah terhubung ke dua tenant (bagian 3.6), reset password tidak mencabut sesi lain yang masih aktif (JWT 7 hari, tanpa daftar cabut), belum ada hapus/ekspor akun bisnis, dan semua akun ada di satu dokumen `users` (cukup untuk ribuan akun; setelah itu pindahkan ke tabel `users` per baris).
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
@@ -560,6 +594,8 @@ Ketika mapping varian ditambahkan belakangan, job `remapUnmappedLines(listing_va
 - Webhook deauthorization dari marketplace langsung men-set `disconnected`.
 
 ### 3.6 Multi-tenant
+
+> Tenancy versi dokumen sudah berjalan (bagian 1.7). Butir di bawah adalah target untuk skema PostgreSQL.
 
 - **Shared database, shared schema, kolom `tenant_id` + RLS** (ADR-005). Koneksi aplikasi menjalankan `SET LOCAL app.tenant_id = $t` di awal transaksi; policy `USING (tenant_id = current_setting('app.tenant_id')::uuid)`.
 - Webhook dan worker tidak punya sesi user: tenant ditentukan dari `channel_accounts` (lookup `channel + external_shop_id`) lalu `SET LOCAL` sebelum menyentuh data domain. Tabel `webhook_inbox` sendiri tidak tenant-scoped sampai di-resolve.
