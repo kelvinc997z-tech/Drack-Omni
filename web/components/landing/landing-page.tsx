@@ -26,6 +26,7 @@ import { LandingBrand } from "./brand";
 import { COPY, type Lang } from "./copy";
 import { IndonesiaMap } from "./indonesia-map";
 import { PixelWord } from "./pixel-word";
+import { ScrollReveal } from "./scroll-reveal";
 
 /*
  * The public landing page, rendered at / (Indonesian) and /en (English) from the same markup
@@ -140,6 +141,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
         </div>
       </header>
 
+      <ScrollReveal />
       <main id="konten">
         {/* Hero: aurora, the headline with a dot-matrix phrase, two pill actions. */}
         <BoardLive className="lp-hero relative isolate overflow-hidden">
@@ -203,7 +205,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
         <section aria-label={c.productsLabel} className="mx-auto max-w-6xl space-y-24 px-4 py-12 md:space-y-36 md:px-6 md:py-20">
           {c.products.map((p, i) => (
             <article key={PRODUCT_IDS[i]} aria-labelledby={PRODUCT_IDS[i]} className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
-              <div className={i % 2 ? "lg:order-2" : ""}>
+              <div className={`lp-rv ${i % 2 ? "lg:order-2" : ""}`}>
                 <Heading id={PRODUCT_IDS[i]!} eyebrow={p.eyebrow} title={p.title} as="h3" />
                 <p className="mt-4 text-[17px] leading-relaxed text-[#a3adbd]">{p.body}</p>
                 <ul className="mt-6 space-y-3">
@@ -215,7 +217,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
                   ))}
                 </ul>
               </div>
-              <figure className={i % 2 ? "lg:order-1" : ""}>
+              <figure className={`lp-rv lp-rv-zoom ${i % 2 ? "lg:order-1" : ""}`}>
                 <div className="relative">
                   <Shot src={SHOTS[i]!} alt={p.alt} />
                   <StatCard {...p.cards[0]} className={`absolute -top-6 max-sm:hidden ${i % 2 ? "-left-4" : "-right-4"}`} />
@@ -232,9 +234,11 @@ export function LandingPage({ lang }: { lang: Lang }) {
           <div className="mx-auto mb-12 max-w-6xl">
             <Heading id="cara-kerja" eyebrow={c.how.eyebrow} title={c.how.title} lead={c.how.lead} center />
           </div>
-          <Board copy={c.board}>
-            <CoreChip copy={c.board} />
-          </Board>
+          <div className="lp-rv lp-rv-zoom">
+            <Board copy={c.board}>
+              <CoreChip copy={c.board} />
+            </Board>
+          </div>
         </section>
 
         {/* Features: every module, compact. */}
@@ -244,7 +248,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
             {c.features.items.map((f, i) => {
               const Icon = FEATURE_ICONS[i]!;
               return (
-                <li key={f.title} className="flex gap-4 bg-black p-6">
+                <li key={f.title} className="lp-feature flex gap-4 bg-black p-6">
                   <span aria-hidden className="lp-icon">
                     <Icon className="size-[18px]" />
                   </span>
@@ -316,7 +320,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
         {/* Final CTA card. */}
         <section aria-labelledby="cta-title" className="relative isolate px-4 py-20 md:px-6 md:py-28">
           <div aria-hidden className="lp-aurora lp-aurora-low" />
-          <div className="lp-cta mx-auto max-w-3xl px-6 py-12 text-center md:px-12 md:py-14">
+          <div className="lp-cta lp-rv mx-auto max-w-3xl px-6 py-12 text-center md:px-12 md:py-14">
             <h2 id="cta-title" className="text-[30px] leading-tight font-bold tracking-[-0.02em] text-white sm:text-[40px]">
               <T t={c.cta.title} />
             </h2>
