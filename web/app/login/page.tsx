@@ -14,6 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const demo = !setupProblem && demoLoginEnabled();
   return (
     <AuthShell
+      tab="login"
       title="Masuk ke dashboard"
       subtitle="Gunakan akun Drack Omni Anda, atau akun yang dibuat oleh Owner toko Anda."
     >

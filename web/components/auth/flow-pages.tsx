@@ -22,7 +22,7 @@ function LoginLink({ text }: { text: string }) {
 
 export function RegisterStart() {
   return (
-    <AuthShell eyebrow={<StepLabel step={1} total={3} label="Email" />} title="Daftar Drack Omni" subtitle="Buat akun bisnis baru. Data toko, produk dan pesanan Anda terpisah dari bisnis lain.">
+    <AuthShell tab="register" eyebrow={<StepLabel step={1} total={3} label="Email" />} title="Daftar Drack Omni" subtitle="Buat akun bisnis baru. Data toko, produk dan pesanan Anda terpisah dari bisnis lain.">
       <EmailForm purpose="register" />
       <LoginLink text="Sudah punya akun?" />
     </AuthShell>

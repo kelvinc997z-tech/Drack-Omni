@@ -14,6 +14,7 @@ import {
   Undo2,
   Users,
   Warehouse,
+  UserPlus,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -128,9 +129,12 @@ export function LandingPage({ lang }: { lang: Lang }) {
               </ul>
             </nav>
             <LangSwitch lang={lang} label={c.nav.langLabel} />
-            <Link href="/login" className="lp-btn min-h-11 px-4 sm:px-5">
-              <LogIn aria-hidden className="size-4" />
+            <Link href="/login" className="lp-link min-h-11 max-sm:hidden">
               {c.nav.signIn}
+            </Link>
+            <Link href="/daftar" className="lp-btn lp-btn-glow min-h-11 px-4 sm:px-5">
+              <UserPlus aria-hidden className="size-4" />
+              {c.nav.signUp}
             </Link>
           </div>
         </div>
@@ -147,7 +151,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
             </h1>
             <p className="mx-auto mt-7 max-w-2xl text-[18px] leading-relaxed text-[#a3adbd]">{c.hero.lead}</p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <Link href="/login" className="lp-btn lp-btn-glow min-h-12 px-7 text-[16px]">
+              <Link href="/daftar" className="lp-btn lp-btn-glow min-h-12 px-7 text-[16px]">
                 {c.hero.primary}
               </Link>
               <a href="#fitur" className="lp-btn min-h-12 px-7 text-[16px]">
@@ -155,6 +159,9 @@ export function LandingPage({ lang }: { lang: Lang }) {
                 <ArrowRight aria-hidden className="size-4" />
               </a>
             </div>
+            <p className="mt-5 text-[15px] text-[#a3adbd]">
+              <Link href="/login" className="lp-link">{c.hero.haveAccount}</Link>
+            </p>
           </section>
         </BoardLive>
 
@@ -315,9 +322,13 @@ export function LandingPage({ lang }: { lang: Lang }) {
             </h2>
             <p className="mx-auto mt-3 max-w-lg text-[16px] text-[#a3adbd]">{c.cta.lead}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/login" className="lp-btn lp-btn-glow min-h-12 px-7 text-[16px]">
-                <LogIn aria-hidden className="size-4" />
+              <Link href="/daftar" className="lp-btn lp-btn-glow min-h-12 px-7 text-[16px]">
+                <UserPlus aria-hidden className="size-4" />
                 {c.cta.primary}
+              </Link>
+              <Link href="/login" className="lp-btn min-h-12 px-7 text-[16px]">
+                <LogIn aria-hidden className="size-4" />
+                {c.nav.signIn}
               </Link>
               <Link href="/kebijakan-privasi#kontak" className="lp-btn min-h-12 px-7 text-[16px]">
                 {c.cta.contact}
@@ -348,6 +359,11 @@ export function LandingPage({ lang }: { lang: Lang }) {
                 <li>
                   <Link href="/login" className="lp-link">
                     {c.nav.signIn}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/daftar" className="lp-link">
+                    {c.nav.signUp}
                   </Link>
                 </li>
                 <li>

@@ -8,8 +8,8 @@ type Item = { title: string; body: string };
 
 export type LandingCopy = {
   meta: { title: string; description: string; ogAlt: string };
-  nav: { features: string; how: string; faq: string; signIn: string; skip: string; pageNav: string; footerNav: string; langLabel: string };
-  hero: { line1: string; pixel: string; lead: string; primary: string; secondary: string };
+  nav: { features: string; how: string; faq: string; signIn: string; signUp: string; skip: string; pageNav: string; footerNav: string; langLabel: string };
+  hero: { line1: string; pixel: string; lead: string; primary: string; secondary: string; haveAccount: string };
   map: { title: string; caption: string };
   intro: string;
   advantages: [Item, Item, Item, Item];
@@ -34,7 +34,7 @@ export type LandingCopy = {
   roles: { eyebrow: string; title: Title; lead: string; items: { role: string; does: string; sees: string }[] };
   steps: { eyebrow: string; title: Title; lead: string; stepLabel: string; items: Item[] };
   faq: { eyebrow: string; title: Title; items: { q: string; a: string }[] };
-  cta: { title: Title; lead: string; primary: string; contact: string };
+  cta: { title: Title; lead: string; primary: string; contact: string; haveAccount: string };
   footer: { tagline: string; privacy: string; terms: string };
 };
 type Card = { label: string; value: string; note: string };
@@ -46,12 +46,13 @@ const id: LandingCopy = {
       "Pesanan, stok multi-gudang, packing, kasir, dan laporan laba dari Shopee, TikTok Shop, dan Tokopedia dalam satu back office. Stok dihitung dari gudang yang sama dan dikirim ke setiap listing.",
     ogAlt: "Dashboard Drack Omni dalam mode demo",
   },
-  nav: { features: "Fitur", how: "Cara kerja", faq: "FAQ", signIn: "Masuk", skip: "Lewati ke konten", pageNav: "Navigasi halaman", footerNav: "Tautan footer", langLabel: "Bahasa" },
+  nav: { features: "Fitur", how: "Cara kerja", faq: "FAQ", signIn: "Masuk", signUp: "Daftar", skip: "Lewati ke konten", pageNav: "Navigasi halaman", footerNav: "Tautan footer", langLabel: "Bahasa" },
   hero: {
     line1: "Tiga marketplace,",
     pixel: "satu back office.",
     lead: "Drack Omni menarik pesanan Shopee, TikTok Shop, dan Tokopedia ke satu antrean, menghitung stok dari gudang yang sama, lalu mengirim angka terbaru ke setiap listing. Packing, kasir, dan laporan laba ada di tempat yang sama.",
-    primary: "Masuk ke dashboard",
+    primary: "Daftar sekarang",
+    haveAccount: "Sudah punya akun? Masuk",
     secondary: "Lihat semua fitur",
   },
   map: { title: "Untuk seller di seluruh Indonesia", caption: "Pesanan dari kota mana pun, diproses dari gudang Anda" },
@@ -178,14 +179,15 @@ const id: LandingCopy = {
       },
       { q: "Apakah bisa dipakai untuk toko fisik?", a: "Bisa. Kasir (POS) memakai stok gudang atau outlet yang sama, mendukung tunai, QRIS, transfer, dan kartu, dan mencetak struk 58 atau 80 mm." },
       { q: "Bisakah setiap anggota tim punya akses berbeda?", a: "Bisa. Ada empat peran: Owner, Admin, Gudang, dan CS. Gudang tidak melihat keuangan, CS tidak bisa mengubah stok." },
-      { q: "Bagaimana cara mulai memakai Drack Omni?", a: "Pendaftaran mandiri belum dibuka. Akun dibuat oleh pengelola Drack Omni untuk setiap seller. Kalau Anda sudah punya akun, masuk lewat tombol Masuk." },
+      { q: "Bagaimana cara mulai memakai Drack Omni?", a: "Klik Daftar, masukkan email, lalu masukkan kode 6 digit yang kami kirim ke email itu. Setelah membuat password dan nama bisnis, dashboard bisnis Anda langsung siap. Data setiap bisnis terpisah." },
       { q: "Bisakah data dibawa keluar?", a: "Bisa. Laporan penjualan per toko dan per produk, laba rugi, dan pencairan bisa diekspor ke CSV." },
     ],
   },
   cta: {
     title: { pre: "Antrean pesanan hari ini ", hl: "sudah menunggu", post: "." },
     lead: "Masuk dengan akun Drack Omni Anda. Belum punya akun? Hubungi kami.",
-    primary: "Masuk ke dashboard",
+    primary: "Daftar sekarang",
+    haveAccount: "Sudah punya akun? Masuk",
     contact: "Hubungi kami",
   },
   footer: { tagline: "ERP omnichannel untuk seller Shopee, TikTok Shop, dan Tokopedia.", privacy: "Kebijakan Privasi", terms: "Syarat Layanan" },
@@ -198,12 +200,13 @@ const en: LandingCopy = {
       "Orders, multi-warehouse stock, packing, point of sale and profit reports for Shopee, TikTok Shop and Tokopedia sellers in one back office. Stock is counted from the same warehouses and pushed to every listing.",
     ogAlt: "Drack Omni dashboard in demo mode",
   },
-  nav: { features: "Features", how: "How it works", faq: "FAQ", signIn: "Sign in", skip: "Skip to content", pageNav: "Page navigation", footerNav: "Footer links", langLabel: "Language" },
+  nav: { features: "Features", how: "How it works", faq: "FAQ", signIn: "Sign in", signUp: "Sign up", skip: "Skip to content", pageNav: "Page navigation", footerNav: "Footer links", langLabel: "Language" },
   hero: {
     line1: "Three marketplaces,",
     pixel: "one back office.",
     lead: "Drack Omni pulls Shopee, TikTok Shop and Tokopedia orders into one queue, counts stock from the same warehouses, and pushes the latest number to every listing. Packing, point of sale and profit reports live in the same place.",
-    primary: "Go to the dashboard",
+    primary: "Create an account",
+    haveAccount: "Already have an account? Sign in",
     secondary: "See all features",
   },
   map: { title: "Built for sellers across Indonesia", caption: "Orders from any city, shipped from your own warehouse" },
@@ -330,14 +333,15 @@ const en: LandingCopy = {
       },
       { q: "Can I use it for a physical store?", a: "Yes. The point of sale uses the same warehouse or outlet stock, accepts cash, QRIS, bank transfer and card, and prints 58 or 80 mm receipts." },
       { q: "Can team members have different access?", a: "Yes. There are four roles: Owner, Admin, Warehouse and CS. Warehouse staff don't see finance, and CS can't change stock." },
-      { q: "How do I start using Drack Omni?", a: "Self sign-up isn't open yet. Accounts are created by the Drack Omni team for each seller. If you already have one, use the Sign in button." },
+      { q: "How do I start using Drack Omni?", a: "Click Sign up, enter your email, then type the 6-digit code we send to it. After you set a password and your business name, your dashboard is ready. Each business has its own separate data." },
       { q: "Can I take my data out?", a: "Yes. Sales reports per store and per product, profit and loss, and payouts can be exported to CSV." },
     ],
   },
   cta: {
     title: { pre: "Today's order queue ", hl: "is waiting", post: "." },
     lead: "Sign in with your Drack Omni account. No account yet? Get in touch.",
-    primary: "Go to the dashboard",
+    primary: "Create an account",
+    haveAccount: "Already have an account? Sign in",
     contact: "Contact us",
   },
   footer: { tagline: "Omnichannel back office for Shopee, TikTok Shop and Tokopedia sellers.", privacy: "Privacy Policy", terms: "Terms of Service" },
