@@ -153,7 +153,7 @@ Seller mendaftar sendiri di `/daftar` (email → kode 6 digit → nama, nama bis
 3. **Secret** (type **Secret**, lihat catatan di [Secret](#2-secret)), di dashboard atau:
    ```bash
    npx wrangler secret put RESEND_API_KEY      # re_...
-   npx wrangler secret put MAIL_FROM           # Drack Omni <noreply@drack.online>
+   # MAIL_FROM is a plain var in wrangler.jsonc ("Drack Omni <noreply@drack.online>"), not a secret
    ```
    Alamat `MAIL_FROM` harus memakai domain yang sudah diverifikasi di Resend.
 4. Deploy, lalu uji: daftar dengan email sendiri di `/daftar`. Kode masuk dengan subjek "123456 adalah kode verifikasi Drack Omni Anda". Kalau email tidak datang, `npx wrangler tail` menampilkan `[mail] Resend menolak email: ...` (misalnya domain belum terverifikasi).
