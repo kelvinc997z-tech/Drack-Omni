@@ -8,8 +8,8 @@ import { authSecret, SESSION_COOKIE } from "@/lib/auth/secret";
 // Every permission-gated area (returns, packing, purchasing, stocktake, ...) is protected too.
 const PROTECTED = [...new Set(["/dashboard", "/api/auth", "/akses-ditolak", ...PATH_PERMISSION.map(([p]) => p)])];
 
-/** Public without a session: landing, login, and the legal pages the marketplace partner review links to. */
-const PUBLIC_PAGES = ["/", "/login", "/kebijakan-privasi", "/syarat-layanan"];
+/** Public without a session: landing (Indonesian and English), login, and the legal pages the marketplace partner review links to. */
+const PUBLIC_PAGES = ["/", "/en", "/login", "/kebijakan-privasi", "/syarat-layanan"];
 
 async function hasSession(token: string | undefined) {
   if (!token) return false;

@@ -1,6 +1,9 @@
 import { LogoMark } from "@/components/logo";
 import type { ReactNode } from "react";
 import { BoardLive, Readout } from "./board-live";
+import type { LandingCopy } from "./copy";
+
+type BoardCopy = LandingCopy["board"];
 
 /*
  * "Cara kerja" board: Drack Omni as the circuit board between marketplaces and operations.
@@ -11,17 +14,8 @@ import { BoardLive, Readout } from "./board-live";
  */
 
 type Input = { name: string; tag: string; display: string; led: string };
-const INPUTS: Input[] = [
-  { name: "Shopee", tag: "IN-01", display: "OPEN PLATFORM", led: "bg-ch-shopee" },
-  { name: "TikTok Shop", tag: "IN-02", display: "PARTNER API", led: "bg-ch-tiktok" },
-  { name: "Tokopedia", tag: "IN-03", display: "VIA TIKTOK SHOP", led: "bg-ch-tokopedia" },
-  { name: "Manual & kasir", tag: "IN-04", display: "WA · IG · POS", led: "bg-ch-manual" },
-];
-const OUTPUTS: { name: string; tag: string; display: string }[] = [
-  { name: "Gudang & stok", tag: "OUT-01", display: "STOK TERSEDIA" },
-  { name: "Label & resi", tag: "OUT-02", display: "SIAP KIRIM" },
-  { name: "Laporan laba", tag: "OUT-03", display: "LABA PER TOKO" },
-];
+type Output = { name: string; tag: string; display: string };
+const LEDS = ["bg-ch-shopee", "bg-ch-tiktok", "bg-ch-tokopedia", "bg-ch-manual"];
 
 // Desktop geometry (px): side columns are 640 tall; module centres and chip ports in that space.
 const H = 640;
@@ -83,7 +77,7 @@ function InputModule({ m }: { m: Input }) {
   );
 }
 
-function OutputModule({ m }: { m: (typeof OUTPUTS)[number] }) {
+function OutputModule({ m }: { m: Output }) {
   return (
     <div className="soft relative flex flex-col justify-between gap-2 rounded-lg p-3 pb-5 lg:h-[120px]">
       <div className="flex items-center justify-between gap-2">
@@ -106,7 +100,9 @@ function Connector() {
   );
 }
 
-export function Board({ children }: { children: ReactNode }) {
+export function Board({ children, copy }: { children: ReactNode; copy: BoardCopy }) {
+  const inputs: Input[] = copy.inputs.map((name, i) => ({ name, tag: `IN-0${i + 1}`, display: copy.inputDisplays[i]!, led: LEDS[i]! }));
+  const outputs: Output[] = copy.outputs.map((name, i) => ({ name, tag: `OUT-0${i + 1}`, display: copy.outputDisplays[i]! }));
   return (
     <BoardLive className="board relative mx-auto max-w-6xl rounded-[28px] p-4 sm:p-6 lg:p-8">
       {/* silkscreen and hardware details */}
@@ -115,7 +111,7 @@ export function Board({ children }: { children: ReactNode }) {
       <Screw className="bottom-3 left-3" />
       <Screw className="right-3 bottom-3" />
       <div aria-hidden className="mb-4 flex items-center justify-between gap-4 px-2 lg:mb-6">
-        <span className="board-mono text-muted">DRACK OMNI · DO-1 · BACK OFFICE BOARD</span>
+        <span className="board-mono text-muted">{copy.header}</span>
         <span className="flex items-center gap-1.5">
           <Led />
           <Led />
@@ -126,9 +122,9 @@ export function Board({ children }: { children: ReactNode }) {
       <div className="flex flex-col gap-0 lg:grid lg:grid-cols-[150px_80px_456px_80px_150px] lg:items-start lg:justify-center xl:grid-cols-[200px_96px_480px_96px_200px]">
         {/* inputs */}
         <div className="board-bay rounded-xl p-2.5 lg:flex lg:h-[640px] lg:flex-col lg:justify-between lg:p-0 lg:shadow-none lg:[background:none]">
-          <p aria-hidden className="board-mono mb-2 px-1 text-muted lg:hidden">IN · KANAL PENJUALAN</p>
+          <p aria-hidden className="board-mono mb-2 px-1 text-muted lg:hidden">{copy.inLabel}</p>
           <div className="grid grid-cols-2 gap-2.5 lg:flex lg:h-full lg:flex-col lg:justify-between lg:gap-0">
-            {INPUTS.map((m) => (
+            {inputs.map((m) => (
               <InputModule key={m.name} m={m} />
             ))}
           </div>
@@ -146,9 +142,9 @@ export function Board({ children }: { children: ReactNode }) {
 
         {/* outputs */}
         <div className="board-bay rounded-xl p-2.5 lg:flex lg:h-[640px] lg:flex-col lg:justify-between lg:p-0 lg:shadow-none lg:[background:none]">
-          <p aria-hidden className="board-mono mb-2 px-1 text-muted lg:hidden">OUT · OPERASI</p>
+          <p aria-hidden className="board-mono mb-2 px-1 text-muted lg:hidden">{copy.outLabel}</p>
           <div className="grid gap-2.5 sm:grid-cols-3 lg:flex lg:h-full lg:flex-col lg:justify-between lg:gap-0">
-            {OUTPUTS.map((m) => (
+            {outputs.map((m) => (
               <OutputModule key={m.name} m={m} />
             ))}
           </div>
@@ -158,7 +154,7 @@ export function Board({ children }: { children: ReactNode }) {
       {/* vents */}
       <div aria-hidden className="mt-6 hidden items-center justify-between px-2 lg:flex">
         <span className="board-vents" />
-        <span className="board-mono text-muted">REV 2026.11 · ID</span>
+        <span className="board-mono text-muted">{copy.rev}</span>
         <span className="board-vents" />
       </div>
     </BoardLive>
@@ -166,7 +162,7 @@ export function Board({ children }: { children: ReactNode }) {
 }
 
 /** The core chip in the "Cara kerja" diagram: mark, name, a one-line role and the readout. */
-export function CoreChip() {
+export function CoreChip({ copy }: { copy: BoardCopy }) {
   return (
     <div className="board-chip relative w-full rounded-[22px] p-5 sm:p-7">
       <div aria-hidden className="flex items-center justify-between">
@@ -181,15 +177,13 @@ export function CoreChip() {
         <LogoMark size={44} />
         <div>
           <p className="text-[24px] leading-tight font-bold text-fg">Drack Omni</p>
-          <p className="board-mono text-primary">Back office omnichannel</p>
+          <p className="board-mono text-primary">{copy.chipRole}</p>
         </div>
       </div>
-      <p className="mt-4 text-[15px] leading-relaxed text-muted">
-        Satu sumber angka untuk pesanan dan stok. Yang masuk dari setiap kanal diproses di sini, lalu keluar sebagai stok yang benar, label, dan laporan.
-      </p>
+      <p className="mt-4 text-[15px] leading-relaxed text-muted">{copy.chipBody}</p>
       <div aria-hidden className="board-readout mt-5">
         <span className="text-[#6f86b8]">‹</span>
-        <Readout />
+        <Readout phrases={copy.readout} />
         <span className="text-[#6f86b8]">›</span>
       </div>
     </div>

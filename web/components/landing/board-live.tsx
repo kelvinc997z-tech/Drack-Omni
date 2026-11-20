@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-const READOUT = ["PESANAN MASUK", "STOK DISINKRONKAN", "LABEL DICETAK", "DISERAHKAN KE KURIR", "LABA DIHITUNG"];
-
 /**
  * Runs the hero board only while it is useful: data packets (SVG animateMotion and CSS) and the
  * readout move only while the board is on screen and the tab is visible, and never under
@@ -46,19 +44,19 @@ export function BoardLive({ children, className = "" }: { children: ReactNode; c
 }
 
 /** Display on the chip: cycles through what the board does. Decorative; the headline carries the message. */
-export function Readout() {
+export function Readout({ phrases }: { phrases: string[] }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const id = setInterval(() => {
       const live = ref.current?.closest("[data-live]")?.getAttribute("data-live") === "true";
-      if (live) setI((n) => (n + 1) % READOUT.length);
+      if (live) setI((n) => (n + 1) % phrases.length);
     }, 2200);
     return () => clearInterval(id);
-  }, []);
+  }, [phrases.length]);
   return (
     <span ref={ref} key={i} className="board-readout-text">
-      {READOUT[i]}
+      {phrases[i % phrases.length]}
     </span>
   );
 }

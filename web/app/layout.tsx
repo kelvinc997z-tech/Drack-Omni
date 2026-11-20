@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Atkinson_Hyperlegible_Mono, Titillium_Web } from "next/font/google";
 import { Toaster } from "@/components/toaster";
 import { THEME_INIT_SCRIPT } from "@/components/theme-script";
@@ -36,9 +37,12 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // proxy.ts passes the rendered path; /en (the English landing page) gets lang="en", everything else is Indonesian.
+  const path = (await headers()).get("x-drack-path") ?? "";
+  const lang = path === "/en" || path.startsWith("/en/") ? "en" : "id";
   return (
-    <html lang="id" className={`h-full ${titillium.variable} ${atkinsonMono.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`h-full ${titillium.variable} ${atkinsonMono.variable}`} suppressHydrationWarning>
       <head>
         {/* Resolve the saved theme before first paint so dark-mode users never see a white flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

@@ -12,6 +12,7 @@ const GLYPHS: Record<string, string[]> = {
   f: ["..##.", ".#...", "####.", ".#...", ".#...", ".#...", ".#..."],
   i: ["..#..", ".....", ".##..", "..#..", "..#..", "..#..", ".###."],
   k: ["#....", "#....", "#..#.", "#.#..", "##...", "#.#..", "#..#."],
+  n: [".....", ".....", "####.", "#...#", "#...#", "#...#", "#...#"],
   o: [".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."],
   s: [".....", ".....", ".####", "#....", ".###.", "....#", "####."],
   t: [".#...", ".#...", "####.", ".#...", ".#...", ".#...", "..##."],
@@ -53,13 +54,7 @@ export function PixelWord({ text, className = "" }: { text: string; className?: 
     <span className={`lp-pixel ${className}`}>
       <span className="sr-only">{text}</span>
       <svg aria-hidden viewBox={`-0.6 -0.6 ${width + 1.2} 8.2`} className="lp-pixel-svg">
-        <defs>
-          <linearGradient id="lp-pixel-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={width} y2="0">
-            <stop offset="0" stopColor="#7fb0ff" />
-            <stop offset="1" stopColor="#5fe0e4" />
-          </linearGradient>
-        </defs>
-        <g fill="url(#lp-pixel-g)">
+        <g fill="#9cc4ff">
           {dots.map((d) => (
             <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r="0.36" style={{ animationDelay: `${d.x * 22}ms, ${700 + d.x * 45}ms` }} />
           ))}
