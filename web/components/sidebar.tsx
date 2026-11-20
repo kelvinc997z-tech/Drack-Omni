@@ -37,7 +37,8 @@ import { logoutAction } from "@/app/auth-actions";
 import { ThemeToggle } from "./theme-toggle";
 
 export type NavCounts = { toProcess: number; unmapped: number };
-export type NavUser = { name: string; email: string; role?: Role };
+/** `business`: the tenant's name, shown in the account menu. */
+export type NavUser = { name: string; email: string; role?: Role; business?: string };
 
 /** `tab: false` keeps a page (a create form with its own back link) out of the section tabs. */
 export type NavItem = { href: string; label: string; short: string; Icon: LucideIcon; count?: keyof NavCounts; tab?: false };
@@ -217,6 +218,13 @@ export function ModeNote({ mode }: { mode: "demo" | "live" }) {
 
 export function UserBox({ user }: { user: NavUser }) {
   return (
+    <div className="space-y-3">
+      {user.business && (
+        <p className="min-w-0">
+          <span className="eyebrow block">Bisnis</span>
+          <span className="block truncate text-sm font-semibold">{user.business}</span>
+        </p>
+      )}
     <div className="flex items-center gap-3">
       <Avatar user={user} />
       <div className="min-w-0 flex-1">
@@ -231,6 +239,7 @@ export function UserBox({ user }: { user: NavUser }) {
           <LogOut aria-hidden className="size-4" /> Keluar
         </button>
       </form>
+    </div>
     </div>
   );
 }

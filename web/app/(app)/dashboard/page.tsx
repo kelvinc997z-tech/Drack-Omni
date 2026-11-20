@@ -2,9 +2,12 @@ import { ChartColumn, ChartPie, ChevronRight, ClipboardList, Coins, Receipt, Ref
 import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Onboarding } from "@/components/onboarding";
 import { RevenueChart } from "@/components/revenue-chart";
 import { CardLink, ChannelBadge, Empty, PageHeader, ProductCell, Section, Stat } from "@/components/ui";
 import { channelOf, dailyByChannel, ordersInRange, summarize, topProducts } from "@/lib/analytics";
+import { getAccess } from "@/lib/auth/access";
+import { businessNameOf } from "@/lib/auth/tenants";
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { dayKey, number, rupiah } from "@/lib/format";
@@ -32,8 +35,12 @@ function Delta({ now, prev, period }: { now: number; prev: number; period: strin
   );
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ selamat?: string }> }) {
   const db = await getDB();
+  const { selamat } = await searchParams;
+  const access = await getAccess();
+  const business = access ? businessNameOf(access.tenantId) : "";
+  const showOnboarding = db.stores.length === 0 || db.products.length === 0;
   const now = new Date();
   const today = dayKey(now);
   const yesterday = dayKey(new Date(now.getTime() - 86400000));
@@ -88,6 +95,8 @@ export default async function Dashboard() {
           </ActionForm>
         }
       />
+
+      {showOnboarding && <Onboarding business={business || "bisnis Anda"} stores={db.stores.length} products={db.products.length} welcome={selamat === "1"} />}
 
       {/* Bento: tile size follows importance. Trend and work queue lead, figures in medium tiles,
           the wide statement tables below. One column on phones, 6 columns on tablets, 12 from lg. */}

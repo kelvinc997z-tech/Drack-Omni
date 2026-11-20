@@ -1,6 +1,7 @@
 import { MobileNav, SectionNav, type NavCounts } from "@/components/sidebar";
 import { CommandPalette, TopBar } from "@/components/top-bar";
 import { requireAccess } from "@/lib/auth/access";
+import { businessNameOf } from "@/lib/auth/tenants";
 import { getDB } from "@/lib/data";
 import { MARKETPLACE_MODE } from "@/lib/marketplaces";
 
@@ -9,8 +10,8 @@ const TODAY = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric"
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Proxy already redirects signed-out visitors; this is the authoritative check.
   // requireAccess also signs out deactivated accounts; the role is read live from the user store.
-  const { session, role } = await requireAccess();
-  const user = { name: session.name, email: session.email, role };
+  const { session, role, tenantId } = await requireAccess();
+  const user = { name: session.name, email: session.email, role, business: businessNameOf(tenantId) };
   const db = await getDB();
   // Work-queue counts shown on the nav so staff see pending work from any screen.
   const counts: NavCounts = {
