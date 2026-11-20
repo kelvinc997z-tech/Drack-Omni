@@ -1186,3 +1186,18 @@ html:has(.lp) body {
   .art-glow, .art-bob, .art-label, .art-scan, .art-blink, .art-pick, .art-bar, .art-line, .art-dot { animation: none; }
   .art-line { stroke-dashoffset: 0; }
 }
+
+/* Indonesia map motion (components/landing/indonesia-map.tsx) */
+.lp-map circle, .lp-map rect { transform-box: fill-box; transform-origin: center; }
+.lp-map-band { animation: lp-map-sweep 7s linear infinite; }
+.lp-map-trip { stroke-dasharray: 9 130; stroke-dashoffset: 9; animation: lp-map-trip 6.3s ease-in-out infinite; }
+.lp-map-ping { animation: lp-map-ping 6.3s ease-out infinite; opacity: 0; }
+.lp-map-hub { animation: lp-map-hub 2.4s ease-in-out infinite; }
+@keyframes lp-map-sweep { from { transform: translateX(0); } to { transform: translateX(150px); } }
+@keyframes lp-map-trip { 0% { stroke-dashoffset: 9; opacity: 0; } 5% { opacity: 1; } 35% { stroke-dashoffset: -91; opacity: 1; } 42%, 100% { stroke-dashoffset: -91; opacity: 0; } }
+@keyframes lp-map-ping { 0% { transform: scale(0.6); opacity: 0.9; } 22% { transform: scale(3.4); opacity: 0; } 100% { transform: scale(3.4); opacity: 0; } }
+@keyframes lp-map-hub { 0%, 100% { transform: scale(0.85); opacity: 0.25; } 50% { transform: scale(1.35); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-map-band, .lp-map-trip, .lp-map-ping, .lp-map-hub { animation: none; }
+  .lp-map-trip, .lp-map-ping { display: none; }
+}
