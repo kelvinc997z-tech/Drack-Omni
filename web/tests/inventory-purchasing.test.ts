@@ -124,7 +124,7 @@ describe("restock suggestions", () => {
     ], "wh_jkt");
     expect(made).toHaveLength(2);
     expect(app.db().purchaseOrders!.length).toBe(before + 2);
-    expect(made[0].lines.map((l) => [l.sku, l.qty, l.unitCost])).toEqual([[SKU, 5, cost(SKU)], ["GMS-RAYON-SAGE", 2, cost("GMS-RAYON-SAGE")]]);
+    expect(made[0].lines.map((l) => [l.sku, l.qty, l.unitCost])).toEqual([[SKU, 5, 17500], ["GMS-RAYON-SAGE", 2, 85000]]); // the supplier's price list, not HPP
     expect(made.every((p) => p.status === "draft")).toBe(true);
     expect(() => po.createPosFromSuggestions([{ sku: SKU, qty: 1, supplierId: "" }], "wh_jkt")).toThrow(/Pilih pemasok/);
   });

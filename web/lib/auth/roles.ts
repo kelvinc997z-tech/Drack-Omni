@@ -101,6 +101,8 @@ export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
   ["/listings", "products.view"],
   ["/returns", "returns.view"],
   ["/reports", "reports.view"],
+  // Supplier payables are money data: finance roles only (Gudang/CS can open Purchasing but not this).
+  ["/finance/payables", "finance.view"],
   ["/finance", "finance.view"],
   ["/pos", "pos.use"],
   ["/users", "users.manage"],

@@ -65,6 +65,42 @@ export type Supplier = {
   skus: string[];
   note: string;
   createdAt: string;
+  // ---- Extended profile, payables and prices (all optional so older data keeps loading) ----
+  address?: string;
+  city?: string;
+  bankName?: string;
+  bankAccount?: string;
+  bankHolder?: string;
+  /** Digits only, 15 or 16. */
+  npwp?: string;
+  /** Payment terms in days after the goods arrive (0 = cash on delivery). */
+  paymentTermsDays?: number;
+  /** WhatsApp number as entered (validated as an Indonesian mobile number). */
+  whatsapp?: string;
+  /** Agreed purchase prices (price list). */
+  prices?: SupplierPrice[];
+  /** Unit cost of the latest receipt per SKU, updated when a PO from this supplier is received. */
+  lastPrices?: SupplierLastPrice[];
+};
+
+export type SupplierPrice = { sku: string; unitCost: number; /** Minimum order quantity, if the supplier has one. */ minQty?: number; updatedAt: string };
+export type SupplierLastPrice = { sku: string; unitCost: number; at: string; poId: string };
+
+export type SupplierPaymentMethod = "transfer" | "cash" | "other";
+
+/** Money paid to a supplier against one PO (DP, installment, settlement), or a refund back from them. */
+export type SupplierPayment = {
+  id: string;
+  /** YYYY-MM-DD (Asia/Jakarta). */
+  date: string;
+  amount: number;
+  method: SupplierPaymentMethod;
+  reference: string;
+  note: string;
+  /** "refund": money the supplier returned (cancelled or overpaid PO). Absent = payment. */
+  kind?: "refund";
+  createdAt: string;
+  createdBy: string;
 };
 
 export type PurchaseOrderStatus = "draft" | "ordered" | "partial" | "received" | "cancelled";
@@ -86,6 +122,13 @@ export type PurchaseOrder = {
   note: string;
   lines: PurchaseOrderLine[];
   receipts: PurchaseReceipt[];
+  // ---- Optional (older POs have none) ----
+  /** When the PO was sent to the supplier (WhatsApp, email, or marked by hand when placing). */
+  sentAt?: string | null;
+  sentVia?: "whatsapp" | "email" | "manual";
+  /** Supplier payment terms frozen when the PO is placed. */
+  termsDays?: number;
+  payments?: SupplierPayment[];
 };
 
 export type StocktakeLine = { sku: string; /** on-hand when the session was opened */ snapshot: number; counted: number | null };
@@ -314,6 +357,8 @@ export type Settings = {
   defaultWarehouseId: string;
   /** Seller name printed on invoices for manual orders. */
   businessName?: string;
+  /** What a PO owes the supplier: the value received so far (default) or the full ordered value. */
+  payableBasis?: "received" | "ordered";
 };
 
 export type DB = {

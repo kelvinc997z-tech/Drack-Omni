@@ -1,9 +1,12 @@
 import "server-only";
 import { newId, writeDB } from "../db";
 import { syncStock } from "../erp";
-import type { DB, PurchaseOrder, PurchaseOrderLine, Supplier } from "../types";
+import type { DB, PurchaseOrder, PurchaseOrderLine, Supplier, SupplierPrice } from "../types";
 import { logMovement, refreshBundleCosts, requireInt, requireStockSku, requireWarehouse, stockRow } from "./ledger";
+import { validatePayment, type PayableBasis, type PaymentInput } from "./payables";
 import { nextNumber, purchaseOrdersOf, suppliersOf } from "./store";
+import { suggestedCost } from "./supplier-prices";
+import { normalizeNpwp, normalizePhone, validateEmail } from "./supplier-profile";
 
 // Suppliers and purchase orders.
 //   draft → ordered → partial → received
@@ -77,25 +80,110 @@ function cleanLines(db: DB, lines: { sku: string; qty: number; unitCost: number 
 
 // ---- Suppliers ----------------------------------------------------------------
 
-export function saveSupplier(input: { id?: string; name: string; contact: string; phone: string; email: string; leadTimeDays: number; note: string; skus: string[] }) {
+/** Optional profile fields: undefined = keep the stored value (forms that do not show a field leave it alone). */
+export type SupplierProfileInput = {
+  address?: string;
+  city?: string;
+  bankName?: string;
+  bankAccount?: string;
+  bankHolder?: string;
+  npwp?: string;
+  paymentTermsDays?: number;
+  whatsapp?: string;
+};
+
+const MAX = { address: 200, city: 60, bankName: 60, bankHolder: 80 } as const;
+
+function cleanProfile(input: SupplierProfileInput) {
+  const out: Partial<Supplier> = {};
+  for (const k of ["address", "city", "bankName", "bankHolder"] as const) {
+    const v = input[k];
+    if (v === undefined) continue;
+    if (v.trim().length > MAX[k]) throw new Error(`Isian terlalu panjang (maks. ${MAX[k]} karakter)`);
+    out[k] = v.trim();
+  }
+  if (input.bankAccount !== undefined) {
+    const v = input.bankAccount.replace(/[\s.-]/g, "");
+    if (v && !/^\d{5,20}$/.test(v)) throw new Error("Nomor rekening hanya angka, 5 sampai 20 digit");
+    out.bankAccount = v;
+  }
+  if (input.npwp !== undefined) out.npwp = normalizeNpwp(input.npwp);
+  if (input.whatsapp !== undefined) {
+    normalizePhone(input.whatsapp, { mobile: true });
+    out.whatsapp = input.whatsapp.trim();
+  }
+  if (input.paymentTermsDays !== undefined) {
+    requireInt(input.paymentTermsDays, 0, "Termin pembayaran");
+    if (input.paymentTermsDays > 180) throw new Error("Termin pembayaran maksimal 180 hari");
+    out.paymentTermsDays = input.paymentTermsDays;
+  }
+  return out;
+}
+
+export function saveSupplier(input: { id?: string; name: string; contact: string; phone: string; email: string; leadTimeDays: number; note: string; skus?: string[] } & SupplierProfileInput) {
   return writeDB((db) => {
     const name = input.name.trim();
     if (!name) throw new Error("Nama pemasok wajib diisi");
+    if (name.length > 80) throw new Error("Nama pemasok maksimal 80 karakter");
     requireInt(input.leadTimeDays, 0, "Lead time");
     if (input.leadTimeDays > 365) throw new Error("Lead time maksimal 365 hari");
-    const skus = [...new Set(input.skus)];
-    for (const s of skus) requireStockSku(db, s);
+    normalizePhone(input.phone);
+    const email = validateEmail(input.email);
     const list = suppliersOf(db);
+    const existing = input.id ? requireSupplier(db, input.id) : undefined;
+    const skus = input.skus === undefined ? (existing?.skus ?? []) : [...new Set(input.skus)];
+    for (const s of skus) requireStockSku(db, s);
     if (list.some((s) => s.id !== input.id && s.name.toLowerCase() === name.toLowerCase())) throw new Error(`Pemasok "${name}" sudah ada`);
-    const fields = { name, contact: input.contact.trim(), phone: input.phone.trim(), email: input.email.trim(), leadTimeDays: input.leadTimeDays, note: input.note.trim(), skus };
-    if (input.id) {
-      const s = requireSupplier(db, input.id);
-      Object.assign(s, fields);
-      return s;
+    const fields = { name, contact: input.contact.trim(), phone: input.phone.trim(), email, leadTimeDays: input.leadTimeDays, note: input.note.trim(), skus, ...cleanProfile(input) };
+    if (existing) {
+      Object.assign(existing, fields);
+      return existing;
     }
     const s: Supplier = { id: newId("sup"), ...fields, createdAt: new Date().toISOString() };
     list.push(s);
     return s;
+  });
+}
+
+function upsertPrice(db: DB, s: Supplier, sku: string, unitCost: number, minQty?: number) {
+  requireStockSku(db, sku);
+  requireInt(unitCost, 0, `Harga ${sku}`);
+  if (minQty !== undefined) requireInt(minQty, 1, `Minimal order ${sku}`);
+  const prices = (s.prices ??= []);
+  const entry: SupplierPrice = { sku, unitCost, ...(minQty ? { minQty } : {}), updatedAt: new Date().toISOString() };
+  const i = prices.findIndex((p) => p.sku === sku);
+  if (i >= 0) prices[i] = entry;
+  else prices.push(entry);
+}
+
+/** Add or update one price-list entry (unitCost null removes it). */
+export function setSupplierPrice(supplierId: string, sku: string, unitCost: number | null, minQty?: number) {
+  writeDB((db) => {
+    const s = requireSupplier(db, supplierId);
+    if (unitCost === null) s.prices = (s.prices ?? []).filter((p) => p.sku !== sku);
+    else upsertPrice(db, s, sku, unitCost, minQty);
+  });
+}
+
+/** Save the whole price-list table: entries with a null cost are removed, unchanged ones keep their date. */
+export function saveSupplierPrices(supplierId: string, rows: { sku: string; unitCost: number | null; minQty?: number }[]) {
+  return writeDB((db) => {
+    const s = requireSupplier(db, supplierId);
+    let changed = 0;
+    for (const r of rows) {
+      const cur = s.prices?.find((p) => p.sku === r.sku);
+      if (r.unitCost === null) {
+        if (cur) {
+          s.prices = s.prices!.filter((p) => p.sku !== r.sku);
+          changed++;
+        }
+        continue;
+      }
+      if (cur && cur.unitCost === r.unitCost && cur.minQty === r.minQty) continue;
+      upsertPrice(db, s, r.sku, r.unitCost, r.minQty);
+      changed++;
+    }
+    return changed;
   });
 }
 
@@ -127,8 +215,12 @@ function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; no
   return po;
 }
 
-/** Edit a draft: header fields and the full line list (qty 0 removes a line). */
-export function updateDraft(id: string, input: { supplierId?: string; warehouseId?: string; note?: string; lines?: { sku: string; qty: number; unitCost: number }[] }) {
+/**
+ * Edit a draft: header fields and the full line list (qty 0 removes a line).
+ * `reprice`: refill every line's cost from the (new) supplier's prices (see suggestedCost).
+ * `savePrices`: SKUs whose line cost is written to the supplier's price list.
+ */
+export function updateDraft(id: string, input: { supplierId?: string; warehouseId?: string; note?: string; lines?: { sku: string; qty: number; unitCost: number }[]; reprice?: boolean; savePrices?: string[] }) {
   writeDB((db) => {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("Hanya PO draft yang bisa diubah");
@@ -136,19 +228,35 @@ export function updateDraft(id: string, input: { supplierId?: string; warehouseI
     if (input.warehouseId) po.warehouseId = requireWarehouse(db, input.warehouseId).id;
     if (input.note !== undefined) po.note = input.note.trim();
     if (input.lines) po.lines = cleanLines(db, input.lines.filter((l) => l.qty !== 0));
+    if (input.reprice) for (const l of po.lines) l.unitCost = suggestedCost(db, po.supplierId, l.sku).unitCost;
+    const sup = requireSupplier(db, po.supplierId);
+    for (const sku of input.savePrices ?? []) {
+      const l = po.lines.find((x) => x.sku === sku);
+      if (l) upsertPrice(db, sup, sku, l.unitCost, sup.prices?.find((p) => p.sku === sku)?.minQty);
+    }
   });
 }
 
-/** Add a line to a draft; unitCost defaults to the product's current HPP. Same SKU adds to its qty. */
-export function addPoLine(id: string, line: { sku: string; qty: number; unitCost?: number }) {
+/**
+ * Add a line to a draft. Without unitCost it auto-fills: supplier price list → last price from this
+ * supplier → product HPP. Same SKU adds to its qty. `savePrice` also writes the cost to the price list.
+ */
+export function addPoLine(id: string, line: { sku: string; qty: number; unitCost?: number; savePrice?: boolean }) {
   writeDB((db) => {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("Hanya PO draft yang bisa diubah");
-    po.lines = cleanLines(db, [...po.lines, { ...line, unitCost: line.unitCost ?? requireStockSku(db, line.sku).cost }]);
+    requireStockSku(db, line.sku);
+    const unitCost = line.unitCost ?? suggestedCost(db, po.supplierId, line.sku).unitCost;
+    po.lines = cleanLines(db, [...po.lines, { sku: line.sku, qty: line.qty, unitCost }]);
+    if (line.savePrice) {
+      const sup = requireSupplier(db, po.supplierId);
+      upsertPrice(db, sup, line.sku, unitCost, sup.prices?.find((p) => p.sku === line.sku)?.minQty);
+    }
   });
 }
 
-export function placePurchaseOrder(id: string) {
+/** Place a draft. Freezes the supplier's payment terms on the PO; `sent` marks it as already sent to the supplier. */
+export function placePurchaseOrder(id: string, opts: { sent?: boolean } = {}) {
   writeDB((db) => {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("PO ini sudah dipesan");
@@ -158,6 +266,24 @@ export function placePurchaseOrder(id: string) {
     po.status = "ordered";
     po.orderedAt = new Date(now).toISOString();
     po.expectedAt = new Date(now + sup.leadTimeDays * DAY).toISOString();
+    po.termsDays = sup.paymentTermsDays ?? 0;
+    if (opts.sent) {
+      po.sentAt = po.orderedAt;
+      po.sentVia = "manual";
+    }
+  });
+}
+
+/** Record that the PO was sent to the supplier (WhatsApp / email button). The first send keeps its time. */
+export function markPoSent(id: string, via: "whatsapp" | "email") {
+  return writeDB((db) => {
+    const po = findPo(db, id);
+    if (po.status === "cancelled") throw new Error("PO ini dibatalkan");
+    if (!po.sentAt) {
+      po.sentAt = new Date().toISOString();
+      po.sentVia = via;
+    }
+    return po.sentAt;
   });
 }
 
@@ -203,6 +329,16 @@ export async function receivePurchaseOrder(id: string, input: { warehouseId: str
       logMovement(db, { sku: l.sku, warehouseId: input.warehouseId, delta: l.qty, reason: "purchase_in", note: `Terima ${po.number}${receipt.note ? `: ${receipt.note}` : ""}` }, at);
     }
     po.receipts.push(receipt);
+    const sup = suppliersOf(db).find((x) => x.id === po.supplierId);
+    if (sup) {
+      const last = (sup.lastPrices ??= []);
+      for (const l of receipt.lines) {
+        const entry = { sku: l.sku, unitCost: l.unitCost, at, poId: po.id };
+        const i = last.findIndex((x) => x.sku === l.sku);
+        if (i >= 0) last[i] = entry;
+        else last.push(entry);
+      }
+    }
     if (po.lines.every((x) => remainingOf(x) === 0)) {
       po.status = "received";
       po.closedAt = at;
@@ -225,8 +361,36 @@ export function createPosFromSuggestions(picks: { sku: string; qty: number; supp
     }
     const created: PurchaseOrder[] = [];
     for (const [supplierId, lines] of bySupplier) {
-      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, unitCost: requireStockSku(db, l.sku).cost })) }));
+      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, unitCost: (requireStockSku(db, l.sku), suggestedCost(db, supplierId, l.sku).unitCost) })) }));
     }
     return created;
+  });
+}
+
+// ---- Payments to suppliers (hutang) ----------------------------------------------------
+
+/** Record a payment (or a refund from the supplier) against a PO. Rules: lib/inventory/payables.ts. */
+export function recordSupplierPayment(poId: string, input: PaymentInput, createdBy: string, confirmOverpay = false) {
+  return writeDB((db) => {
+    const po = findPo(db, poId);
+    const p = validatePayment(db, po, input, confirmOverpay);
+    (po.payments ??= []).push({ id: newId("pay"), ...p, createdAt: new Date().toISOString(), createdBy });
+    return po.number;
+  });
+}
+
+export function deleteSupplierPayment(poId: string, paymentId: string) {
+  writeDB((db) => {
+    const po = findPo(db, poId);
+    const i = (po.payments ?? []).findIndex((p) => p.id === paymentId);
+    if (i < 0) throw new Error("Pembayaran tidak ditemukan");
+    po.payments!.splice(i, 1);
+  });
+}
+
+export function setPayableBasis(basis: PayableBasis) {
+  writeDB((db) => {
+    if (basis !== "received" && basis !== "ordered") throw new Error("Dasar hutang tidak valid");
+    db.settings.payableBasis = basis;
   });
 }

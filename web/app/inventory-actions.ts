@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/app/actions";
-import { assertPermission, inSessionTenant } from "@/lib/auth/access";
-import type { Permission } from "@/lib/auth/roles";
+import { assertPermission, inSessionTenant, type Access } from "@/lib/auth/access";
+import { can, type Permission } from "@/lib/auth/roles";
 import * as catalog from "@/lib/inventory/catalog";
 import { setBins } from "@/lib/inventory/locations";
 import * as po from "@/lib/inventory/purchasing";
@@ -14,12 +14,12 @@ import { mutate } from "@/lib/store/snapshot";
 // Server actions for variants, bundles, purchasing, stocktake and bin locations.
 // Same contract as app/actions.ts: every action checks the session and role first.
 
-async function run(perm: Permission, fn: () => Promise<string> | string): Promise<ActionResult> {
+async function run(perm: Permission, fn: (access: Access) => Promise<string> | string): Promise<ActionResult> {
   try {
     const message = await inSessionTenant(() =>
       mutate(async () => {
-        await assertPermission(perm);
-        return fn();
+        const access = await assertPermission(perm);
+        return fn(access);
       }),
     );
     revalidatePath("/", "layout");
@@ -133,8 +133,13 @@ export async function updateBundleAction(_: ActionResult, f: FormData) {
 
 // ---- Purchasing ------------------------------------------------------------------
 
+/** Optional text field: undefined when the form does not carry it (the stored value is kept). */
+const opt = (f: FormData, k: string) => (f.has(k) ? str(f, k) : undefined);
+
 export async function saveSupplierAction(_: ActionResult, f: FormData) {
-  return run("inventory.adjust", () => {
+  return run("inventory.adjust", ({ role }) => {
+    // Bank details are payment data: only roles that manage finance may change them.
+    const money = can(role, "finance.manage");
     const s = po.saveSupplier({
       id: str(f, "id") || undefined,
       name: str(f, "name"),
@@ -143,9 +148,48 @@ export async function saveSupplierAction(_: ActionResult, f: FormData) {
       email: str(f, "email"),
       leadTimeDays: int(f, "leadTimeDays", { label: "Lead time" }),
       note: str(f, "note"),
-      skus: f.getAll("skus").map(String),
+      skus: f.has("skusShown") ? f.getAll("skus").map(String) : undefined,
+      address: opt(f, "address"),
+      city: opt(f, "city"),
+      whatsapp: opt(f, "whatsapp"),
+      npwp: opt(f, "npwp"),
+      paymentTermsDays: f.has("paymentTermsDays") ? int(f, "paymentTermsDays", { label: "Termin pembayaran" }) : undefined,
+      ...(money ? { bankName: opt(f, "bankName"), bankAccount: opt(f, "bankAccount"), bankHolder: opt(f, "bankHolder") } : {}),
     });
     return str(f, "id") ? `Pemasok ${s.name} disimpan` : `Pemasok ${s.name} ditambahkan`;
+  });
+}
+
+/** Price-list table: `price:${sku}` (empty removes the entry) and `moq:${sku}`. */
+export async function saveSupplierPricesAction(_: ActionResult, f: FormData) {
+  return run("inventory.adjust", () => {
+    const price = bySku(f, "price:"), moq = bySku(f, "moq:");
+    const rows = Object.keys(price).map((sku) => ({
+      sku,
+      unitCost: price[sku] === "" ? null : int(f, `price:${sku}`, { label: `Harga ${sku}` }),
+      minQty: moq[sku] ? int(f, `moq:${sku}`, { min: 1, label: `Minimal order ${sku}` }) : undefined,
+    }));
+    const n = po.saveSupplierPrices(str(f, "id"), rows);
+    return n ? `${n} harga diperbarui` : "Tidak ada perubahan";
+  });
+}
+
+export async function addSupplierPriceAction(_: ActionResult, f: FormData) {
+  return run("inventory.adjust", () => {
+    const sku = str(f, "sku");
+    if (!sku) throw new Error("Pilih produk");
+    po.setSupplierPrice(str(f, "id"), sku, int(f, "unitCost", { label: "Harga" }), optInt(f, "minQty", "Minimal order"));
+    return `Harga ${sku} disimpan`;
+  });
+}
+
+/** WhatsApp / email button on the PO page: marks the PO as sent to the supplier. */
+export async function markPoSentAction(_: ActionResult, f: FormData) {
+  return run("inventory.adjust", () => {
+    const via = str(f, "via");
+    if (via !== "whatsapp" && via !== "email") throw new Error("Cara kirim tidak dikenal");
+    po.markPoSent(str(f, "id"), via);
+    return via === "whatsapp" ? "PO ditandai terkirim via WhatsApp" : "PO ditandai terkirim via email";
   });
 }
 
@@ -162,8 +206,9 @@ export async function createPurchaseOrderAction(_: ActionResult, f: FormData) {
 
 export async function addPoLineAction(_: ActionResult, f: FormData) {
   return run("inventory.adjust", () => {
-    po.addPoLine(str(f, "id"), { sku: str(f, "sku"), qty: int(f, "qty", { min: 1, label: "Jumlah" }), unitCost: optInt(f, "unitCost", "Harga beli") });
-    return "Barang ditambahkan";
+    const savePrice = f.get("savePrice") === "1";
+    po.addPoLine(str(f, "id"), { sku: str(f, "sku"), qty: int(f, "qty", { min: 1, label: "Jumlah" }), unitCost: optInt(f, "unitCost", "Harga beli"), savePrice });
+    return savePrice ? "Barang ditambahkan, harga disimpan ke daftar harga pemasok" : "Barang ditambahkan";
   });
 }
 
@@ -172,8 +217,10 @@ export async function saveDraftAction(_: ActionResult, f: FormData) {
     const qty = bySku(f, "qty:"), cost = bySku(f, "cost:");
     const lines = Object.keys(qty).map((sku) => ({ sku, qty: int(f, `qty:${sku}`, { label: `Jumlah ${sku}` }), unitCost: Number(cost[sku] ?? 0) }));
     for (const l of lines) if (!Number.isInteger(l.unitCost) || l.unitCost < 0) throw new Error(`Harga beli ${l.sku} tidak valid`);
-    po.updateDraft(str(f, "id"), { supplierId: str(f, "supplierId"), warehouseId: str(f, "warehouseId"), note: str(f, "note"), lines });
-    return "Draft PO disimpan";
+    const savePrices = f.getAll("savePrice").map(String);
+    const reprice = f.get("reprice") === "1";
+    po.updateDraft(str(f, "id"), { supplierId: str(f, "supplierId"), warehouseId: str(f, "warehouseId"), note: str(f, "note"), lines, reprice, savePrices });
+    return reprice ? "Draft PO disimpan, harga diisi ulang dari pemasok" : savePrices.length ? `Draft PO disimpan, ${savePrices.length} harga masuk daftar harga` : "Draft PO disimpan";
   });
 }
 
@@ -181,8 +228,9 @@ export async function poStatusAction(_: ActionResult, f: FormData) {
   return run("inventory.adjust", () => {
     const id = str(f, "id");
     if (str(f, "op") === "place") {
-      po.placePurchaseOrder(id);
-      return "PO dikirim ke pemasok (status Dipesan)";
+      const sent = f.get("sent") === "1";
+      po.placePurchaseOrder(id, { sent });
+      return sent ? "PO dipesan dan ditandai sudah dikirim ke pemasok" : "PO dipesan. Kirim ke pemasok lewat WhatsApp, email, atau cetak.";
     }
     if (str(f, "op") === "cancel") return po.cancelPurchaseOrder(id) === "cancelled" ? "PO dibatalkan" : "PO ditutup, sisa barang tidak ditunggu lagi";
     throw new Error("Aksi tidak dikenal");

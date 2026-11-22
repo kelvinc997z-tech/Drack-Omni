@@ -1,4 +1,5 @@
-import type { DB, PurchaseOrder, Supplier, VariantGroup } from "../types";
+import { dayKey } from "../format";
+import type { DB, PurchaseOrder, Supplier, SupplierPayment, VariantGroup } from "../types";
 import { bundleStock } from "./bundles";
 
 // Demo data for variants, bundles, suppliers, purchase orders, stocktake and bins.
@@ -57,13 +58,24 @@ export function withInventory(now: Date, db: DB): DB {
     }
   }
 
-  // Suppliers.
+  // Suppliers with profile, payment terms and price lists. Prices differ between suppliers so the
+  // comparison has something to show: Sinar Busana undercuts the preferred source on basic tees,
+  // Benang Sejahtera undercuts Rupa Aksesori on the tote bag.
+  const price = (sku: string, unitCost: number, daysAgo: number, minQty?: number) => ({ sku, unitCost, updatedAt: iso(t - daysAgo * DAY), ...(minQty ? { minQty } : {}) });
   const suppliers: Supplier[] = [
-    { id: "sup_tekstil", name: "CV Benang Sejahtera", contact: "Pak Darmawan", phone: "0812-2201-4410", email: "order@benangsejahtera.example", leadTimeDays: 7, skus: ["KMJ-OXF-PTH-M", "KMJ-OXF-PTH-L", "KAO-BSC-HTM-L", "KAO-BSC-NAV-L", "HDY-ZIP-ABU-XL", "CLN-CHINO-KRM-32"], note: "Bandung. Minimal order 24 pcs per artikel.", createdAt: iso(t - 90 * DAY) },
-    { id: "sup_muslim", name: "Konveksi Sinar Busana", contact: "Bu Halimah", phone: "0857-3302-1188", email: "", leadTimeDays: 5, skus: ["GMS-RAYON-SAGE", "HIJ-VOAL-MOCCA"], note: "Pembayaran DP 50%.", createdAt: iso(t - 90 * DAY) },
-    { id: "sup_sepatu", name: "PT Jejak Langkah Footwear", contact: "Rina (sales)", phone: "021-555-0192", email: "sales@jejaklangkah.example", leadTimeDays: 14, skus: ["SPT-SNK-PTH-42"], note: "", createdAt: iso(t - 90 * DAY) },
-    { id: "sup_aksesori", name: "UD Rupa Aksesori", contact: "Koh Hendra", phone: "0813-8800-2290", email: "", leadTimeDays: 4, skus: ["TAS-TOTE-CNV", "TOP-BUCKET-HTM", "KOS-ANKLE-3P", "DMP-KULIT-CKL", "JAM-ANLG-SLV"], note: "Grosir Pasar Pagi, Jakarta.", createdAt: iso(t - 90 * DAY) },
-  ].map((s) => ({ ...s, skus: s.skus.filter(has) }));
+    { id: "sup_tekstil", name: "CV Benang Sejahtera", contact: "Pak Darmawan", phone: "0812-2201-4410", email: "order@benangsejahtera.example", leadTimeDays: 7, skus: ["KMJ-OXF-PTH-M", "KMJ-OXF-PTH-L", "KAO-BSC-HTM-L", "KAO-BSC-NAV-L", "HDY-ZIP-ABU-XL", "CLN-CHINO-KRM-32"], note: "Minimal order 24 pcs per artikel.", createdAt: iso(t - 90 * DAY),
+      address: "Jl. Cigondewah Raya No. 18", city: "Bandung", bankName: "BCA", bankAccount: "1234567890", bankHolder: "CV Benang Sejahtera", npwp: "012345678901000", paymentTermsDays: 30, whatsapp: "0812-2201-4410",
+      prices: [price("KAO-BSC-HTM-L", 28000, 40, 24), price("KAO-BSC-NAV-L", 28000, 40, 24), price("KMJ-OXF-PTH-M", 64000, 40, 24), price("KMJ-OXF-PTH-L", 64000, 40, 24), price("HDY-ZIP-ABU-XL", 92000, 40, 12), price("TAS-TOTE-CNV", 29500, 15, 50)] },
+    { id: "sup_muslim", name: "Konveksi Sinar Busana", contact: "Bu Halimah", phone: "0857-3302-1188", email: "", leadTimeDays: 5, skus: ["GMS-RAYON-SAGE", "HIJ-VOAL-MOCCA"], note: "Pembayaran DP 50%.", createdAt: iso(t - 90 * DAY),
+      address: "Pasar Tanah Abang Blok A Lt. 3 No. 21", city: "Jakarta Pusat", bankName: "BRI", bankAccount: "002101000123301", bankHolder: "Halimah", paymentTermsDays: 0, whatsapp: "0857-3302-1188",
+      prices: [price("GMS-RAYON-SAGE", 85000, 30), price("HIJ-VOAL-MOCCA", 17500, 30, 60), price("KAO-BSC-HTM-L", 26500, 10, 48), price("KAO-BSC-NAV-L", 26500, 10, 48)] },
+    { id: "sup_sepatu", name: "PT Jejak Langkah Footwear", contact: "Rina (sales)", phone: "021-555-0192", email: "sales@jejaklangkah.example", leadTimeDays: 14, skus: ["SPT-SNK-PTH-42"], note: "", createdAt: iso(t - 90 * DAY),
+      address: "Kawasan Industri Pulogadung Blok C-7", city: "Jakarta Timur", bankName: "Mandiri", bankAccount: "1240009876543", bankHolder: "PT Jejak Langkah Footwear", npwp: "0123456789012345", paymentTermsDays: 30, whatsapp: "0811-9000-192",
+      prices: [price("SPT-SNK-PTH-42", 140000, 60, 12)] },
+    { id: "sup_aksesori", name: "UD Rupa Aksesori", contact: "Koh Hendra", phone: "0813-8800-2290", email: "", leadTimeDays: 4, skus: ["TAS-TOTE-CNV", "TOP-BUCKET-HTM", "KOS-ANKLE-3P", "DMP-KULIT-CKL", "JAM-ANLG-SLV"], note: "Grosir Pasar Pagi, Jakarta.", createdAt: iso(t - 90 * DAY),
+      address: "Pasar Pagi Mangga Dua Lt. 2 Blok B No. 9", city: "Jakarta Utara", bankName: "BCA", bankAccount: "5270111222", bankHolder: "Hendra Wijaya", paymentTermsDays: 14, whatsapp: "0813-8800-2290",
+      prices: [price("TAS-TOTE-CNV", 31000, 45), price("TOP-BUCKET-HTM", 19500, 45), price("KOS-ANKLE-3P", 11500, 45, 36), price("DMP-KULIT-CKL", 54000, 45), price("JAM-ANLG-SLV", 108000, 45, 5), price("HIJ-VOAL-MOCCA", 18500, 45)] },
+].map((s) => ({ ...s, skus: s.skus.filter(has), prices: s.prices?.filter((p) => has(p.sku)) }));
 
   // Purchase orders: one received, one partial (receipt booked into stock), one ordered, one draft.
   const pos: PurchaseOrder[] = [];
@@ -91,6 +103,49 @@ export function withInventory(now: Date, db: DB): DB {
   }
   if (has("JAM-ANLG-SLV")) {
     pos.push({ id: "po_seed_4", number: poNumber(t, 4), supplierId: "sup_aksesori", warehouseId: "wh_jkt", status: "draft", createdAt: iso(t - 3600 * 1000), orderedAt: null, expectedAt: null, closedAt: null, note: "", lines: [{ sku: "JAM-ANLG-SLV", qty: 10, unitCost: 110000, receivedQty: 0 }], receipts: [] });
+  }
+
+  // Older POs from Rupa Aksesori: one paid and on time, one received late and still unpaid past its
+  // 14-day terms (the overdue payable on the Hutang pemasok page).
+  if (has("TAS-TOTE-CNV") && has("TOP-BUCKET-HTM")) {
+    const at6 = t - 66 * DAY;
+    const n6 = poNumber(t - 70 * DAY, 6);
+    stockIn("TOP-BUCKET-HTM", "wh_jkt", 24, at6, `Terima ${n6}`);
+    pos.push({ id: "po_seed_6", number: n6, supplierId: "sup_aksesori", warehouseId: "wh_jkt", status: "received", createdAt: iso(t - 70 * DAY), orderedAt: iso(t - 70 * DAY), expectedAt: iso(t - 66 * DAY), closedAt: iso(at6), note: "", termsDays: 14, lines: [{ sku: "TOP-BUCKET-HTM", qty: 24, unitCost: 19500, receivedQty: 24 }], receipts: [{ id: "rcv_seed_6", at: iso(at6), warehouseId: "wh_jkt", note: "", lines: [{ sku: "TOP-BUCKET-HTM", qty: 24, unitCost: 19500 }] }], sentAt: iso(t - 70 * DAY), sentVia: "whatsapp" });
+    const at5 = t - 37 * DAY;
+    const n5 = poNumber(t - 42 * DAY, 5);
+    stockIn("TAS-TOTE-CNV", "wh_jkt", 40, at5, `Terima ${n5}`);
+    stockIn("TOP-BUCKET-HTM", "wh_jkt", 30, at5, `Terima ${n5}`);
+    pos.push({ id: "po_seed_5", number: n5, supplierId: "sup_aksesori", warehouseId: "wh_jkt", status: "received", createdAt: iso(t - 42 * DAY), orderedAt: iso(t - 42 * DAY), expectedAt: iso(t - 38 * DAY), closedAt: iso(at5), note: "", termsDays: 14, lines: [{ sku: "TAS-TOTE-CNV", qty: 40, unitCost: 31000, receivedQty: 40 }, { sku: "TOP-BUCKET-HTM", qty: 30, unitCost: 19500, receivedQty: 30 }], receipts: [{ id: "rcv_seed_5", at: iso(at5), warehouseId: "wh_jkt", note: "Telat 1 hari", lines: [{ sku: "TAS-TOTE-CNV", qty: 40, unitCost: 31000 }, { sku: "TOP-BUCKET-HTM", qty: 30, unitCost: 19500 }] }], sentAt: iso(t - 42 * DAY), sentVia: "whatsapp" });
+  }
+
+  // Payments: PO 1 paid in full on arrival (cash terms), PO 2 has a DP, PO 6 paid by transfer.
+  const pay = (id: string, daysAgo: number, amount: number, method: SupplierPayment["method"], reference: string, note: string): SupplierPayment => ({ id, date: dayKey(new Date(t - daysAgo * DAY)), amount, method, reference, note, createdAt: iso(t - daysAgo * DAY), createdBy: "Akun Demo" });
+  const payments: Record<string, SupplierPayment[]> = {
+    po_seed_1: [pay("pay_seed_1", 20, 2_550_000, "transfer", "BRI 20112601", "Lunas saat barang tiba")],
+    po_seed_2: [pay("pay_seed_2", 6, 1_000_000, "transfer", "BCA 061126", "DP")],
+    po_seed_6: [pay("pay_seed_3", 55, 468_000, "transfer", "BCA 280926", "")],
+  };
+  const terms: Record<string, number> = { po_seed_1: 0, po_seed_2: 30, po_seed_3: 30 };
+  for (const po of pos) {
+    if (payments[po.id]) po.payments = payments[po.id];
+    if (terms[po.id] !== undefined) po.termsDays = terms[po.id];
+  }
+  const p3 = pos.find((p) => p.id === "po_seed_3");
+  if (p3) Object.assign(p3, { sentAt: p3.orderedAt, sentVia: "email" });
+
+  // Last price per SKU from the receipts, oldest first so the newest wins.
+  const receipts = pos.flatMap((po) => po.receipts.map((r) => ({ po, r }))).sort((a, b) => a.r.at.localeCompare(b.r.at));
+  for (const { po, r } of receipts) {
+    const sup = suppliers.find((s) => s.id === po.supplierId);
+    if (!sup) continue;
+    for (const l of r.lines) {
+      const last = (sup.lastPrices ??= []);
+      const entry = { sku: l.sku, unitCost: l.unitCost, at: r.at, poId: po.id };
+      const i = last.findIndex((x) => x.sku === l.sku);
+      if (i >= 0) last[i] = entry;
+      else last.push(entry);
+    }
   }
 
   // Bin locations: every SKU has a rack in Jakarta, most in Surabaya.

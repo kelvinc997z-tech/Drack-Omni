@@ -1,5 +1,6 @@
 import type { DB } from "../types";
 import { componentsOf } from "./bundles";
+import { cheaperAlternative, suggestedCost, type Offer, type PriceSource } from "./supplier-prices";
 
 // Restock suggestions (pure). For each stock-holding SKU:
 //   perDay       = units sold in the last `windowDays` days / windowDays
@@ -9,6 +10,8 @@ import { componentsOf } from "./bundles";
 //   reorderPoint = ceil(perDay × (leadTime + safetyDays))
 //   target       = ceil(perDay × (leadTime + safetyDays + coverDays))
 //   suggest      = target − position, when position ≤ reorderPoint
+//   unitCost     = preferred supplier's price (price list → last price → HPP); `cheapest` names a cheaper
+//                  supplier when one exists, so the buyer can switch before creating the PO.
 
 export const DEFAULT_LEAD_TIME = 7;
 export const RESTOCK_DEFAULTS = { windowDays: 30, safetyDays: 3, coverDays: 14 };
@@ -27,6 +30,10 @@ export type RestockRow = {
   suggestQty: number;
   /** Days until available runs out at the current pace (null = no sales). */
   daysLeft: number | null;
+  unitCost: number;
+  priceSource: PriceSource;
+  /** A strictly cheaper offer from another supplier, if any. */
+  cheapest: Offer | null;
 };
 
 const SOLD_STATUSES = new Set(["to_process", "ready_to_ship", "shipped", "completed"]);
@@ -66,6 +73,7 @@ export function restockPlan(db: DB, opts: Partial<typeof RESTOCK_DEFAULTS> & { n
     const n = sold.get(p.sku) ?? 0;
     const perDay = n / windowDays;
     const inc = incoming.get(p.sku) ?? 0;
+    const price = supplier ? suggestedCost(db, supplier.id, p.sku) : { unitCost: p.cost, source: "hpp" as const };
     const position = available + inc;
     const reorderPoint = Math.ceil(perDay * (leadTimeDays + safetyDays));
     const target = Math.ceil(perDay * (leadTimeDays + safetyDays + coverDays));
@@ -83,6 +91,9 @@ export function restockPlan(db: DB, opts: Partial<typeof RESTOCK_DEFAULTS> & { n
       target,
       suggestQty,
       daysLeft: perDay > 0 ? Math.floor(available / perDay) : null,
+      unitCost: price.unitCost,
+      priceSource: price.source,
+      cheapest: cheaperAlternative(db, p.sku, supplier?.id ?? null, price.unitCost),
     });
   }
   return rows.sort((a, b) => (b.suggestQty > 0 ? 1 : 0) - (a.suggestQty > 0 ? 1 : 0) || (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.sku.localeCompare(b.sku));

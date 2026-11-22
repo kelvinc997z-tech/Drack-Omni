@@ -940,7 +940,11 @@ export function wipeDemoData() {
     if (db.variantGroups) db.variantGroups = db.variantGroups.filter((g) => !seedId("variantGroups")(g));
     if (db.suppliers) {
       db.suppliers = db.suppliers.filter((x) => !seedId("suppliers")(x));
-      for (const x of db.suppliers) x.skus = x.skus.filter((k) => !seedSkus.has(k));
+      for (const x of db.suppliers) {
+        x.skus = x.skus.filter((k) => !seedSkus.has(k));
+        if (x.prices) x.prices = x.prices.filter((p) => !seedSkus.has(p.sku));
+        if (x.lastPrices) x.lastPrices = x.lastPrices.filter((p) => !seedSkus.has(p.sku) && !byKey.purchaseOrders!.has(p.poId));
+      }
     }
     if (db.purchaseOrders) db.purchaseOrders = db.purchaseOrders.filter((po) => !seedId("purchaseOrders")(po));
     if (db.stocktakes) db.stocktakes = db.stocktakes.filter((st) => !seedId("stocktakes")(st));
