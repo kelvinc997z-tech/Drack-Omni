@@ -157,6 +157,30 @@ Email unik di seluruh tenant (login hanya dengan email). Tenant id acak `b` + 16
 
 **Belum ada / risiko:** satu toko marketplace belum dicegah terhubung ke dua tenant (bagian 3.6), reset password tidak mencabut sesi lain yang masih aktif (JWT 7 hari, tanpa daftar cabut), belum ada hapus/ekspor akun bisnis, dan semua akun ada di satu dokumen `users` (cukup untuk ribuan akun; setelah itu pindahkan ke tabel `users` per baris).
 
+### 1.8 Pembaruan 22 November 2026: pembelian, harga pemasok, dan hutang pemasok
+
+Semua data baru adalah field **opsional** di dokumen tenant (`Supplier.prices`, `lastPrices`, profil, `PurchaseOrder.payments`, `sentAt`, `termsDays`, `Settings.payableBasis`), dibaca dengan nilai bawaan, jadi dokumen lama tetap jalan tanpa migrasi. Semua baca/tulis lewat `readDB()`/`writeDB()` di konteks tenant (bagian 1.7).
+
+**Modul**
+
+| File | Isi |
+| --- | --- |
+| `lib/inventory/supplier-prices.ts` (murni) | daftar harga, harga terakhir, `suggestedCost`, `priceComparison`, `supplierStats` |
+| `lib/inventory/payables.ts` (murni) | hutang per PO, ringkasan, validasi pembayaran, arus kas, CSV |
+| `lib/inventory/supplier-profile.ts` (murni) | validasi telepon Indonesia, WhatsApp (harus HP), NPWP 15/16 digit, email |
+| `lib/inventory/po-send.ts` (murni) | teks PO, tautan `wa.me` dan `mailto:` |
+| `lib/inventory/purchasing.ts` | mutasi: profil, daftar harga, PO, kirim, terima (memperbarui harga terakhir), pembayaran |
+
+**Harga beli otomatis.** Baris PO baru (tambah baris, saran restock, "isi ulang harga") mengambil harga dari: daftar harga pemasok → harga terakhir yang diterima dari pemasok itu (disimpan saat terima barang; data lama dihitung dari riwayat penerimaan) → HPP produk. Perbandingan harga per SKU memakai urutan yang sama per pemasok dan menandai yang termurah (halaman Saran restock, detail produk untuk peran yang boleh membuka Pembelian, detail pemasok). Saran restock tetap memakai pemasok utama, tapi menampilkan alternatif yang lebih murah.
+
+**Kirim PO.** Halaman cetak `/purchasing/[id]/print` (A4, hitam di atas putih, "Unduh PDF" = dialog cetak browser). Tombol WhatsApp dan email membuka `wa.me`/`mailto:` di perangkat pengguna dengan teks terisi; server tidak mengirim email. Memakai salah satunya, atau mencentang "sudah saya kirim" saat memesan, mengisi `sentAt`.
+
+**Dasar hutang (keputusan).** Bawaan: hutang PO = **nilai barang yang sudah diterima** (qty diterima × harga beli), karena faktur pemasok mengikuti kiriman dan barang yang belum datang belum jadi kewajiban; pembayaran sebelum barang datang tercatat sebagai DP. Owner/Admin bisa memilih "nilai PO saat dipesan" di halaman Hutang pemasok. Jatuh tempo = tanggal penerimaan pertama (atau tanggal PO untuk dasar nilai dipesan) + termin pemasok, termin dibekukan di PO saat dipesan. Total bayar tidak boleh melebihi nilai PO (nilai diterima bila PO sudah ditutup) kecuali dikonfirmasi; PO batal yang sudah dibayar berstatus "Perlu refund" sampai refund dari pemasok dicatat.
+
+**Keuangan (keputusan).** Pembayaran ke pemasok adalah **arus kas keluar, bukan biaya**. Laba rugi sudah membebankan HPP saat barang terjual, jadi pembayaran pemasok tidak masuk laba rugi (agar barang yang sama tidak dihitung dua kali). Halaman Laba rugi menampilkan kartu "Arus kas ke pemasok" terpisah untuk periode yang sama; halaman Hutang pemasok menampilkan pembayaran terakhir.
+
+**Akses.** Halaman `/finance/payables` dan CSV-nya butuh `finance.view`; catat/hapus pembayaran dan ganti dasar hutang butuh `finance.manage` (Owner/Admin). Gudang tetap bisa mengelola PO dan profil pemasok, tapi tidak melihat bagian pembayaran, hutang, atau rekening, dan field rekening dari form diabaikan untuk perannya. Antrian kerja Dashboard menampilkan "Hutang pemasok jatuh tempo" hanya untuk peran keuangan dan hanya bila ada.
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
