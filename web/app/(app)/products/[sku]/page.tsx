@@ -5,12 +5,16 @@ import { copyListingAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { EditBundleForm } from "@/components/inventory/catalog-forms";
 import { ProductForm } from "@/components/product-form";
+import { PriceCompareTable } from "@/components/inventory/price-compare";
 import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductCell, ProductThumb, Stat, StatRow } from "@/components/ui";
+import { getAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
 import { bundleStock } from "@/lib/inventory/bundles";
 import { list } from "@/lib/inventory/store";
+import { priceComparison } from "@/lib/inventory/supplier-prices";
 
 export default async function ProductDetail({ params }: { params: Promise<{ sku: string }> }) {
   const { sku } = await params;
@@ -25,6 +29,9 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
   const group = p.groupId ? list(db, "variantGroups").find((g) => g.id === p.groupId) : undefined;
   const siblings = group ? db.products.filter((x) => x.groupId === group.id) : [];
   const usedIn = db.products.filter((b) => b.bundle?.some((c) => c.sku === p.sku));
+  // Supplier prices are purchasing data: shown to roles that can open Purchasing.
+  const access = await getAccess();
+  const offers = !bundle && can(access?.role, "inventory.adjust") ? priceComparison(db, p.sku) : [];
 
   return (
     <>
@@ -48,6 +55,12 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
       </StatRow>
 
       <Card title="Data produk" className="mt-4"><ProductForm product={p} /></Card>
+
+      {offers.length > 0 && (
+        <Card title="Harga dari pemasok" description={`Termurah ditandai. HPP saat ini ${rupiah(p.cost)}.`} actions={<CardLink href="/purchasing/restock?all=1">Saran restock</CardLink>} className="mt-4">
+          <PriceCompareTable offers={offers} hpp={p.cost} />
+        </Card>
+      )}
 
       {bundle && (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">

@@ -1,17 +1,30 @@
-import { Ban, PackagePlus, Plus, Save, Send } from "lucide-react";
+import { Ban, PackagePlus, Save, Send } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addPoLineAction, poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventory-actions";
+import { poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PoStatusBadge } from "@/components/inventory/badges";
+import { PoLineForm } from "@/components/inventory/po-line-form";
+import { PoPayments } from "@/components/inventory/po-payments";
+import { PoSendButtons } from "@/components/inventory/po-send-buttons";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
+import { businessNameOf } from "@/lib/auth/tenants";
 import { getDB } from "@/lib/data";
 import { dateOnly, dateTime, number, rupiah } from "@/lib/format";
+import { poPayable } from "@/lib/inventory/payables";
+import { mailtoLink, poMessage, poSubject, waLink } from "@/lib/inventory/po-send";
 import { poTotal, remainingOf } from "@/lib/inventory/purchasing";
 import { list } from "@/lib/inventory/store";
+import { PRICE_SOURCE_LABEL, suggestedCost } from "@/lib/inventory/supplier-prices";
+import { EMAIL_RE, termsLabel, waNumberOf } from "@/lib/inventory/supplier-profile";
+
+const VIA_LABEL = { whatsapp: "WhatsApp", email: "email", manual: "ditandai manual" } as const;
 
 export default async function PurchaseOrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const { role, tenantId } = await requireAccess("inventory.adjust");
   const db = await getDB();
   const po = list(db, "purchaseOrders").find((p) => p.id === id);
   if (!po) notFound();
@@ -26,16 +39,38 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
   const ordered = [...physical.filter((p) => preferred.has(p.sku)), ...physical.filter((p) => !preferred.has(p.sku))];
   const totalQty = po.lines.reduce((a, l) => a + l.qty, 0);
   const received = po.lines.reduce((a, l) => a + l.receivedQty, 0);
+  const business = businessNameOf(tenantId) || db.settings.businessName || "Toko kami";
+  const message = poMessage(db, po, supplier, business);
+  const wa = supplier && waNumberOf(supplier);
+  const email = supplier?.email && EMAIL_RE.test(supplier.email) ? supplier.email : null;
+  const finance = can(role, "finance.view");
+  const payable = finance && po.status !== "draft" ? poPayable(db, po) : null;
+  const lineOptions = ordered.map((p) => {
+    const c = suggestedCost(db, po.supplierId, p.sku);
+    return { sku: p.sku, name: p.name, unitCost: c.unitCost, sourceLabel: PRICE_SOURCE_LABEL[c.source], minQty: supplier?.prices?.find((x) => x.sku === p.sku)?.minQty };
+  });
 
   return (
     <>
       <PageHeader
         title={<span className="font-mono">{po.number}</span>}
-        subtitle={<span className="inline-flex flex-wrap items-center gap-2"><PoStatusBadge status={po.status} />{supplier?.name ?? "Pemasok dihapus"} · ke {whName(po.warehouseId)}</span>}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <PoStatusBadge status={po.status} />
+            {supplier ? <Link href={`/purchasing/suppliers/${supplier.id}`} className="text-primary hover:underline">{supplier.name}</Link> : "Pemasok dihapus"} · ke {whName(po.warehouseId)}
+            {po.sentAt && <span className="tag bg-info-soft text-info">Dikirim ke pemasok {dateTime(po.sentAt)}{po.sentVia ? ` (${VIA_LABEL[po.sentVia]})` : ""}</span>}
+          </span>
+        }
         back={{ href: "/purchasing", label: "Semua PO" }}
         actions={
           <ActionForm action={poStatusAction} className="flex flex-wrap gap-2" confirm={draft ? undefined : po.status === "partial" ? "Tutup PO ini? Sisa barang tidak akan ditunggu lagi." : "Batalkan PO ini?"}>
             <input type="hidden" name="id" value={po.id} />
+            {draft && (
+              <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-9">
+                <input type="checkbox" name="sent" value="1" className="size-4 accent-primary" />
+                Sudah saya kirim ke pemasok
+              </label>
+            )}
             {draft && <SubmitButton name="op" value="place" icon={<Send aria-hidden className="size-4" />}>Pesan ke pemasok</SubmitButton>}
             {(draft || po.status === "ordered") && <SubmitButton name="op" value="cancel" className="btn-ghost" icon={<Ban aria-hidden className="size-4" />}>Batalkan PO</SubmitButton>}
             {po.status === "partial" && <SubmitButton name="op" value="cancel" className="btn" icon={<Ban aria-hidden className="size-4" />}>Tutup PO</SubmitButton>}
@@ -46,8 +81,30 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         <Stat label="Total PO" value={rupiah(poTotal(po))} />
         <Stat label="Unit diterima" value={`${number(received)} / ${number(totalQty)}`} tone={po.status === "received" ? "good" : "default"} />
         <Stat label="Dipesan" value={po.orderedAt ? dateOnly(po.orderedAt) : "Belum"} />
-        <Stat label="Perkiraan tiba" value={po.expectedAt ? dateOnly(po.expectedAt) : "-"} hint={supplier ? `Lead time ${supplier.leadTimeDays} hari` : undefined} />
+        <Stat label="Perkiraan tiba" value={po.expectedAt ? dateOnly(po.expectedAt) : "-"} hint={supplier ? `Lead time ${supplier.leadTimeDays} hari · ${termsLabel(po.termsDays ?? supplier.paymentTermsDays)}` : undefined} />
       </StatRow>
+
+      {po.status !== "cancelled" && po.lines.length > 0 && (
+        <Card
+          title="Kirim ke pemasok"
+          description={draft ? "Pratinjau. Harga dan jumlah mengikuti draft yang tersimpan." : po.sentAt ? `Sudah dikirim ${dateTime(po.sentAt)}. Kirim ulang bila ada perubahan.` : "Belum ditandai terkirim. WhatsApp dan email terbuka di perangkat Anda dengan pesan terisi."}
+          className="mt-4"
+          actions={
+            <PoSendButtons
+              poId={po.id}
+              printHref={`/purchasing/${po.id}/print`}
+              supplierHref={supplier ? `/purchasing/suppliers/${supplier.id}` : "/purchasing/suppliers"}
+              wa={wa ? waLink(wa, message) : null}
+              mail={email ? mailtoLink(email, poSubject(po, business), message) : null}
+            />
+          }
+        >
+          <details className="group px-5 py-3 md:px-6">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary md:min-h-8">Lihat isi pesan</summary>
+            <pre className="mt-2 overflow-x-auto rounded-md soft-inset p-3 font-sans text-sm whitespace-pre-wrap">{message}</pre>
+          </details>
+        </Card>
+      )}
 
       {draft ? (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
@@ -59,16 +116,34 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
               ) : (
                 <div className="overflow-x-auto">
                   <table className="table">
-                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli / unit</th><th className="num">Subtotal</th></tr></thead>
+                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli / unit</th><th className="num">Subtotal</th><th>Daftar harga</th></tr></thead>
                     <tbody>
-                      {po.lines.map((l) => (
-                        <tr key={l.sku}>
-                          <td className="min-w-52"><ProductCell name={product(l.sku)?.name ?? l.sku} sku={l.sku} /></td>
-                          <td className="num"><label className="sr-only" htmlFor={`q-${l.sku}`}>Jumlah {l.sku}</label><input id={`q-${l.sku}`} name={`qty:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.qty} className="input w-24 text-right tabular-nums" /></td>
-                          <td className="num"><label className="sr-only" htmlFor={`c-${l.sku}`}>Harga beli {l.sku}</label><input id={`c-${l.sku}`} name={`cost:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.unitCost} className="input w-32 text-right tabular-nums" /></td>
-                          <td className="num">{rupiah(l.qty * l.unitCost)}</td>
-                        </tr>
-                      ))}
+                      {po.lines.map((l) => {
+                        const listed = supplier?.prices?.find((x) => x.sku === l.sku);
+                        const below = listed?.minQty && l.qty < listed.minQty;
+                        return (
+                          <tr key={l.sku}>
+                            <td className="min-w-52"><ProductCell name={product(l.sku)?.name ?? l.sku} sku={l.sku} /></td>
+                            <td className="num">
+                              <label className="sr-only" htmlFor={`q-${l.sku}`}>Jumlah {l.sku}</label>
+                              <input id={`q-${l.sku}`} name={`qty:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.qty} className="input w-24 text-right tabular-nums" />
+                              {below ? <div className="mt-1 text-xs text-warning">Min. order {number(listed.minQty!)}</div> : null}
+                            </td>
+                            <td className="num"><label className="sr-only" htmlFor={`c-${l.sku}`}>Harga beli {l.sku}</label><input id={`c-${l.sku}`} name={`cost:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.unitCost} className="input w-32 text-right tabular-nums" /></td>
+                            <td className="num">{rupiah(l.qty * l.unitCost)}</td>
+                            <td className="min-w-40 text-xs">
+                              {listed && listed.unitCost === l.unitCost ? (
+                                <span className="text-muted">Sesuai daftar harga</span>
+                              ) : (
+                                <label className="flex min-h-11 items-center gap-2 md:min-h-8">
+                                  <input type="checkbox" name="savePrice" value={l.sku} className="size-4 accent-primary" />
+                                  {listed ? `Ganti ${rupiah(listed.unitCost)}` : "Simpan ke daftar harga"}
+                                </label>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -86,32 +161,18 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
                   <label htmlFor="d-note" className="label">Catatan</label>
                   <input id="d-note" name="note" defaultValue={po.note} className="input w-full" />
                 </div>
-                <div className="flex justify-end sm:col-span-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-3">
+                  <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
+                    <input type="checkbox" name="reprice" value="1" className="size-4 accent-primary" />
+                    Isi ulang harga dari daftar harga pemasok
+                  </label>
                   <SubmitButton className="btn" icon={<Save aria-hidden className="size-4" />}>Simpan draft</SubmitButton>
                 </div>
               </div>
             </ActionForm>
           </Card>
           <Card title="Tambah barang" description={supplier?.skus.length ? `SKU langganan ${supplier.name} tampil paling atas.` : undefined}>
-            <ActionForm action={addPoLineAction} inlineError className="space-y-3 p-4 md:p-5">
-              <input type="hidden" name="id" value={po.id} />
-              <div>
-                <label htmlFor="l-sku" className="label">Produk</label>
-                <select id="l-sku" name="sku" className="input w-full">{ordered.map((p) => <option key={p.sku} value={p.sku}>{p.sku}: {p.name}</option>)}</select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="l-qty" className="label">Jumlah</label>
-                  <input id="l-qty" name="qty" type="number" inputMode="numeric" min={1} required className="input w-full" />
-                </div>
-                <div>
-                  <label htmlFor="l-cost" className="label">Harga beli</label>
-                  <input id="l-cost" name="unitCost" type="number" inputMode="numeric" min={0} className="input w-full" placeholder="HPP saat ini" />
-                </div>
-              </div>
-              <p className="hint">Harga beli kosong memakai HPP produk saat ini.</p>
-              <SubmitButton className="btn w-full" icon={<Plus aria-hidden className="size-4" />}>Tambah ke PO</SubmitButton>
-            </ActionForm>
+            <PoLineForm poId={po.id} options={lineOptions} supplierName={supplier?.name ?? "pemasok"} />
           </Card>
         </div>
       ) : (
@@ -166,6 +227,8 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         </Card>
       )}
 
+      {payable && <PoPayments payable={payable} canManage={can(role, "finance.manage")} />}
+
       <Card title="Riwayat penerimaan" className="mt-4">
         {po.receipts.length === 0 ? (
           <Empty title="Belum ada barang diterima">{receivable ? "Catat kedatangan barang lewat formulir di atas." : draft ? "Pesan PO ke pemasok, lalu terima barangnya di sini." : "PO ini ditutup tanpa penerimaan."}</Empty>
@@ -189,7 +252,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         )}
       </Card>
       {po.note && <p className="mt-4 text-sm text-muted">Catatan PO: {po.note}</p>}
-      {supplier && <p className="mt-2 text-sm text-muted">Kontak pemasok: {[supplier.contact, supplier.phone, supplier.email].filter(Boolean).join(" · ") || "-"} · <Link href="/purchasing/suppliers" className="text-primary hover:underline">Kelola pemasok</Link></p>}
+      {supplier && <p className="mt-2 text-sm text-muted">Kontak pemasok: {[supplier.contact, supplier.phone, supplier.email].filter(Boolean).join(" · ") || "-"} · <Link href={`/purchasing/suppliers/${supplier.id}`} className="text-primary hover:underline">Profil pemasok</Link></p>}
     </>
   );
 }

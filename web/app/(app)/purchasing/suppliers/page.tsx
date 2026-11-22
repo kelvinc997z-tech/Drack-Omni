@@ -1,105 +1,77 @@
-import { Plus, Save, Truck } from "lucide-react";
-import { saveSupplierAction } from "@/app/inventory-actions";
-import { ActionForm, SubmitButton } from "@/components/action-form";
+import { ChevronRight, Truck } from "lucide-react";
+import Link from "next/link";
+import { SupplierForm } from "@/components/inventory/supplier-form";
 import { Card, Empty, PageHeader } from "@/components/ui";
+import { requireAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
-import { number } from "@/lib/format";
+import { dayKey, number, rupiah } from "@/lib/format";
+import { supplierPayable } from "@/lib/inventory/payables";
 import { list } from "@/lib/inventory/store";
-import type { Product, Supplier } from "@/lib/types";
+import { supplierStats } from "@/lib/inventory/supplier-prices";
+import { termsLabel } from "@/lib/inventory/supplier-profile";
 
-function SupplierForm({ supplier, products }: { supplier?: Supplier; products: Product[] }) {
-  const k = supplier?.id ?? "new";
-  const id = (f: string) => `${k}-${f}`;
-  return (
-    <ActionForm action={saveSupplierAction} inlineError className="grid gap-3 p-4 sm:grid-cols-2 md:p-5">
-      {supplier && <input type="hidden" name="id" value={supplier.id} />}
-      <div className="sm:col-span-2">
-        <label htmlFor={id("name")} className="label">Nama pemasok</label>
-        <input id={id("name")} name="name" required defaultValue={supplier?.name} className="input w-full" />
-      </div>
-      <div>
-        <label htmlFor={id("contact")} className="label">Nama kontak</label>
-        <input id={id("contact")} name="contact" defaultValue={supplier?.contact} className="input w-full" />
-      </div>
-      <div>
-        <label htmlFor={id("phone")} className="label">Telepon / WhatsApp</label>
-        <input id={id("phone")} name="phone" type="tel" defaultValue={supplier?.phone} className="input w-full" />
-      </div>
-      <div>
-        <label htmlFor={id("email")} className="label">Email</label>
-        <input id={id("email")} name="email" type="email" defaultValue={supplier?.email} className="input w-full" />
-      </div>
-      <div>
-        <label htmlFor={id("lead")} className="label">Lead time (hari)</label>
-        <input id={id("lead")} name="leadTimeDays" type="number" inputMode="numeric" min={0} max={365} required defaultValue={supplier?.leadTimeDays ?? 7} className="input w-full" />
-        <p className="hint">Dari PO dikirim sampai barang tiba. Dipakai untuk saran restock.</p>
-      </div>
-      <div className="sm:col-span-2">
-        <label htmlFor={id("note")} className="label">Catatan</label>
-        <input id={id("note")} name="note" defaultValue={supplier?.note} className="input w-full" placeholder="Minimal order, termin bayar" />
-      </div>
-      <fieldset className="sm:col-span-2">
-        <legend className="label">SKU yang dipasok</legend>
-        <p className="hint mb-2">Pemasok utama untuk SKU ini di saran restock.</p>
-        <div className="grid max-h-56 gap-x-4 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-2">
-          {products.map((p) => (
-            <label key={p.sku} className="flex min-h-11 items-center gap-2 rounded-sm px-1 text-sm hover:bg-surface-2 md:min-h-8">
-              <input type="checkbox" name="skus" value={p.sku} defaultChecked={supplier?.skus.includes(p.sku)} className="size-4 accent-primary" />
-              <span className="min-w-0 truncate"><span className="code">{p.sku}</span> <span className="text-muted">{p.name}</span></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="flex justify-end sm:col-span-2">
-        <SubmitButton className={supplier ? "btn" : "btn-primary"} icon={supplier ? <Save aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}>{supplier ? "Simpan pemasok" : "Tambah pemasok"}</SubmitButton>
-      </div>
-    </ActionForm>
-  );
-}
+const pct = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDigits: 0 });
 
 export default async function SuppliersPage() {
+  const { role } = await requireAccess("inventory.adjust");
   const db = await getDB();
+  const finance = can(role, "finance.view");
   const suppliers = list(db, "suppliers");
-  const pos = list(db, "purchaseOrders");
   const products = db.products.filter((p) => !p.bundle?.length);
+  const now = new Date();
+  const rows = suppliers.map((s) => ({ s, st: supplierStats(db, s.id, now), pay: finance ? supplierPayable(db, s.id, now) : null }));
 
   return (
     <>
-      <PageHeader title="Pemasok" subtitle="Data kontak, lead time, dan SKU yang dipasok tiap pemasok." />
+      <PageHeader title="Pemasok" subtitle="Kontak, termin bayar, belanja dan ketepatan kirim tiap pemasok. Buka pemasok untuk daftar harga dan riwayat PO." />
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-        <Card title={`${number(suppliers.length)} pemasok`} className="xl:col-span-2">
+        <Card title={`${number(suppliers.length)} pemasok`} className="min-w-0 xl:col-span-2">
           {suppliers.length === 0 ? (
             <Empty icon={<Truck aria-hidden />} title="Belum ada pemasok">Tambahkan pemasok lewat formulir di samping.</Empty>
           ) : (
-            <ul className="divide-y divide-border">
-              {suppliers.map((s) => {
-                const open = pos.filter((p) => p.supplierId === s.id && (p.status === "ordered" || p.status === "partial")).length;
-                return (
-                  <li key={s.id}>
-                    <details className="group">
-                      <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-2 md:px-5 [&::-webkit-details-marker]:hidden">
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium">{s.name}</span>
-                          <span className="block text-xs text-muted">{[s.contact, s.phone].filter(Boolean).join(" · ") || "Kontak belum diisi"}</span>
-                        </span>
-                        <span className="text-xs text-muted">Lead time <span className="font-semibold text-fg">{s.leadTimeDays} hari</span></span>
-                        <span className="text-xs text-muted">{number(s.skus.length)} SKU</span>
-                        <span className="text-xs text-muted">{number(open)} PO berjalan</span>
-                        <span className="text-xs font-medium text-primary group-open:hidden">Ubah</span>
-                        <span className="hidden text-xs font-medium text-primary group-open:inline">Tutup</span>
-                      </summary>
-                      <div className="border-t border-border bg-surface-2/40">
-                        <SupplierForm supplier={s} products={products} />
-                      </div>
-                    </details>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="table table-hover">
+                <thead>
+                  <tr>
+                    <th>Pemasok</th>
+                    <th>Termin</th>
+                    <th className="num">PO</th>
+                    <th className="num">Belanja {dayKey(now).slice(0, 4)} (Rp)</th>
+                    <th className="num">Tepat waktu</th>
+                    {finance && <th className="num">Hutang (Rp)</th>}
+                    <th><span className="sr-only">Buka</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ s, st, pay }) => (
+                    <tr key={s.id}>
+                      <td className="min-w-48">
+                        <Link href={`/purchasing/suppliers/${s.id}`} className="font-medium text-primary hover:underline">{s.name}</Link>
+                        <div className="text-xs text-muted">{[s.city, s.contact, s.phone].filter(Boolean).join(" · ") || "Kontak belum diisi"}</div>
+                      </td>
+                      <td className="text-xs whitespace-nowrap">{termsLabel(s.paymentTermsDays)}<div className="text-muted">Lead time {s.leadTimeDays} hr</div></td>
+                      <td className="num">{number(st.poCount)}{st.openCount ? <div className="text-xs text-muted">{number(st.openCount)} berjalan</div> : null}</td>
+                      <td className="num">{number(st.spendYear)}</td>
+                      <td className={`num ${st.onTimeRate !== null && st.onTimeRate < 0.8 ? "font-semibold text-warning" : ""}`}>{st.onTimeRate === null ? "-" : pct.format(st.onTimeRate)}</td>
+                      {finance && (
+                        <td className={`num ${pay!.overdue ? "font-semibold text-danger" : ""}`}>
+                          {number(pay!.outstanding)}
+                          {pay!.overdue ? <div className="text-xs">{rupiah(pay!.overdue)} lewat tempo</div> : null}
+                        </td>
+                      )}
+                      <td className="w-10">
+                        <Link href={`/purchasing/suppliers/${s.id}`} aria-label={`Buka ${s.name}`} className="btn-icon btn-ghost"><ChevronRight aria-hidden className="size-4" /></Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
         <Card title="Tambah pemasok">
-          <SupplierForm products={products} />
+          <SupplierForm products={products} showBank={can(role, "finance.manage")} />
         </Card>
       </div>
     </>

@@ -1,12 +1,14 @@
-import { ClipboardPlus, PackageCheck } from "lucide-react";
+import { ClipboardPlus, PackageCheck, Scale } from "lucide-react";
 import Link from "next/link";
 import { poFromSuggestionsAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
+import { PriceCompareTable } from "@/components/inventory/price-compare";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { number, rupiah } from "@/lib/format";
 import { DEFAULT_LEAD_TIME, restockPlan, RESTOCK_DEFAULTS } from "@/lib/inventory/restock";
 import { list } from "@/lib/inventory/store";
+import { PRICE_SOURCE_LABEL, priceComparison } from "@/lib/inventory/supplier-prices";
 
 const clamp = (v: string | undefined, def: number, max: number) => {
   const n = Number(v);
@@ -24,8 +26,9 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
   const plan = restockPlan(db, { coverDays, safetyDays });
   const todo = plan.filter((r) => r.suggestQty > 0);
   const rows = showAll ? plan : todo;
-  const cost = (sku: string) => db.products.find((p) => p.sku === sku)?.cost ?? 0;
-  const value = todo.reduce((a, r) => a + r.suggestQty * cost(r.sku), 0);
+  const value = todo.reduce((a, r) => a + r.suggestQty * r.unitCost, 0);
+  const cheaper = todo.filter((r) => r.cheapest).length;
+  const compared = rows.map((r) => ({ r, offers: priceComparison(db, r.sku) })).filter((x) => x.offers.length > 1);
   const noSupplier = todo.filter((r) => !r.supplierId).length;
   const qs = (o: Record<string, string | number>) => `/purchasing/restock?${new URLSearchParams(Object.entries({ cover: coverDays, safety: safetyDays, ...(showAll ? { all: 1 } : {}), ...o }).map(([k, v]) => [k, String(v)]))}`;
 
@@ -35,7 +38,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
       <StatRow>
         <Stat label="SKU perlu dipesan" value={number(todo.length)} tone={todo.length ? "warn" : "good"} />
         <Stat label="Total unit disarankan" value={number(todo.reduce((a, r) => a + r.suggestQty, 0))} />
-        <Stat label="Perkiraan biaya (HPP)" value={rupiah(value)} />
+        <Stat label="Perkiraan biaya" value={rupiah(value)} hint={cheaper ? `${number(cheaper)} SKU ada pemasok lebih murah` : "Harga pemasok utama"} />
         <Stat label="Tanpa pemasok" value={number(noSupplier)} tone={noSupplier ? "warn" : "default"} hint={noSupplier ? "Pilih pemasok di tabel" : undefined} />
       </StatRow>
 
@@ -77,6 +80,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
                     <th className="num">Dalam perjalanan</th>
                     <th className="num">Habis dalam</th>
                     <th>Pemasok</th>
+                    <th className="num">Harga (Rp)</th>
                     <th className="num">Pesan</th>
                   </tr>
                 </thead>
@@ -103,6 +107,15 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
                         </select>
                         <span className="text-[12px] text-muted">Lead time {r.leadTimeDays} hr{r.supplierId ? "" : ` (bawaan ${DEFAULT_LEAD_TIME})`}</span>
                       </td>
+                      <td className="num min-w-36">
+                        {number(r.unitCost)}
+                        <div className="text-[12px] text-muted">{PRICE_SOURCE_LABEL[r.priceSource]}</div>
+                        {r.cheapest && (
+                          <div className="text-[12px] font-semibold text-success">
+                            Termurah: {r.cheapest.name}, {number(r.cheapest.unitCost)}
+                          </div>
+                        )}
+                      </td>
                       <td className="num">
                         <label className="sr-only" htmlFor={`qty-${r.sku}`}>Jumlah pesan {r.sku}</label>
                         <input id={`qty-${r.sku}`} name={`qty:${r.sku}`} type="number" inputMode="numeric" min={0} defaultValue={r.suggestQty} className="input w-24 text-right tabular-nums" />
@@ -119,8 +132,23 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
               </div>
               <SubmitButton icon={<ClipboardPlus aria-hidden className="size-4" />}>Buat PO draft dari yang dipilih</SubmitButton>
             </div>
-            <p className="px-4 pb-4 text-xs text-muted md:px-5">Satu PO draft dibuat per pemasok dengan harga beli = HPP saat ini. Periksa dan pesan dari halaman PO.</p>
+            <p className="px-4 pb-4 text-xs text-muted md:px-5">Satu PO draft dibuat per pemasok. Harga beli diisi dari daftar harga pemasok yang dipilih, lalu harga terakhir darinya, lalu HPP. Periksa dan pesan dari halaman PO.</p>
           </ActionForm>
+        )}
+      </Card>
+
+      <Card icon={<Scale />} className="mt-4" title="Perbandingan harga pemasok" description="SKU di daftar atas yang punya harga dari lebih dari satu pemasok. Termurah ditandai; ganti pemasok di tabel atas bila perlu.">
+        {compared.length === 0 ? (
+          <Empty title="Belum ada pembanding">Isi daftar harga di halaman pemasok agar harga antar pemasok bisa dibandingkan.</Empty>
+        ) : (
+          <div className="divide-y divide-border">
+            {compared.map(({ r, offers }) => (
+              <section key={r.sku} aria-label={`Harga ${r.sku}`}>
+                <h3 className="px-5 pt-4 text-sm font-semibold md:px-6"><span className="code">{r.sku}</span> <span className="font-normal text-muted">{r.name}</span></h3>
+                <PriceCompareTable offers={offers} hpp={db.products.find((p) => p.sku === r.sku)?.cost} />
+              </section>
+            ))}
+          </div>
         )}
       </Card>
     </>
