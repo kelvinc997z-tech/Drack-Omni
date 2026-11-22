@@ -7,11 +7,13 @@ import { RevenueChart } from "@/components/revenue-chart";
 import { CardLink, ChannelBadge, Empty, PageHeader, ProductCell, Section, Stat } from "@/components/ui";
 import { channelOf, dailyByChannel, ordersInRange, summarize, topProducts } from "@/lib/analytics";
 import { getAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { businessNameOf } from "@/lib/auth/tenants";
 import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { dayKey, number, rupiah } from "@/lib/format";
 import type { OrderChannel } from "@/lib/fulfilment/common";
+import { payablesSummary } from "@/lib/inventory/payables";
 
 const CHANNEL_BAR: Record<OrderChannel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia", manual: "bg-ch-manual" };
 const AS_OF = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
@@ -79,6 +81,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { href: "/listings?filter=unmapped", label: "Listing belum di-mapping", note: "Stok listing ini tidak ikut sinkron", n: unmapped, tone: "text-danger" },
     { href: "/inventory", label: "Stok menipis", note: `SKU dengan stok tersedia ${threshold} atau kurang`, n: lowStock.length, tone: "text-warning" },
   ];
+  // Overdue supplier payables: finance roles only, and only when there is something overdue.
+  if (can(access?.role, "finance.view")) {
+    const pay = payablesSummary(db, now);
+    if (pay.overdueCount) queue.push({ href: "/finance/payables", label: "Hutang pemasok jatuh tempo", note: `${rupiah(pay.overdue)} lewat jatuh tempo`, n: pay.overdueCount, tone: "text-danger" });
+  }
 
   return (
     <>

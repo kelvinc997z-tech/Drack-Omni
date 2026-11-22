@@ -1,8 +1,10 @@
 import { ChartColumn, Coins, Download, Landmark, ReceiptText, Store, Wallet } from "lucide-react";
+import Link from "next/link";
 import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { buildPnl, type PnlLine } from "@/lib/finance/pnl";
+import { supplierCashOut } from "@/lib/inventory/payables";
 import { number, rupiah } from "@/lib/format";
 import { parseRange } from "@/lib/reports";
 import { monthLabel } from "../ui";
@@ -29,6 +31,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
   const p = buildPnl(db, from, to);
   const t = p.total;
   const margin = t.revenue ? Math.round((t.net / t.revenue) * 1000) / 10 : 0;
+  const cashOut = supplierCashOut(db, fromKey, toKey);
   const units = p.perUnit.filter((u) => u.kind === "store" || LINES.some((l) => u[l.key] !== 0));
 
   return (
@@ -122,6 +125,13 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
             </tbody>
           </table>
         </div>
+      </Card>
+      <Card title="Arus kas ke pemasok" description="Di luar laba rugi: pembelian barang masuk laba rugi sebagai HPP saat barangnya terjual, jadi pembayaran ke pemasok tidak dihitung lagi sebagai biaya." className="mt-4" actions={<Link href="/finance/payables" className="btn-ghost btn-sm">Hutang pemasok</Link>}>
+        <dl className="grid grid-cols-1 gap-3 px-5 py-4 text-sm sm:grid-cols-3 md:px-6">
+          <div><dt className="eyebrow">Dibayar ke pemasok</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.paid)}</dd></div>
+          <div><dt className="eyebrow">Refund dari pemasok</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.refunded)}</dd></div>
+          <div><dt className="eyebrow">Kas keluar bersih</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.net)}</dd><dd className="text-xs text-muted">{number(cashOut.count)} transaksi di periode ini</dd></div>
+        </dl>
       </Card>
       <p className="mt-3 text-xs text-muted">
         Biaya marketplace memakai rincian pencairan bila sudah ada, selain itu estimasi biaya platform pesanan. Refund dihitung dari retur yang selesai; barang retur layak jual kembali ke stok sehingga HPP-nya dikurangkan.
