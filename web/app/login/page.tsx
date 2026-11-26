@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FormAlert } from "@/components/action-form";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { demoLoginEnabled, DEMO_USER, loginSetupProblem } from "@/lib/auth/users";
 import { loadSnapshot } from "@/lib/store/snapshot";
@@ -19,13 +20,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       subtitle="Gunakan akun Drack Omni Anda, atau akun yang dibuat oleh Owner toko Anda."
     >
       {reason === "nonaktif" && (
-        <p role="alert" className="mt-4 rounded-md bg-danger-soft p-3 text-sm text-danger">Akun Anda dinonaktifkan oleh Owner toko. Hubungi Owner untuk mengaktifkan kembali.</p>
+        <FormAlert className="mt-4">Akun Anda dinonaktifkan oleh Owner toko. Hubungi Owner untuk mengaktifkan kembali.</FormAlert>
       )}
       {reset === "1" && (
-        <p role="status" className="mt-4 rounded-md bg-success-soft p-3 text-sm text-success">Password sudah diganti. Silakan masuk dengan password baru.</p>
+        <FormAlert tone="success" className="mt-4">Password sudah diganti. Silakan masuk dengan password baru.</FormAlert>
       )}
       {setupProblem && (
-        <p role="alert" className="mt-4 rounded-md bg-warning-soft p-3 text-sm text-warning">{setupProblem}</p>
+        <FormAlert tone="warning" className="mt-4">{setupProblem}</FormAlert>
       )}
       <LoginForm next={next ?? "/dashboard"} />
       <p className="mt-4 border-t border-border pt-4 text-sm text-muted">

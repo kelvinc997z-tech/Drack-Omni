@@ -32,7 +32,7 @@ export function AuthShell({ title, subtitle, eyebrow, children, footer, tab }: {
 
       <div className="grid place-items-center px-4 py-12">
         <div className="w-full max-w-[440px]">
-          <Link href="/" className="mb-8 flex items-center gap-2.5 font-serif text-xl font-semibold tracking-tight lg:hidden">
+          <Link href="/" className="mb-6 flex min-h-11 w-fit items-center gap-2.5 font-serif text-xl font-semibold tracking-tight lg:hidden">
             <LogoMark size={36} />
             Drack Omni
           </Link>

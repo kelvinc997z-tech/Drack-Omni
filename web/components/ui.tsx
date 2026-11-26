@@ -120,7 +120,7 @@ export function Card({
   return (
     <section id={id} className={`card ${className}`}>
       {title && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-5 py-4 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-4 md:px-5">
           <div className="flex min-w-0 items-center gap-3">
             {icon && (
               <span aria-hidden className="chip size-9 [&>svg]:size-4">

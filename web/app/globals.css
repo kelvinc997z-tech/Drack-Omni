@@ -297,6 +297,13 @@
     border-color: var(--color-border);
     box-shadow: none;
   }
+  /* Empty state (Empty): padded like a card body; inside a padded tile it starts at the tile's text edge */
+  .empty {
+    @apply px-4 py-8 md:px-5;
+  }
+  .tile .empty {
+    @apply px-0 py-6 md:px-0;
+  }
   /* Phones: scrollable tables and charts inside a tile run to the tile's edges, so the cut-off column reads as scrollable */
   @media (max-width: 47.99rem) {
     .tile > .overflow-x-auto {

@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { FormAlert } from "@/components/action-form";
 import { completeRegistrationAction, requestCodeAction, resendCodeAction, resetPasswordAction, verifyCodeAction, type FlowState } from "@/app/signup-actions";
 
 type Purpose = "register" | "reset";
 
 function ErrorBox({ text }: { text?: string }) {
-  return text ? <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">{text}</p> : null;
+  return text ? <FormAlert>{text}</FormAlert> : null;
 }
 
 function Submit({ pending, children }: { pending: boolean; children: React.ReactNode }) {
@@ -78,7 +79,7 @@ export function CodeForm({ purpose, sentAt }: { purpose: Purpose; sentAt?: numbe
           />
           <p id="code-hint" className="hint">6 digit angka dari email kami. Periksa juga folder Spam atau Promosi.</p>
         </div>
-        {error && <p id="code-error" role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+        {error && <FormAlert id="code-error">{error}</FormAlert>}
         <Submit pending={pending}>Verifikasi</Submit>
       </form>
       <form action={resendAction} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm">
@@ -90,7 +91,7 @@ export function CodeForm({ purpose, sentAt }: { purpose: Purpose; sentAt?: numbe
           {resending ? "Mengirim…" : "Kirim ulang kode"}
         </button>
       </form>
-      {resend?.message && <p role="status" className="rounded-md bg-success-soft p-3 text-sm text-success">{resend.message}</p>}
+      {resend?.message && <FormAlert tone="success">{resend.message}</FormAlert>}
       <ErrorBox text={resend?.error} />
     </div>
   );

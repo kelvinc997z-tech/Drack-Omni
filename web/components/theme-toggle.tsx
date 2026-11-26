@@ -42,17 +42,15 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const pref = useSyncExternalStore(subscribe, read, () => "system" as Pref);
   const name = useId();
   return (
-    <fieldset className={`flex overflow-hidden rounded-md border border-border-strong ${className}`}>
+    <fieldset className={`seg grid w-full min-w-0 grid-cols-3 ${className}`}>
       <legend className="sr-only">Tema tampilan</legend>
       {OPTIONS.map(({ value, label, Icon }) => (
         <label
           key={value}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 px-2 text-xs font-medium transition-colors duration-150 not-first:border-l not-first:border-border has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring md:min-h-8 ${
-            pref === value ? "bg-primary font-semibold text-on-primary" : "text-neutral-strong hover:bg-surface-2 hover:text-fg"
-          }`}
+          className={`seg-item min-w-0 justify-center gap-1.5 px-2 text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring md:px-2 ${pref === value ? "soft-inset font-semibold text-primary hover:text-primary" : ""}`}
         >
           <input type="radio" name={name} value={value} checked={pref === value} onChange={() => apply(value)} className="sr-only" />
-          <Icon aria-hidden className="size-3.5" />
+          <Icon aria-hidden className="size-3.5 shrink-0" />
           {label}
         </label>
       ))}

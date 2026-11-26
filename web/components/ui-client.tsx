@@ -42,7 +42,7 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
  */
 export function Empty({ children, title, icon, action }: { children?: ReactNode; title?: string; icon?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="px-4 py-8 md:px-5">
+    <div className="empty">
       {title && (
         <p className="flex items-center gap-2 text-sm font-semibold text-fg">
           {icon && <span aria-hidden className="text-muted [&>svg]:size-4">{icon}</span>}

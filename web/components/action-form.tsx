@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useActionState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionResult } from "@/app/actions";
@@ -46,10 +46,7 @@ export function ActionForm({
     >
       {children}
       {inlineError && state && !state.ok && (
-        <p role="alert" className="col-span-full flex w-full basis-full items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {state.message}
-        </p>
+        <FormAlert className="col-span-full w-full basis-full">{state.message}</FormAlert>
       )}
     </form>
   );
@@ -84,5 +81,22 @@ export function SubmitButton({
       {children}
       {mine && <span className="sr-only">Memproses…</span>}
     </button>
+  );
+}
+
+const ALERT = {
+  danger: { Icon: CircleAlert, cls: "bg-danger-soft text-danger", role: "alert" },
+  warning: { Icon: TriangleAlert, cls: "bg-warning-soft text-warning", role: "alert" },
+  success: { Icon: CircleCheck, cls: "bg-success-soft text-success", role: "status" },
+} as const;
+
+/** Message under a form: an error or warning (role="alert") or a confirmation (role="status"), icon plus text. */
+export function FormAlert({ tone = "danger", id, className = "", children }: { tone?: keyof typeof ALERT; id?: string; className?: string; children: ReactNode }) {
+  const { Icon, cls, role } = ALERT[tone];
+  return (
+    <p id={id} role={role} className={`flex items-start gap-2 rounded-md px-3 py-2 text-sm ${cls} ${className}`}>
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }

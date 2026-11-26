@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction } from "@/app/auth-actions";
+import { FormAlert } from "@/components/action-form";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(loginAction, null);
@@ -20,9 +21,7 @@ export function LoginForm({ next }: { next: string }) {
           <Link href="/lupa-password" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-9">Lupa password?</Link>
         </p>
       </div>
-      {state?.error && (
-        <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">{state.error}</p>
-      )}
+      {state?.error && <FormAlert>{state.error}</FormAlert>}
       <button type="submit" disabled={pending} className="btn-primary min-h-11! w-full disabled:opacity-60">
         {pending ? "Memproses…" : "Masuk"}
       </button>
