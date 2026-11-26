@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Boxes, ClipboardCheck, Coins, History, MapPin, PackageOpen, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Boxes, Warehouse, ClipboardCheck, Coins, History, MapPin, PackageOpen, RefreshCw, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { adjustStockAction, syncAllStockAction, transferStockAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -46,7 +46,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       </StatRow>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
-        <Card title="Stok per SKU" description={`Angka per gudang: fisik / dipesan. Merah = habis, kuning = di bawah ${threshold}.`} className="xl:col-span-2">
+        <Card icon={<Warehouse />} title="Stok per SKU" description={`Angka per gudang: fisik / dipesan. Merah = habis, kuning = di bawah ${threshold}.`} className="xl:col-span-2">
           {products.length === 0 ? (
             <Empty title="Belum ada produk">Tambahkan produk di halaman Produk untuk mulai mencatat stok.</Empty>
           ) : (

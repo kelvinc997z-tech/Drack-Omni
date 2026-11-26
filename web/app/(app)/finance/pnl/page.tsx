@@ -1,4 +1,4 @@
-import { ChartColumn, Coins, Download, Landmark, ReceiptText, Store, Wallet } from "lucide-react";
+import { CalendarDays, ChartColumn, Coins, Download, HandCoins, Landmark, ReceiptText, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
@@ -102,7 +102,7 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
         </div>
       </Card>
 
-      <Card title="Per bulan" className="mt-4">
+      <Card icon={<CalendarDays />} title="Per bulan" className="mt-4">
         <div className="overflow-x-auto">
           <table className="table table-hover">
             <thead>
@@ -126,8 +126,8 @@ export default async function PnlPage({ searchParams }: { searchParams: Promise<
           </table>
         </div>
       </Card>
-      <Card title="Arus kas ke pemasok" description="Di luar laba rugi: pembelian barang masuk laba rugi sebagai HPP saat barangnya terjual, jadi pembayaran ke pemasok tidak dihitung lagi sebagai biaya." className="mt-4" actions={<Link href="/finance/payables" className="btn-ghost btn-sm">Hutang pemasok</Link>}>
-        <dl className="grid grid-cols-1 gap-3 px-5 py-4 text-sm sm:grid-cols-3 md:px-6">
+      <Card icon={<HandCoins />} title="Arus kas ke pemasok" description="Di luar laba rugi: pembelian barang masuk laba rugi sebagai HPP saat barangnya terjual, jadi pembayaran ke pemasok tidak dihitung lagi sebagai biaya." className="mt-4" actions={<Link href="/finance/payables" className="btn-ghost btn-sm">Hutang pemasok</Link>}>
+        <dl className="grid grid-cols-1 gap-3 px-4 py-4 text-sm sm:grid-cols-3 md:px-5">
           <div><dt className="eyebrow">Dibayar ke pemasok</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.paid)}</dd></div>
           <div><dt className="eyebrow">Refund dari pemasok</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.refunded)}</dd></div>
           <div><dt className="eyebrow">Kas keluar bersih</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(cashOut.net)}</dd><dd className="text-xs text-muted">{number(cashOut.count)} transaksi di periode ini</dd></div>

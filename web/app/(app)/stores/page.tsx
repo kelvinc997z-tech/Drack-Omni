@@ -203,7 +203,7 @@ export default async function StoresPage() {
                     {missing.length ? <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" /> : <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />}
                     <span className="min-w-0 flex-1">
                       <b className="font-semibold">{label}:</b> {missing.length ? "belum diatur" : "kunci terpasang"}{" "}
-                      {(missing.length ? missing : CHANNEL_KEYS[channel]).map((k) => <code key={k} className="code mr-1">{k}</code>)}
+                      <span className="mt-0.5 flex flex-wrap gap-x-2">{(missing.length ? missing : CHANNEL_KEYS[channel]).map((k) => <code key={k} className="code [overflow-wrap:anywhere]">{k}</code>)}</span>
                     </span>
                   </li>
                 );

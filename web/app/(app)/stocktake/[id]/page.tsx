@@ -1,4 +1,4 @@
-import { Ban, CheckCheck, Save, ScanBarcode } from "lucide-react";
+import { Ban, CheckCheck, ClipboardList, Save, ScanBarcode } from "lucide-react";
 import { notFound } from "next/navigation";
 import { cancelStocktakeAction, postStocktakeAction, saveCountsAction, scanCountAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -77,6 +77,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
       )}
 
       <Card
+        icon={<ClipboardList />}
         className="mt-4"
         title={counting ? "Hitungan" : "Hasil opname"}
         description={counting ? "Urut berdasarkan lokasi rak. Kosongkan untuk melewati SKU; SKU yang tidak dihitung tidak diubah. Selisih dihitung terhadap stok sistem saat ini." : "Selisih terhadap stok saat sesi dibuat."}
@@ -126,7 +127,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
       </Card>
 
       {counting && (
-        <Card title="Posting penyesuaian" className="mt-4">
+        <Card icon={<CheckCheck />} title="Posting penyesuaian" className="mt-4">
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5">
             <p className="max-w-2xl text-sm text-muted">
               {blocked.length

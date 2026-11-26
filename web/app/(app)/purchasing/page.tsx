@@ -70,7 +70,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
             <div className="overflow-x-auto">
               <table className="table table-hover">
                 <thead>
-                  <tr><th>No. PO</th><th>Pemasok</th><th>Status</th><th>Perkiraan tiba</th><th className="num">Diterima</th><th className="num">Total</th></tr>
+                  <tr><th>No. PO</th><th>Pemasok</th><th>Status</th><th>Perkiraan tiba</th><th className="num">Diterima</th><th className="num">Total (Rp)</th></tr>
                 </thead>
                 <tbody>
                   {shown.map((p) => {
@@ -87,7 +87,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
                         <td><PoStatusBadge status={p.status} /></td>
                         <td className={`text-xs whitespace-nowrap ${lateRow ? "font-semibold text-warning" : "text-muted"}`}>{p.expectedAt ? dateOnly(p.expectedAt) : "Belum dipesan"}{lateRow ? " (terlambat)" : ""}</td>
                         <td className="num">{number(got)} <span className="text-muted">/ {number(qty)}</span></td>
-                        <td className="num">{rupiah(poTotal(p))}</td>
+                        <td className="num">{number(poTotal(p))}</td>
                       </tr>
                     );
                   })}

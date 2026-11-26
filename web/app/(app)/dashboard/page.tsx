@@ -262,7 +262,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <th className="num lg:max-2xl:hidden">Fisik</th>
                     <th className="num max-sm:hidden lg:max-2xl:hidden">Dipesan</th>
                     <th className="num">Tersedia</th>
-                    <th className="max-sm:hidden">Keterangan</th>
+                    <th className="max-sm:hidden lg:max-xl:hidden">Keterangan</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -273,10 +273,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="num lg:max-2xl:hidden">{number(s.onHand)}</td>
                       <td className="num max-sm:hidden lg:max-2xl:hidden">{number(s.reserved)}</td>
-                      <td className={`num font-semibold ${s.available === 0 ? "text-danger" : "text-warning"}`}>{number(s.available)}</td>
-                      <td className="whitespace-nowrap max-sm:hidden">
-                        {s.available === 0 ? <span className="tag bg-danger-soft text-danger">Habis</span> : <span className="tag bg-warning-soft text-warning">Perlu restock</span>}
+                      <td className={`num font-semibold ${s.available === 0 ? "text-danger" : "text-warning"}`}>
+                        {number(s.available)}
+                        {/* Narrow tile (phones, 1024-1279px): the status moves under the figure instead of its own column */}
+                        <span className="mt-1 hidden justify-end max-sm:flex lg:max-xl:flex">{lowStockTag(s.available)}</span>
                       </td>
+                      <td className="whitespace-nowrap max-sm:hidden lg:max-xl:hidden">{lowStockTag(s.available)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -287,4 +289,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
     </>
   );
+}
+
+function lowStockTag(available: number) {
+  return available === 0 ? <span className="tag bg-danger-soft text-danger">Habis</span> : <span className="tag bg-warning-soft text-warning">Perlu restock</span>;
 }

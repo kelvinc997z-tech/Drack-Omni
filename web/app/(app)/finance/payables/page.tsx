@@ -1,4 +1,4 @@
-import { CalendarClock, Download, Factory, HandCoins, ListChecks } from "lucide-react";
+import { Banknote, CalendarClock, CalendarRange, Download, Factory, HandCoins, ListChecks, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { setPayableBasisAction } from "@/app/finance-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -41,8 +41,8 @@ export default async function PayablesPage() {
       <StatRow>
         <Stat icon={<HandCoins />} label="Total hutang" value={rupiah(s.outstanding)} hint={`${number(s.owing.length)} PO belum lunas`} />
         <Stat icon={<CalendarClock />} label="Lewat jatuh tempo" value={rupiah(s.overdue)} tone={s.overdue ? "danger" : "good"} hint={s.overdueCount ? `${number(s.overdueCount)} PO, bayar segera` : "Tidak ada"} />
-        <Stat label="Jatuh tempo 7 hari" value={rupiah(s.dueSoon)} tone={s.dueSoon ? "warn" : "default"} hint="Belum lewat, jatuh tempo minggu ini" />
-        <Stat label="Dibayar bulan ini" value={rupiah(cash.net)} hint={cash.refunded ? `Setelah refund ${rupiah(cash.refunded)}` : `${number(cash.count)} pembayaran, arus kas keluar`} />
+        <Stat icon={<CalendarRange />} label="Jatuh tempo 7 hari" value={rupiah(s.dueSoon)} tone={s.dueSoon ? "warn" : "default"} hint="Belum lewat, jatuh tempo minggu ini" />
+        <Stat icon={<Banknote />} label="Dibayar bulan ini" value={rupiah(cash.net)} hint={cash.refunded ? `Setelah refund ${rupiah(cash.refunded)}` : `${number(cash.count)} pembayaran, arus kas keluar`} />
       </StatRow>
 
       <Card icon={<ListChecks />} title="PO belum lunas" description="Urut jatuh tempo terdekat. Catat pembayaran di halaman PO." className="mt-4">
@@ -102,7 +102,7 @@ export default async function PayablesPage() {
           )}
         </Card>
 
-        <Card title="Pembayaran terakhir" description="Arus kas keluar ke pemasok. Tidak masuk laba rugi, karena laba rugi sudah memakai HPP barang terjual.">
+        <Card icon={<Banknote />} title="Pembayaran terakhir" description="Arus kas keluar ke pemasok. Tidak masuk laba rugi, karena laba rugi sudah memakai HPP barang terjual.">
           {payments.length === 0 ? (
             <Empty title="Belum ada pembayaran">Pembayaran dicatat di halaman masing-masing PO.</Empty>
           ) : (
@@ -126,7 +126,7 @@ export default async function PayablesPage() {
       </div>
 
       {can(role, "finance.manage") && (
-        <Card title="Dasar perhitungan hutang" className="mt-4">
+        <Card icon={<SlidersHorizontal />} title="Dasar perhitungan hutang" className="mt-4">
           <ActionForm action={setPayableBasisAction} className="flex flex-wrap items-end gap-4 p-4 md:p-5">
             <fieldset className="min-w-0 flex-1">
               <legend className="label">Hutang PO dihitung dari</legend>

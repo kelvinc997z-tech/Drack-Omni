@@ -1,4 +1,4 @@
-import { FileText, Plus, Save, Tags } from "lucide-react";
+import { Building2, FileText, History, Plus, Save, Tags } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addSupplierPriceAction, saveSupplierPricesAction } from "@/app/inventory-actions";
@@ -143,7 +143,7 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
             )}
           </Card>
 
-          <Card title="Harga terakhir per SKU" description="Harga beli dari penerimaan barang terakhir">
+          <Card icon={<History />} title="Harga terakhir per SKU" description="Harga beli dari penerimaan barang terakhir">
             {last.length === 0 ? (
               <Empty title="Belum ada penerimaan">Harga terakhir tercatat saat barang dari pemasok ini diterima.</Empty>
             ) : (
@@ -170,9 +170,9 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
         </div>
 
         <div className="grid min-w-0 gap-4 xl:col-span-2">
-          <Card title="Profil pemasok">
+          <Card icon={<Building2 />} title="Profil pemasok">
             {finance && (s.bankName || s.npwp) && (
-              <dl className="grid gap-x-4 gap-y-1 border-b border-border px-5 py-4 text-sm sm:grid-cols-[auto_1fr] md:px-6">
+              <dl className="grid gap-x-4 gap-y-1 border-b border-border px-4 py-4 text-sm sm:grid-cols-[auto_1fr] md:px-5">
                 {s.bankName && (<><dt className="text-muted">Rekening</dt><dd><span className="font-medium">{s.bankName}</span> <span className="code">{s.bankAccount}</span>{s.bankHolder ? ` a.n. ${s.bankHolder}` : ""}</dd></>)}
                 {s.npwp && (<><dt className="text-muted">NPWP</dt><dd className="code">{formatNpwp(s.npwp)}</dd></>)}
               </dl>

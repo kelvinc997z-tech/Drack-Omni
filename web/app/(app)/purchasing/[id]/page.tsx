@@ -1,4 +1,4 @@
-import { Ban, PackagePlus, Save, Send } from "lucide-react";
+import { Ban, ClipboardList, History, PackageCheck, PackagePlus, Save, Send } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventory-actions";
@@ -86,6 +86,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
 
       {po.status !== "cancelled" && po.lines.length > 0 && (
         <Card
+          icon={<Send />}
           title="Kirim ke pemasok"
           description={draft ? "Pratinjau. Harga dan jumlah mengikuti draft yang tersimpan." : po.sentAt ? `Sudah dikirim ${dateTime(po.sentAt)}. Kirim ulang bila ada perubahan.` : "Belum ditandai terkirim. WhatsApp dan email terbuka di perangkat Anda dengan pesan terisi."}
           className="mt-4"
@@ -99,7 +100,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
             />
           }
         >
-          <details className="group px-5 py-3 md:px-6">
+          <details className="group px-4 py-3 md:px-5">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary md:min-h-8">Lihat isi pesan</summary>
             <pre className="mt-2 overflow-x-auto rounded-md soft-inset p-3 font-sans text-sm whitespace-pre-wrap">{message}</pre>
           </details>
@@ -108,7 +109,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
 
       {draft ? (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
-          <Card title="Barang & harga beli" description="Ubah jumlah ke 0 untuk menghapus baris. Simpan sebelum memesan." className="xl:col-span-2">
+          <Card icon={<ClipboardList />} title="Barang & harga beli" description="Ubah jumlah ke 0 untuk menghapus baris. Simpan sebelum memesan." className="xl:col-span-2">
             <ActionForm action={saveDraftAction} inlineError>
               <input type="hidden" name="id" value={po.id} />
               {po.lines.length === 0 ? (
@@ -116,7 +117,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
               ) : (
                 <div className="overflow-x-auto">
                   <table className="table">
-                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli / unit</th><th className="num">Subtotal</th><th>Daftar harga</th></tr></thead>
+                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli / unit (Rp)</th><th className="num">Subtotal (Rp)</th><th>Daftar harga</th></tr></thead>
                     <tbody>
                       {po.lines.map((l) => {
                         const listed = supplier?.prices?.find((x) => x.sku === l.sku);
@@ -130,7 +131,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
                               {below ? <div className="mt-1 text-xs text-warning">Min. order {number(listed.minQty!)}</div> : null}
                             </td>
                             <td className="num"><label className="sr-only" htmlFor={`c-${l.sku}`}>Harga beli {l.sku}</label><input id={`c-${l.sku}`} name={`cost:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.unitCost} className="input w-32 text-right tabular-nums" /></td>
-                            <td className="num">{rupiah(l.qty * l.unitCost)}</td>
+                            <td className="num">{number(l.qty * l.unitCost)}</td>
                             <td className="min-w-40 text-xs">
                               {listed && listed.unitCost === l.unitCost ? (
                                 <span className="text-muted">Sesuai daftar harga</span>
@@ -171,12 +172,13 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
               </div>
             </ActionForm>
           </Card>
-          <Card title="Tambah barang" description={supplier?.skus.length ? `SKU langganan ${supplier.name} tampil paling atas.` : undefined}>
+          <Card icon={<PackagePlus />} title="Tambah barang" description={supplier?.skus.length ? `SKU langganan ${supplier.name} tampil paling atas.` : undefined}>
             <PoLineForm poId={po.id} options={lineOptions} supplierName={supplier?.name ?? "pemasok"} />
           </Card>
         </div>
       ) : (
         <Card
+          icon={<PackageCheck />}
           title={receivable ? "Terima barang" : "Barang"}
           description={receivable ? "Isi jumlah yang datang. Stok masuk ke gudang yang dipilih dan HPP dihitung ulang (rata-rata tertimbang)." : undefined}
           className="mt-4"
@@ -186,7 +188,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
             <div className="overflow-x-auto">
               <table className="table">
                 <thead>
-                  <tr><th>Produk</th><th className="num">Dipesan</th><th className="num">Diterima</th><th className="num">Sisa</th><th className="num">Harga beli</th>{receivable && <th className="num">Terima sekarang</th>}</tr>
+                  <tr><th>Produk</th><th className="num">Dipesan</th><th className="num">Diterima</th><th className="num">Sisa</th><th className="num">Harga beli (Rp)</th>{receivable && <th className="num">Terima sekarang</th>}</tr>
                 </thead>
                 <tbody>
                   {po.lines.map((l) => {
@@ -197,7 +199,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
                         <td className="num">{number(l.qty)}</td>
                         <td className="num">{number(l.receivedQty)}</td>
                         <td className={`num ${rest ? "font-semibold" : "text-muted"}`}>{number(rest)}</td>
-                        <td className="num">{rupiah(l.unitCost)}</td>
+                        <td className="num">{number(l.unitCost)}</td>
                         {receivable && (
                           <td className="num">
                             <label className="sr-only" htmlFor={`r-${l.sku}`}>Terima {l.sku}</label>
@@ -220,7 +222,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
                   <label htmlFor="r-note" className="label">Catatan <span className="font-normal text-muted">(opsional)</span></label>
                   <input id="r-note" name="note" className="input w-full" placeholder="No. surat jalan, kondisi barang" />
                 </div>
-                <SubmitButton icon={<PackagePlus aria-hidden className="size-4" />}>Terima barang</SubmitButton>
+                <SubmitButton className="btn-primary max-sm:w-full" icon={<PackagePlus aria-hidden className="size-4" />}>Terima barang</SubmitButton>
               </div>
             )}
           </ActionForm>
@@ -229,7 +231,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
 
       {payable && <PoPayments payable={payable} canManage={can(role, "finance.manage")} />}
 
-      <Card title="Riwayat penerimaan" className="mt-4">
+      <Card icon={<History />} title="Riwayat penerimaan" className="mt-4">
         {po.receipts.length === 0 ? (
           <Empty title="Belum ada barang diterima">{receivable ? "Catat kedatangan barang lewat formulir di atas." : draft ? "Pesan PO ke pemasok, lalu terima barangnya di sini." : "PO ini ditutup tanpa penerimaan."}</Empty>
         ) : (

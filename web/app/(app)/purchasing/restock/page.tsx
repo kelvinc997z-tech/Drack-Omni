@@ -1,4 +1,4 @@
-import { ClipboardPlus, PackageCheck, Scale } from "lucide-react";
+import { ClipboardPlus, ListOrdered, PackageCheck, Scale } from "lucide-react";
 import Link from "next/link";
 import { poFromSuggestionsAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -43,6 +43,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
       </StatRow>
 
       <Card
+        icon={<ListOrdered />}
         className="mt-4"
         title="Daftar saran"
         description={`Pesan jika (tersedia + dalam perjalanan) ≤ laju harian × (lead time + ${safetyDays} hari pengaman). Jumlah = laju × (lead time + ${safetyDays} + ${coverDays} hari stok) − posisi stok.`}
@@ -144,7 +145,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
           <div className="divide-y divide-border">
             {compared.map(({ r, offers }) => (
               <section key={r.sku} aria-label={`Harga ${r.sku}`}>
-                <h3 className="px-5 pt-4 text-sm font-semibold md:px-6"><span className="code">{r.sku}</span> <span className="font-normal text-muted">{r.name}</span></h3>
+                <h3 className="px-4 pt-4 text-sm font-semibold md:px-5"><span className="code">{r.sku}</span> <span className="font-normal text-muted">{r.name}</span></h3>
                 <PriceCompareTable offers={offers} hpp={db.products.find((p) => p.sku === r.sku)?.cost} />
               </section>
             ))}

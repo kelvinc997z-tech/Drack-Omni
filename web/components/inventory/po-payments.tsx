@@ -25,7 +25,7 @@ export function PoPayments({ payable: r, canManage }: { payable: PoPayable; canM
       className="mt-4"
       actions={<PayStatusBadge status={r.status} overdue={r.overdue} />}
     >
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-border px-5 py-4 text-sm sm:grid-cols-4 md:px-6">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-border px-4 py-4 text-sm sm:grid-cols-4 md:px-5">
         <div><dt className="eyebrow">Hutang saat ini</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(r.payable)}</dd></div>
         <div><dt className="eyebrow">Sudah dibayar</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{rupiah(r.paid)}</dd></div>
         <div>
