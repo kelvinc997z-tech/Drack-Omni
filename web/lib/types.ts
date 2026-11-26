@@ -1,3 +1,5 @@
+import type { AiState } from "./ai/types";
+
 export type Channel = "shopee" | "tiktok" | "tokopedia";
 
 export type Store = {
@@ -385,4 +387,6 @@ export type DB = {
   // Finance: optional, defaulted on read (see lib/finance/store.ts).
   payouts?: Payout[];
   expenses?: Expense[];
+  // AI results, audit log and usage counters: optional (see lib/ai/store.ts).
+  ai?: AiState;
 };

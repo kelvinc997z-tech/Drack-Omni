@@ -8,8 +8,8 @@ export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin"
 export const ROLE_HINT: Record<Role, string> = {
   owner: "Akses penuh, termasuk kelola pengguna",
   admin: "Semua menu kecuali kelola pengguna",
-  gudang: "Pesanan, stok, packing dan retur. Tanpa keuangan, toko, pengaturan",
-  cs: "Lihat pesanan, retur dan stok, tambah catatan, kasir. Tanpa ubah stok dan keuangan",
+  gudang: "Pesanan, stok, packing dan retur. Tanpa keuangan, toko, pengaturan, AI",
+  cs: "Lihat pesanan, retur dan stok, tambah catatan, kasir. Tanpa ubah stok, keuangan, AI",
 };
 
 export const PERMISSIONS = [
@@ -29,6 +29,7 @@ export const PERMISSIONS = [
   "stores.manage",
   "settings.manage",
   "users.manage",
+  "ai.use",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -49,6 +50,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "stores.manage": "Kelola toko terhubung",
   "settings.manage": "Pengaturan & reset data",
   "users.manage": "Kelola pengguna",
+  "ai.use": "Fitur AI (Gemini, berbiaya)",
 };
 
 const ALL = new Set<Permission>(PERMISSIONS);
@@ -108,6 +110,8 @@ export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
   ["/users", "users.manage"],
   ["/stores", "stores.manage"],
   ["/settings", "settings.manage"],
+  // AI pages call a paid API: Owner/Admin only. Each AI page also checks the permission of what it changes.
+  ["/ai", "ai.use"],
 ];
 
 export function permissionForPath(path: string): Permission | null {
