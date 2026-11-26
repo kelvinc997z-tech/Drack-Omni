@@ -13,6 +13,7 @@ Website (`web/`) berjalan di **Cloudflare Workers** lewat adapter [`@opennextjs/
 | Secret | `AUTH_SECRET`, `ADMIN_EMAIL` (sudah di-set), `ADMIN_PASSWORD` (diisi pemilik, lihat langkah 1) |
 | Secret pendaftaran | `RESEND_API_KEY`, `MAIL_FROM` (lihat [Pendaftaran mandiri dan email](#pendaftaran-mandiri-dan-email)) |
 | Secret mode live | `TOKEN_ENC_KEY`, `CRON_SECRET`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` (lihat [Integrasi marketplace (mode live)](#integrasi-marketplace-mode-live)) |
+| Secret AI (opsional) | `GEMINI_API_KEY`; var opsional `GEMINI_MODEL_FAST`, `GEMINI_MODEL_BALANCED`, `AI_CALLS_PER_HOUR` (lihat [Fitur AI (Gemini)](#fitur-ai-gemini)) |
 | Cron Trigger | `*/5 * * * *` → `scheduled()` di `custom-worker.ts`, hanya bekerja bila `MARKETPLACE_MODE=live` |
 
 Status 18 November 2026: Worker `drack-omni` sudah dibuat, secret `AUTH_SECRET` dan `ADMIN_EMAIL` sudah di-set, dan migrasi D1 sudah diterapkan ke database remote. Kode aplikasi belum ter-upload: deploy pertama dilakukan lewat Workers Builds (langkah 2) atau `npm run cf:deploy` dari komputer sendiri. Sampai itu terjadi, URL workers.dev hanya berisi Worker kosong.
@@ -171,6 +172,30 @@ Untuk memastikan: `npx wrangler d1 execute drack-omni --remote --command "SELECT
 - Cron melayani maksimal `SYNC_TENANTS_PER_RUN` bisnis (bawaan 5, var biasa) yang punya toko live per putaran 5 menit, bergiliran. Dengan 20 bisnis live, tiap bisnis disinkron sekitar tiap 20 menit; naikkan var itu bila paket Workers dan batas subrequest mengizinkan (Paid: 1.000 subrequest per invocation).
 - Satu toko marketplace belum dicegah terhubung ke dua bisnis sekaligus. Kalau terjadi, rotasi refresh token Shopee membuat salah satunya berstatus "Token kedaluwarsa".
 - Reset password tidak mengeluarkan sesi lain yang masih aktif (cookie berlaku 7 hari).
+
+## Fitur AI (Gemini)
+
+Menu **AI** (Agent pesanan, Mapping SKU, Ramalan stok, Insight, SEO listing) dan tile **Insight AI** di Dashboard memanggil Gemini API dari server. Tanpa kunci semuanya tetap tampil dengan keterangan "AI belum diaktifkan (GEMINI_API_KEY)" dan tidak ada yang rusak; angka ramalan stok tetap dihitung tanpa AI.
+
+1. Buat API key di **Google AI Studio** (aistudio.google.com → **Get API key**). Pakai project Google Cloud milik bisnis dan aktifkan billing bila perlu kuota lebih dari free tier.
+2. Di **Workers & Pages** → **drack-omni** → **Settings** → **Variables and Secrets** → **Add**: Type **Secret** (bukan Text, lihat catatan di [Secret](#2-secret)), Variable name `GEMINI_API_KEY`, Value: kunci tadi. Atau dari komputer sendiri:
+   ```bash
+   npx wrangler secret put GEMINI_API_KEY
+   ```
+3. Tidak perlu deploy ulang: kunci dibaca per request. Buka menu **AI** sebagai Owner atau Admin.
+
+| Nama | Type | Isi |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | **Secret** | Wajib untuk AI. Dikirim hanya sebagai header `x-goog-api-key` ke `generativelanguage.googleapis.com`, tidak pernah ke browser atau log. |
+| `GEMINI_MODEL_FAST` | var (opsional) | Model untuk semua fitur. Bawaan `gemini-3.5-flash-lite` (sama dengan aplikasi Android). |
+| `GEMINI_MODEL_BALANCED` | var (opsional) | Model "balanced" cadangan. Bawaan `gemini-3.8-flash`. |
+| `AI_CALLS_PER_HOUR` | var (opsional) | Batas panggilan AI per bisnis per jam. Bawaan 30. |
+
+Var opsional sebaiknya ditaruh di `vars` di `wrangler.jsonc` (var type Text di dashboard hilang setiap deploy). Nama model yang bukan ID model yang valid diabaikan dan kembali ke bawaan.
+
+Kontrol biaya: hanya peran Owner/Admin (izin `ai.use`) yang bisa memanggil AI, maksimal 30 panggilan per bisnis per jam (dihitung di tabel D1 `auth_rate_events`, bucket `ai:<tenantId>`, tanpa migrasi baru), satu panggilan per tombol, insight di-cache per hari. Jumlah panggilan dan token per hari per fitur tersimpan di dokumen bisnis (`ai.usage`) dan setiap panggilan menulis satu baris log `[ai] tenant=… feature=… model=… ok=… in=… out=… ms=…` (tanpa isi prompt) yang terlihat di Workers Logs.
+
+`AI_MOCK=1` (jawaban contoh tanpa Gemini) hanya untuk `npm run dev`; di build production variabel itu tidak berpengaruh.
 
 ## Domain
 

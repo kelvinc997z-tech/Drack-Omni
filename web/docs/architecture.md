@@ -181,6 +181,52 @@ Semua data baru adalah field **opsional** di dokumen tenant (`Supplier.prices`, 
 
 **Akses.** Halaman `/finance/payables` dan CSV-nya butuh `finance.view`; catat/hapus pembayaran dan ganti dasar hutang butuh `finance.manage` (Owner/Admin). Gudang tetap bisa mengelola PO dan profil pemasok, tapi tidak melihat bagian pembayaran, hutang, atau rekening, dan field rekening dari form diabaikan untuk perannya. Antrian kerja Dashboard menampilkan "Hutang pemasok jatuh tempo" hanya untuk peran keuangan dan hanya bila ada.
 
+### 1.9 Pembaruan 26 November 2026: fitur AI (Gemini)
+
+Fitur AI aplikasi Android (`app/src/main/java/com/example/ai/`) dibawa ke web dengan prompt Bahasa Indonesia yang sama maksudnya, disesuaikan ke model data web. Semua di server; browser tidak pernah melihat kunci atau memanggil Gemini.
+
+**Modul (`lib/ai/`)**
+
+| File | Isi |
+| --- | --- |
+| `config.ts` | env dibaca per panggilan: `GEMINI_API_KEY`, `GEMINI_MODEL_FAST` (bawaan `gemini-3.5-flash-lite`), `GEMINI_MODEL_BALANCED` (bawaan `gemini-3.8-flash`), `AI_CALLS_PER_HOUR` (30), `AI_MOCK` (dev saja) |
+| `gemini.ts` | REST `POST …/v1beta/models/{model}:generateContent`, kunci di header `x-goog-api-key`, `responseMimeType=application/json` + `responseSchema`, timeout 45 detik per percobaan, retry 429/5xx maks. 2 kali (Retry-After dihormati), parse JSON aman, cek struktur jawaban terhadap skema, pesan error Bahasa Indonesia |
+| `schema.ts` | skema format Gemini (subset OpenAPI), validator struktur, pembersih teks |
+| `run.ts` | `callAi()`: cek kunci → kuota bisnis → panggil → catat pemakaian. Satu-satunya jalan fitur memanggil model |
+| `order-agent.ts` | agen pesanan: kandidat, input termask, skema, sanitasi, eksekusi dengan validasi ulang |
+| `sku-mapping.ts`, `forecast.ts` (murni), `insights.ts` (murni), `seo.ts` (murni), `service.ts` | fitur lain |
+| `store.ts`, `types.ts` | `DB.ai` (opsional): rencana (10 terakhir), log audit (300), saran mapping terakhir, ramalan terakhir, insight per hari (12), saran SEO (20), pemakaian per hari (62 hari) |
+
+Halaman `/ai` (Agent pesanan), `/ai/mapping`, `/ai/forecast`, `/ai/insight`, `/ai/seo` dalam hub **AI**; pintu masuk dari Pesanan, Listing (banner belum di-mapping), Saran restock, detail produk, dan tile **Insight AI** di Dashboard. Action di `app/ai-actions.ts`.
+
+**Data yang dikirim ke model (minimal)**
+
+| Fitur | Dikirim | Tidak pernah dikirim |
+| --- | --- | --- |
+| Agent pesanan | maks. 15 pesanan terlama (Perlu Diproses; Belum Bayar / Siap Kirim bila dicentang): id internal, no. pesanan, status, channel, manual atau bukan, kurir, gudang, **kota pembeli**, umur (jam), sudah reservasi, ada resi, status bayar (manual); per item SKU, qty, stok bebas di gudang pesanan; daftar gudang (id, nama, kota); batas stok menipis | nama, telepon, alamat pembeli, catatan, harga, token toko, kunci apa pun |
+| Mapping SKU | maks. 30 listing aktif belum di-mapping (id, channel, judul, harga, SKU penjual) dan maks. 200 produk (SKU, nama, kategori, harga jual, varian, bundle) | HPP, stok, data toko |
+| Ramalan stok | maks. 25 SKU yang terjual: SKU, nama, kategori, tersedia, dalam perjalanan, lead time, terjual 7/30 hari, deret 14 hari, laju, hari sampai habis, jumlah pesan hasil hitungan | pesanan, pembeli, harga beli |
+| Insight | agregat periode (7/30/90 hari) dan periode sebelumnya: total, per channel, per toko (nama toko), 8 SKU teratas, deret harian/mingguan, jumlah per status, jumlah SKU menipis dan listing belum di-mapping | baris pesanan, pembeli |
+| SEO | satu produk: SKU, nama, kategori, harga jual, berat, varian, stok tersedia, kota gudang, maks. 6 judul listing yang ada, keunggulan yang diketik penjual (maks. 300 karakter) | HPP, data toko |
+
+**Aturan keamanan**
+
+- Agen hanya mengusulkan. Tidak ada yang berjalan tanpa pengguna mencentang usulan dan menekan **Jalankan yang dipilih** (dengan konfirmasi). Rencana disimpan; keputusan diambil dari rencana tersimpan, bukan dari request.
+- Hanya tiga aksi maju yang ada: `CONFIRM_PAYMENT` (Belum Bayar → Perlu Diproses), `ARRANGE_SHIPMENT` (→ Siap Kirim), `HAND_TO_COURIER` (→ Dalam Pengiriman). Pembatalan dan perubahan harga tidak ada di skema maupun di eksekutor. Keputusan tak dikenal, duplikat, pesanan yang tidak dinilai, dan keputusan yang tidak cocok dengan status menjadi `HOLD`; jawaban yang tidak bisa dipakai menghasilkan rencana dengan semua pesanan `HOLD`.
+- Sebelum setiap aksi dicek ulang terhadap data terbaru: izin `orders.process`, umur rencana (maks. 24 jam), status sama dengan saat analisis, semua item ter-mapping, stok (bebas untuk konfirmasi bayar, fisik untuk kirim), dan di mode live konfirmasi bayar hanya untuk pesanan manual (status bayar marketplace mengikuti marketplace). Eksekusi lewat fungsi yang sudah ada: `markManualPaid`/`changeOrderStatus`, `processOrders` (panggilan marketplace di luar `mutate()`), `changeOrderStatus(shipped)`; konfirmasi bayar dan serah kurir mengecek dan mengubah dalam satu `mutate()`.
+- Hasil per pesanan ditulis ke rencana, log audit AI (waktu, pengguna, aksi, hasil) dan catatan pesanan ("Atur pengiriman dijalankan oleh X atas usulan AI").
+- Mapping: saran hanya untuk listing yang belum di-mapping dan SKU yang ada; menerima mengecek ulang lalu memanggil `mapListing`. Ramalan: angka dihitung kode (rumus di `lib/ai/forecast.ts`), AI hanya boleh menggeser jumlah pesan ±50 %; **Buat PO dari saran** memakai `poFromSuggestionsAction` yang sama dengan Saran restock. SEO: tidak pernah dikirim ke marketplace; **Terapkan** hanya mengganti `Listing.title` lokal (impor listing berikutnya menimpanya). Insight: halaman menampilkan angka hitungan sistem di samping teks AI.
+- Semua hasil AI berlabel "Dibuat oleh AI, periksa sebelum menjalankan". Semua baca/tulis lewat `readDB()`/`writeDB()`/`mutate()` di konteks tenant; rencana tenant lain tidak ditemukan.
+
+**Kontrol biaya**
+
+- Izin baru `ai.use` (Owner, Admin). Gudang dan CS tidak melihat menu AI dan action-nya menolak. Setiap halaman juga butuh izin dari hal yang diubahnya (`orders.process`, `products.edit`, `inventory.adjust`, `reports.view`).
+- Maks. `AI_CALLS_PER_HOUR` (30) panggilan per bisnis per jam bergulir, dihitung sebelum memanggil (percobaan yang gagal juga dihitung), disimpan seperti rate limit auth: D1 `auth_rate_events` bucket `ai:<tenantId>` atau file `auth-codes.json`. Tanpa migrasi.
+- Satu panggilan per tombol, data dibatasi (15 pesanan, 30 listing, 25 SKU), `maxOutputTokens` per fitur, insight di-cache per periode per hari.
+- Pemakaian: `DB.ai.usage[hari][fitur] = {calls, errors, inputTokens, outputTokens}` dan log `[ai] tenant=… feature=… model=… ok=… in=… out=… ms=…`. Prompt dan jawaban tidak pernah ditulis ke log.
+
+**Tanpa kunci** halaman AI menampilkan "AI belum diaktifkan (GEMINI_API_KEY)", tombol AI nonaktif, tidak ada request dan kuota tidak terpakai. **`AI_MOCK=1`** memberi jawaban contoh tetap untuk uji UI di `next dev`; di build production `NODE_ENV` di-inline sebagai `production` sehingga mock tidak bisa dinyalakan. Test: `tests/ai.test.ts` (fetch di-mock).
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
