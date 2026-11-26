@@ -1,9 +1,11 @@
-import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { OrdersTable, type OrderRow } from "@/components/orders-table";
 import { PageHeader } from "@/components/ui";
+import { getAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { listTags, MANUAL_STORE_ID, orderChannel, orderStoreName } from "@/lib/fulfilment/common";
 import { number, STATUS_LABEL } from "@/lib/format";
@@ -26,6 +28,8 @@ const EMPTY_HINT: Record<OrderStatus | "all", string> = {
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const db = await getDB();
+  const access = await getAccess();
+  const canAgent = can(access?.role, "ai.use") && can(access?.role, "orders.process");
   const status = (sp.status ?? "to_process") as OrderStatus | "all";
   const storeId = sp.store ?? "";
   const tagId = sp.tag ?? "";
@@ -69,6 +73,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         subtitle="Pesanan Shopee, TikTok Shop, Tokopedia dan penjualan manual dalam satu tempat"
         actions={
           <>
+            {canAgent && (
+              <Link href="/ai" className="btn">
+                <Bot aria-hidden className="size-4" />
+                AI Agent
+              </Link>
+            )}
             <Link href="/orders/new" className="btn">
               <Plus aria-hidden className="size-4" />
               Pesanan manual

@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { Copy, PenLine } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { copyListingAction } from "@/app/actions";
@@ -46,6 +46,13 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
         }
         back={{ href: "/products", label: "Semua produk" }}
         leading={<ProductThumb name={p.name} size="lg" />}
+        actions={
+          can(access?.role, "ai.use") ? (
+            <Link href={`/ai/seo?sku=${encodeURIComponent(p.sku)}`} className="btn">
+              <PenLine aria-hidden className="size-4" /> Saran judul & deskripsi (AI)
+            </Link>
+          ) : undefined
+        }
       />
       <StatRow>
         <Stat label="Stok fisik" value={number(s.onHand)} />

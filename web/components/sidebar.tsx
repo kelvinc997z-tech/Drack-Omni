@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bot,
   ChartColumn,
   ClipboardCheck,
   Factory,
@@ -9,10 +10,13 @@ import {
   HandCoins,
   Layers,
   LayoutDashboard,
+  Lightbulb,
+  Link2,
   LogOut,
   Menu,
   Package,
   PackagePlus,
+  PenLine,
   Plug,
   Receipt,
   ReceiptText,
@@ -23,6 +27,7 @@ import {
   Settings,
   ShoppingBasket,
   Store,
+  TrendingUp,
   Undo2,
   Users,
   Wallet,
@@ -46,7 +51,7 @@ export type NavItem = { href: string; label: string; short: string; Icon: Lucide
 /** A top-bar hub tab. Its pages open from the tab's dropdown, the section tabs above the page title, and the phone menu. */
 export type NavHub = { id: string; label: string; Icon: LucideIcon; items: NavItem[] };
 
-// Seven hubs, daily work first, setup last. From lg to xl the last three fold into "Lainnya" in the top bar.
+// Eight hubs, daily work first, setup last (AI pages are Owner/Admin only). From lg to xl the last three fold into "Lainnya" in the top bar.
 export const NAV_HUBS: NavHub[] = [
   { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, items: [{ href: "/dashboard", label: "Dashboard", short: "Dashboard", Icon: LayoutDashboard }] },
   {
@@ -94,6 +99,18 @@ export const NAV_HUBS: NavHub[] = [
       { href: "/finance/expenses", label: "Pengeluaran", short: "Pengeluaran", Icon: Receipt },
       { href: "/finance/payables", label: "Hutang pemasok", short: "Hutang", Icon: HandCoins },
       { href: "/finance/pnl", label: "Laba rugi", short: "Laba rugi", Icon: Scale },
+    ],
+  },
+  {
+    id: "ai",
+    label: "AI",
+    Icon: Bot,
+    items: [
+      { href: "/ai", label: "Agent pesanan", short: "Agent", Icon: Bot },
+      { href: "/ai/mapping", label: "Mapping SKU", short: "Mapping", Icon: Link2 },
+      { href: "/ai/forecast", label: "Ramalan stok", short: "Ramalan", Icon: TrendingUp },
+      { href: "/ai/insight", label: "Insight", short: "Insight", Icon: Lightbulb },
+      { href: "/ai/seo", label: "SEO listing", short: "SEO", Icon: PenLine },
     ],
   },
   {

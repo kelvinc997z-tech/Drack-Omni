@@ -22,6 +22,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
   );
   const unmapped = db.listings.filter((l) => !l.sku).length;
   const hasFilters = Boolean(store || filter || q);
+  const canAi = can(role, "ai.use") && can(role, "products.edit");
 
   return (
     <>
@@ -61,7 +62,13 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             <b className="font-semibold">{number(unmapped)} listing belum di-mapping.</b> Stoknya tidak ikut sinkron dan pesanannya tidak memotong stok.
           </p>
           <Link href="/listings?filter=unmapped" className="btn-sm btn">Tampilkan</Link>
+          {canAi && <Link href="/ai/mapping" className="btn-sm btn">Saran mapping AI</Link>}
         </div>
+      )}
+      {unmapped > 0 && filter === "unmapped" && canAi && (
+        <p className="mb-4 text-sm text-muted">
+          Banyak yang belum di-mapping? <Link href="/ai/mapping" className="font-semibold text-primary underline">Minta saran mapping dari AI</Link>, lalu terima satu per satu.
+        </p>
       )}
 
       {importStores.length > 0 && (

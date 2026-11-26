@@ -1,9 +1,11 @@
-import { ClipboardPlus, ListOrdered, PackageCheck, Scale } from "lucide-react";
+import { ClipboardPlus, ListOrdered, PackageCheck, Scale, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { poFromSuggestionsAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PriceCompareTable } from "@/components/inventory/price-compare";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
+import { getAccess } from "@/lib/auth/access";
+import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { number, rupiah } from "@/lib/format";
 import { DEFAULT_LEAD_TIME, restockPlan, RESTOCK_DEFAULTS } from "@/lib/inventory/restock";
@@ -22,6 +24,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
   const safetyDays = clamp(sp.safety, RESTOCK_DEFAULTS.safetyDays, 60);
   const showAll = sp.all === "1";
   const db = await getDB();
+  const canAi = can((await getAccess())?.role, "ai.use");
   const suppliers = list(db, "suppliers");
   const plan = restockPlan(db, { coverDays, safetyDays });
   const todo = plan.filter((r) => r.suggestQty > 0);
@@ -34,7 +37,11 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Saran restock" subtitle={`Dihitung dari penjualan ${RESTOCK_DEFAULTS.windowDays} hari terakhir (penjualan bundle dihitung ke komponennya), lead time pemasok, stok tersedia, dan barang yang masih dalam perjalanan.`} />
+      <PageHeader
+        title="Saran restock"
+        subtitle={`Dihitung dari penjualan ${RESTOCK_DEFAULTS.windowDays} hari terakhir (penjualan bundle dihitung ke komponennya), lead time pemasok, stok tersedia, dan barang yang masih dalam perjalanan.`}
+        actions={canAi ? <Link href="/ai/forecast" className="btn"><TrendingUp aria-hidden className="size-4" /> Ramalan stok AI</Link> : undefined}
+      />
       <StatRow>
         <Stat label="SKU perlu dipesan" value={number(todo.length)} tone={todo.length ? "warn" : "good"} />
         <Stat label="Total unit disarankan" value={number(todo.reduce((a, r) => a + r.suggestQty, 0))} />

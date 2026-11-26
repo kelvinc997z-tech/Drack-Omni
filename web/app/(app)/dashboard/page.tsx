@@ -1,6 +1,12 @@
-import { ChartColumn, ChartPie, ChevronRight, ClipboardList, Coins, Receipt, RefreshCw, ShoppingBag, TriangleAlert, Trophy, Wallet } from "lucide-react";
+import { ChartColumn, ChartPie, ChevronRight, ClipboardList, Coins, Lightbulb, Receipt, RefreshCw, ShoppingBag, TriangleAlert, Trophy, Wallet } from "lucide-react";
 import Link from "next/link";
 import { pullOrdersAction } from "@/app/actions";
+import { insightAction } from "@/app/ai-actions";
+import { AiPending } from "@/components/ai/ai-client";
+import { AiLabel } from "@/components/ai/ai-ui";
+import { InsightLists } from "@/components/ai/insight-view";
+import { aiStatus, NO_KEY_MESSAGE } from "@/lib/ai/config";
+import { cachedInsight } from "@/lib/ai/service";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Onboarding } from "@/components/onboarding";
 import { RevenueChart } from "@/components/revenue-chart";
@@ -52,6 +58,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const prev30 = ordersInRange(db, new Date(now.getTime() - 60 * 86400000), new Date(now.getTime() - 30 * 86400000));
   const s30 = summarize(db, last30);
   const sPrev = summarize(db, prev30);
+
+  // Insight AI tile: Owner/Admin with report access; on demand, cached per day (lib/ai/service.ts).
+  const showInsight = can(access?.role, "ai.use") && can(access?.role, "reports.view");
+  const ai = aiStatus();
+  const insight = showInsight ? cachedInsight(db, "30") : null;
 
   const counts = {
     unpaid: db.orders.filter((o) => o.status === "unpaid").length,
@@ -286,6 +297,33 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           )}
         </Section>
+
+        {showInsight && (
+          <Section
+            id="insight-ai"
+            title="Insight AI"
+            icon={<Lightbulb />}
+            description={insight ? `${insight.headline} · 30 hari terakhir` : "Ringkasan 30 hari dari AI, dibuat sesuai permintaan dan disimpan sehari"}
+            actions={<CardLink href="/ai/insight">Lihat insight</CardLink>}
+            className="md:col-span-6 lg:col-span-12"
+          >
+            {insight ? (
+              <div className="space-y-3">
+                <AiLabel>Dibuat oleh AI, cocokkan dengan angka di atas</AiLabel>
+                {insight.summary && <p className="text-[15px]">{insight.summary}</p>}
+                <InsightLists run={insight} compact />
+              </div>
+            ) : !ai.enabled ? (
+              <p className="text-sm text-muted">{NO_KEY_MESSAGE}. Halaman lain tidak terpengaruh.</p>
+            ) : (
+              <ActionForm action={insightAction} className="space-y-2">
+                <input type="hidden" name="period" value="30" />
+                <SubmitButton className="btn" icon={<Lightbulb aria-hidden className="size-4" />}>Buat insight hari ini</SubmitButton>
+                <AiPending />
+              </ActionForm>
+            )}
+          </Section>
+        )}
       </div>
     </>
   );
