@@ -21,7 +21,7 @@ const POP =
  * Top bar, the app's only navigation chrome on desktop: a soft strip, sticky, so content scrolls under it.
  * Left: wordmark, demo flag, then the hub tabs (lg and up; dropdowns for hubs with several pages).
  * Tablet (md to lg): a menu button that opens the same sheet as the phone Menu, and the current page name.
- * Right: date (very wide screens), search (field from 1400px, icon below; Ctrl/Cmd+K), work-queue
+ * Right: date (very wide screens), search (field from 1520px, icon below; Ctrl/Cmd+K), work-queue
  * notifications, settings and the account menu (theme, mode, Keluar).
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
@@ -61,13 +61,13 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           <button
             type="button"
             onClick={openSearch}
-            className="soft-inset mr-1 hidden h-10 w-64 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg min-[1400px]:flex"
+            className="soft-inset mr-1 hidden h-10 w-64 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg min-[1520px]:flex"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
             <kbd className="rounded-sm border border-border px-1.5 font-sans text-[12px] font-semibold text-neutral-strong">Ctrl K</kbd>
           </button>
-          <button type="button" onClick={openSearch} className="icon-btn min-[1400px]:hidden" aria-label="Cari (Ctrl+K)" title="Cari (Ctrl K)">
+          <button type="button" onClick={openSearch} className="icon-btn min-[1520px]:hidden" aria-label="Cari (Ctrl+K)" title="Cari (Ctrl K)">
             <Search aria-hidden className="size-[18px]" />
           </button>
 
