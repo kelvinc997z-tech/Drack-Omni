@@ -74,9 +74,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         actions={
           <>
             {canAgent && (
-              <Link href="/ai" className="btn">
+              <Link href="/ai" className="btn" title="AI membaca antrean dan mengusulkan langkah per pesanan. Tidak ada yang berubah sebelum Anda setujui.">
                 <Bot aria-hidden className="size-4" />
-                AI Agent
+                Minta AI mengusulkan proses
               </Link>
             )}
             <Link href="/orders/new" className="btn">

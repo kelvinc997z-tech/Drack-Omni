@@ -62,12 +62,12 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
             <b className="font-semibold">{number(unmapped)} listing belum di-mapping.</b> Stoknya tidak ikut sinkron dan pesanannya tidak memotong stok.
           </p>
           <Link href="/listings?filter=unmapped" className="btn-sm btn">Tampilkan</Link>
-          {canAi && <Link href="/ai/mapping" className="btn-sm btn">Saran mapping AI</Link>}
+          {canAi && <Link href="/ai/mapping" className="btn-sm btn">Minta AI mencarikan SKU</Link>}
         </div>
       )}
       {unmapped > 0 && filter === "unmapped" && canAi && (
         <p className="mb-4 text-sm text-muted">
-          Banyak yang belum di-mapping? <Link href="/ai/mapping" className="font-semibold text-primary underline">Minta saran mapping dari AI</Link>, lalu terima satu per satu.
+          Banyak yang belum di-mapping? <Link href="/ai/mapping" className="font-semibold text-primary underline">Minta AI mencarikan master SKU-nya</Link>. Anda memeriksa dan menerima setiap saran.
         </p>
       )}
 

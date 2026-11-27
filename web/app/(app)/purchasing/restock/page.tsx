@@ -40,7 +40,7 @@ export default async function RestockPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Saran restock"
         subtitle={`Dihitung dari penjualan ${RESTOCK_DEFAULTS.windowDays} hari terakhir (penjualan bundle dihitung ke komponennya), lead time pemasok, stok tersedia, dan barang yang masih dalam perjalanan.`}
-        actions={canAi ? <Link href="/ai/forecast" className="btn"><TrendingUp aria-hidden className="size-4" /> Ramalan stok AI</Link> : undefined}
+        actions={canAi ? <Link href="/ai/forecast" className="btn"><TrendingUp aria-hidden className="size-4" /> Minta AI meramal stok</Link> : undefined}
       />
       <StatRow>
         <Stat label="SKU perlu dipesan" value={number(todo.length)} tone={todo.length ? "warn" : "good"} />

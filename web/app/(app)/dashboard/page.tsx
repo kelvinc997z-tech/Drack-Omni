@@ -314,12 +314,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <InsightLists run={insight} compact />
               </div>
             ) : !ai.enabled ? (
-              <p className="text-sm text-muted">{NO_KEY_MESSAGE}. Halaman lain tidak terpengaruh.</p>
+              <p className="text-sm text-muted">AI belum aktif untuk bisnis ini{access?.role === "owner" ? "; cara mengaktifkannya ada di halaman Insight" : ". Minta Owner mengaktifkannya"}. Halaman lain tidak terpengaruh. <span className="sr-only">({NO_KEY_MESSAGE})</span></p>
             ) : (
               <ActionForm action={insightAction} className="space-y-2">
                 <input type="hidden" name="period" value="30" />
-                <SubmitButton className="btn" icon={<Lightbulb aria-hidden className="size-4" />}>Buat insight hari ini</SubmitButton>
-                <AiPending />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <SubmitButton className="btn max-sm:w-full" icon={<Lightbulb aria-hidden className="size-4" />}>Minta AI merangkum 30 hari</SubmitButton>
+                  <span className="text-xs text-muted">Biasanya 10–40 detik. AI hanya membaca angka ringkasan; tidak ada data yang berubah.</span>
+                </div>
+                <AiPending text="AI sedang merangkum 30 hari terakhir. Biasanya 10–40 detik." />
               </ActionForm>
             )}
           </Section>

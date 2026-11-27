@@ -49,7 +49,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
         actions={
           can(access?.role, "ai.use") ? (
             <Link href={`/ai/seo?sku=${encodeURIComponent(p.sku)}`} className="btn">
-              <PenLine aria-hidden className="size-4" /> Saran judul & deskripsi (AI)
+              <PenLine aria-hidden className="size-4" /> Minta AI menulis judul & deskripsi
             </Link>
           ) : undefined
         }
