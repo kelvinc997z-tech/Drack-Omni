@@ -2,9 +2,12 @@ import { History, Lightbulb, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { insightAction } from "@/app/ai-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { AiPending } from "@/components/ai/ai-client";
+import { AiPending, LiveStepper, StepSignal } from "@/components/ai/ai-client";
 import { AiDisabledNotice, AiLabel, AiMeta, QuotaNote } from "@/components/ai/ai-ui";
 import { InsightLists } from "@/components/ai/insight-view";
+import { AiToolChip } from "@/components/ai/tools";
+import { HowItWorks } from "@/components/how-it-works";
+import type { Step } from "@/components/stepper";
 import { Card, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { aiStatus } from "@/lib/ai/config";
 import { INSIGHT_PERIODS, insightAggregates, isInsightPeriod, type InsightPeriod } from "@/lib/ai/insights";
@@ -15,6 +18,12 @@ import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { dateTime, number, rupiah } from "@/lib/format";
+
+const STEPS: Step[] = [
+  { label: "Pilih periode", hint: "Pilih 7, 30 atau 90 hari. Angka di bawah langsung mengikuti periode itu." },
+  { label: "Buat insight", hint: "AI membaca angka ringkasan periode ini dan menuliskan tren, hal yang janggal dan saran." },
+  { label: "Baca dan cocokkan", hint: "Bandingkan tulisan AI dengan angka hitungan sistem di atasnya sebelum mengambil keputusan." },
+];
 
 export default async function AiInsightPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const db = await getDB();
@@ -31,10 +40,11 @@ export default async function AiInsightPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        title="Insight AI"
-        subtitle="Ringkasan tren, toko dan SKU terbaik, anomali dan rekomendasi. AI hanya menerima angka agregat (total, per channel, per toko, SKU teratas), bukan data pesanan atau pembeli."
+        leading={<AiToolChip id="insight" />}
+        title="Insight"
+        subtitle="Ringkasan penjualan dari AI: tren, toko dan SKU terbaik, hal yang janggal, dan saran. AI hanya melihat angka ringkasan, bukan data pesanan atau pembeli."
         actions={
-          <ul className="seg" aria-label="Periode">
+          <ul className="seg" aria-label="Periode insight">
             {(Object.keys(INSIGHT_PERIODS) as InsightPeriod[]).map((p) => (
               <li key={p}>
                 <Link href={`/ai/insight?period=${p}`} aria-current={p === period ? "page" : undefined} className="seg-item">
@@ -45,7 +55,19 @@ export default async function AiInsightPage({ searchParams }: { searchParams: Pr
           </ul>
         }
       />
-      <AiDisabledNotice status={status} />
+      <AiDisabledNotice status={status} role={role} />
+
+      <section id="langkah" aria-label="Alur Insight" className="card mb-5 scroll-mt-24 space-y-4 p-4 md:mb-6 md:p-5">
+        <LiveStepper key={run?.key ?? `none-${period}`} steps={STEPS} current={run ? 2 : 1} label="Langkah Insight" />
+        <HowItWorks
+          items={[
+            "AI menerima total, per channel, per toko, 8 SKU teratas dan deret harian periode ini, dibanding periode sebelumnya. Tidak ada baris pesanan atau data pembeli.",
+            "Insight disimpan sekali per hari per periode, jadi membuka halaman ini lagi tidak memakai kuota. Tekan Perbarui bila ingin tulisan baru.",
+            "Insight hanya bacaan: tidak ada data yang diubah.",
+          ]}
+        />
+      </section>
+
       <StatRow>
         <Stat label="Pesanan" value={number(f.orders)} hint={`${number(f.prevOrders)} periode sebelumnya`} />
         <Stat label="Omzet" value={rupiah(f.revenue)} hint={`${rupiah(f.prevRevenue)} periode sebelumnya`} />
@@ -62,20 +84,22 @@ export default async function AiInsightPage({ searchParams }: { searchParams: Pr
               <InsightLists run={run} />
             </>
           ) : (
-            <Empty title="Belum ada insight untuk periode ini hari ini">Tekan Buat insight. Hasilnya disimpan sampai besok.</Empty>
+            <Empty title={`Belum ada insight ${INSIGHT_PERIODS[period]} untuk hari ini`}>Tekan Buat insight. Hasilnya disimpan sampai besok, jadi bisa dibuka lagi tanpa memakai kuota.</Empty>
           )}
           <ActionForm action={insightAction} className="space-y-2" inlineError>
+            <StepSignal step={1} busy="AI sedang membaca angka periode ini. Biasanya 10–40 detik." />
             <input type="hidden" name="period" value={period} />
             {run && <input type="hidden" name="refresh" value="1" />}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {status.enabled && canView ? (
-                <SubmitButton className={run ? "btn" : "btn-primary"} icon={<RefreshCw aria-hidden className="size-4" />}>{run ? "Perbarui insight" : "Buat insight"}</SubmitButton>
+                <SubmitButton className={`${run ? "btn" : "btn-primary"} max-sm:w-full`} icon={<RefreshCw aria-hidden className="size-4" />}>{run ? "Perbarui insight" : "Buat insight"}</SubmitButton>
               ) : (
-                <button type="button" className="btn" disabled><RefreshCw aria-hidden className="size-4" /> Buat insight</button>
+                <button type="button" className="btn max-sm:w-full" disabled><RefreshCw aria-hidden className="size-4" /> Buat insight</button>
               )}
-              <QuotaNote {...quota} />
+              <span className="text-xs text-muted">Biasanya 10–40 detik.</span>
             </div>
-            <AiPending />
+            <QuotaNote {...quota} />
+            <AiPending text="AI sedang membaca angka. Biasanya 10–40 detik; biarkan halaman ini terbuka." looking={["Omzet, pesanan dan laba periode ini dan sebelumnya", "Angka per channel, per toko dan SKU teratas"]} />
           </ActionForm>
         </div>
       </Card>
