@@ -525,6 +525,51 @@
     @apply inline-flex items-center gap-1 rounded-sm px-1.5 py-px text-xs font-semibold whitespace-nowrap;
   }
 
+  /* Stepper (components/stepper.tsx): numbered dots on a rail, label under each dot. Done = check,
+     current = solid blue, later = pressed-in number. The rail between dots turns blue up to the current step. */
+  .stepper {
+    @apply grid gap-1;
+  }
+  .stepper-item {
+    @apply relative flex min-w-0 flex-col items-center gap-1.5 text-center;
+  }
+  .stepper-item:not(:first-child)::before {
+    content: "";
+    @apply absolute top-[17px] right-1/2 h-0.5 w-full rounded-full bg-border-strong/50;
+  }
+  .stepper-item:is([data-state="done"], [data-state="current"]):not(:first-child)::before {
+    @apply bg-primary;
+  }
+  .stepper-dot {
+    @apply soft-inset relative z-[1] grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-muted tabular-nums;
+  }
+  .stepper-item[data-state="current"] .stepper-dot {
+    @apply bg-primary text-on-primary shadow-[var(--shadow-accent-sm)];
+  }
+  .stepper-item[data-state="done"] .stepper-dot {
+    @apply bg-success-soft text-success shadow-none;
+  }
+  .stepper-label {
+    @apply max-w-full text-[13px] leading-tight font-medium text-muted md:text-sm;
+  }
+  .stepper-item[data-state="current"] .stepper-label {
+    @apply font-semibold text-primary;
+  }
+  .stepper-item[data-state="done"] .stepper-label {
+    @apply text-fg;
+  }
+
+  /* "Cara kerja" disclosure (components/how-it-works.tsx): a quiet well that opens in place */
+  .how-it-works {
+    @apply soft-inset rounded-md border border-border;
+  }
+  .how-it-works-summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-semibold text-primary select-none md:min-h-10;
+  }
+  .how-it-works-summary::-webkit-details-marker {
+    display: none;
+  }
+
   .sr-only-focusable:not(:focus) {
     @apply sr-only;
   }

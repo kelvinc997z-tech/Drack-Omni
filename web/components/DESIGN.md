@@ -137,10 +137,26 @@ Numbers: `tabular-nums` everywhere, right-aligned (`.num`), unit in the column h
 | `.input`, `.label`, `.hint` | fields (44px on touch layouts, 36px from `md`), visible label, helper text |
 | `.table`, `.table-hover`, `.table-flush`, `.num` | statement-style table; `table-flush` drops the side padding inside tiles; `tfoot` gets the dark totals rule |
 | `.tag` | status or label tag (square-cornered, tinted, always text) |
+| `.stepper`, `.stepper-item`, `.stepper-dot`, `.stepper-label` | step progress (used by `Stepper`): dots on a rail, done = check on success tint, current = solid blue, later = pressed-in number |
+| `.how-it-works`, `.how-it-works-summary` | "Cara kerja" disclosure (used by `HowItWorks`): quiet inset well, 44px summary row |
 | `.empty` | empty state block (used by `Empty`): card-body padding; inside a `.tile` it drops the side padding so it starts at the heading's edge |
 | `.code` | identifier text |
 
-React building blocks: `HubTabs` (top-bar hub tabs with dropdowns, `components/top-nav.tsx`), `SectionNav` (section tabs, current one inset), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `FormAlert` (error, warning or confirmation under a form: tinted box, icon plus text; `ActionForm inlineError`, login and the account flows all use it), `ThemeToggle` (a `.seg` radio group, current option pressed in like every other segmented control), `ThemeCycleButton`, `toast()`, `RevenueChart`.
+React building blocks: `HubTabs` (top-bar hub tabs with dropdowns, `components/top-nav.tsx`), `SectionNav` (section tabs, current one inset), `MobileNav` (bottom bar and menu sheet), `TopBar` and `CommandPalette` (`components/top-bar.tsx`), `PageHeader`, `Section` (report block as a bento tile), `StatRow` + `Stat` (figure tiles; with `href` the whole figure is a link), `Card` (panel), `CardLink` (text link with chevron), `ProductThumb`/`ProductCell`, `ChannelBadge`, `StatusBadge`, `Empty`, `ActionForm`/`SubmitButton`, `FormAlert` (error, warning or confirmation under a form: tinted box, icon plus text; `ActionForm inlineError`, login and the account flows all use it), `ThemeToggle` (a `.seg` radio group, current option pressed in like every other segmented control), `ThemeCycleButton`, `toast()`, `RevenueChart`, `Stepper` (`components/stepper.tsx`), `HowItWorks` (`components/how-it-works.tsx`).
+
+### Guided flows (AI tools, 2026-11)
+
+Every AI page follows one pattern so a first-time user knows what to do and what will happen:
+
+1. `PageHeader` with the tool's icon chip as `leading` (`AiToolChip`), a plain title ("Agent pesanan", "Mapping SKU") and one sentence on what it does.
+2. A flow panel (`id="langkah"`): `Stepper` with 3–4 short verb labels, the approval line (`AiApprovalNote`: "AI hanya mengusulkan. Tidak ada yang berubah sampai Anda menyetujuinya.") and a closed `HowItWorks` that says what data the AI reads, what each term means, and what never happens.
+3. Numbered cards that match the stepper ("1. Analisis antrean", "2. Tinjau usulan", "4. Hasil"). Each primary button names its action and the wait ("Biasanya 10–40 detik."); while it runs, `AiPending` lists what the AI is reading and `StepSignal` moves the stepper to that step (`LiveStepper` listens).
+4. Terms in plain words: "Yakin 92%", "Habis dalam ±5 hari", "Saran sistem". Results say what changed and link the next step ("Stok kurang: buat PO", "Mapping listing dulu", "Analisis lagi").
+5. Anything that changes data asks first in a modal `<dialog>` (focus stays inside, Escape closes, focus returns to the opener) that lists what will happen and what will not ("AI tidak membatalkan pesanan, tidak mengubah harga"). Bulk selection shows a sticky bar with the count and the action ("3 pesanan dipilih · Jalankan").
+6. The AI hub (`/ai`) opens with `AiToolsIntro` ("Apa yang bisa dibantu AI"): one card per tool with what, when and one action; open on a first visit, folded to a line once there is work to review; on phones each tool is one tappable row.
+7. Without `GEMINI_API_KEY`, `AiDisabledNotice` tells the Owner the three steps to switch it on and tells other roles to ask the Owner. Entry points on other pages say what clicking does ("Minta AI mengusulkan proses", "Minta AI mencarikan SKU").
+
+`Stepper` is not interactive (steps are not links); its line under the dots ("Langkah 2 dari 4: Tinjau usulan. …") is `aria-live` so the change is announced.
 
 ## Icons
 
