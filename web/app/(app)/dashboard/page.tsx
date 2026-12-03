@@ -22,6 +22,7 @@ import { dayKey, number, rupiah } from "@/lib/format";
 import type { OrderChannel } from "@/lib/fulfilment/common";
 import { expiryAlert } from "@/lib/inventory/lots";
 import { payablesSummary } from "@/lib/inventory/payables";
+import { agingSummary, receivableRows } from "@/lib/sales/receivables";
 
 const CHANNEL_BAR: Record<OrderChannel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia", manual: "bg-ch-manual" };
 const AS_OF = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
@@ -106,6 +107,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const expiry = expiryAlert(db);
   if (expiry.expired) queue.push({ href: "/lots", label: "Lot kedaluwarsa", note: `${number(expiry.expiredUnits)} unit tidak dijual lagi; buang atau retur ke pemasok`, n: expiry.expired, tone: "text-danger" });
   if (expiry.expiring) queue.push({ href: "/lots", label: "Lot segera kedaluwarsa", note: "Kedaluwarsa dalam 30 hari; jual dulu (FEFO)", n: expiry.expiring, tone: "text-warning" });
+  // Overdue customer invoices (Piutang): Owner/Admin only, and only when something is overdue.
+  if (can(access?.role, "receivables.manage")) {
+    const ar = agingSummary(receivableRows(db, dayKey(now)));
+    if (ar.overdueCount) queue.push({ href: "/sales/receivables", label: "Piutang lewat jatuh tempo", note: `${rupiah(ar.overdueAmount)} belum dibayar pelanggan`, n: ar.overdueCount, tone: "text-danger" });
+  }
 
   return (
     <>

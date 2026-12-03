@@ -1,6 +1,7 @@
 import { isManual, ORDER_CHANNEL_LABEL, orderChannel, PAYMENT_LABEL, SALES_CHANNEL_LABEL, sellerName } from "@/lib/fulfilment/common";
 import { dateOnly, rupiah } from "@/lib/format";
 import type { DB, Order } from "@/lib/types";
+import { OrderSubtotalRows } from "@/components/sales/order-extras";
 
 function payment(db: DB, o: Order) {
   if (isManual(o)) return PAYMENT_LABEL[o.paymentStatus ?? "unpaid"];
@@ -81,7 +82,7 @@ export function Invoices({ db, orders, size = "a4" }: { db: DB; orders: Order[];
                 <p className="font-semibold">{paid}</p>
               </div>
               <dl className="w-full max-w-xs space-y-1 tabular-nums">
-                <div className="flex justify-between"><dt className="text-black/60">Subtotal</dt><dd>{rupiah(o.subtotal)}</dd></div>
+                <OrderSubtotalRows o={o} />
                 <div className="flex justify-between"><dt className="text-black/60">Ongkos kirim</dt><dd>{rupiah(o.shippingFee)}</dd></div>
                 <div className="flex justify-between border-t border-black/30 pt-1.5 text-base font-semibold"><dt>Total</dt><dd>{rupiah(o.total)}</dd></div>
               </dl>

@@ -2,9 +2,10 @@
 
 import { CircleCheck, Minus, Plus, Printer, ScanBarcode, Search, ShoppingBasket, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { posCheckoutAction } from "@/app/pos-actions";
+import { previewCartAction, type CartPreview } from "@/app/sales-actions";
 import { toast } from "@/components/toaster";
 import type { GuardedResult } from "@/lib/auth/guarded-action";
 import { number, rupiah } from "@/lib/format";
@@ -27,7 +28,9 @@ function PayButton({ disabled, total }: { disabled: boolean; total: number }) {
   );
 }
 
-export function PosTerminal({ products, warehouses, defaultWarehouseId, today }: { products: PosProduct[]; warehouses: { id: string; name: string }[]; defaultWarehouseId: string; today: { count: number; total: number } }) {
+export type PosCustomer = { id: string; name: string; phone: string; group: string };
+
+export function PosTerminal({ products, warehouses, defaultWarehouseId, today, customers = [], loyalty = false, canOverride = false }: { products: PosProduct[]; warehouses: { id: string; name: string }[]; defaultWarehouseId: string; today: { count: number; total: number }; customers?: PosCustomer[]; loyalty?: boolean; canOverride?: boolean }) {
   const [warehouseId, setWarehouseId] = useState(defaultWarehouseId);
   const [q, setQ] = useState("");
   const [cart, setCart] = useState<{ sku: string; qty: number }[]>([]);
@@ -35,6 +38,13 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
   const [payment, setPayment] = useState<PaymentMethod>("cash");
   const [cash, setCash] = useState("");
   const [customer, setCustomer] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [voucher, setVoucher] = useState("");
+  const [points, setPoints] = useState("");
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [rawPreview, setPreview] = useState<CartPreview | null>(null);
+  // An empty cart has no preview (derived, so no state reset inside the effect).
   const [done, setDone] = useState<{ id: string; total: number; change: number } | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -46,7 +56,34 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
   );
   const lines = cart.map((c) => ({ ...c, product: bySku.get(c.sku)! })).filter((l) => l.product);
   const totals = cartTotals(lines.map((l) => ({ price: l.product.price, qty: l.qty })), parseRp(discount), parseRp(cash));
-  const cashShort = payment === "cash" && parseRp(cash) < totals.total;
+  // Server preview: pricelist, promo, voucher, points and PPN. The server prices the sale again on checkout.
+  const previewKey = JSON.stringify({ cart, customerId, phone, voucher, points, discount, prices });
+  useEffect(() => {
+    if (!cart.length) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const r = await previewCartAction({
+        customerId: customerId || undefined,
+        phone,
+        lines: cart.map((c) => ({ sku: c.sku, qty: c.qty, price: canOverride ? prices[c.sku] : undefined })),
+        voucherCode: voucher,
+        redeemPoints: parseRp(points),
+        manualDiscount: parseRp(discount),
+      });
+      if (live) setPreview(r);
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // previewKey carries every input of the preview.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
+  const preview = cart.length ? rawPreview : null;
+  const priced = preview?.ok ? preview.cart : null;
+  const payTotal = priced ? priced.goods : totals.total;
+  const unitPrice = (sku: string) => priced?.lines.find((l) => l.sku === sku)?.price ?? bySku.get(sku)?.price ?? 0;
+  const cashShort = payment === "cash" && parseRp(cash) < payTotal;
   const stockOf = (sku: string) => bySku.get(sku)?.stock[warehouseId] ?? 0;
 
   const add = (sku: string) => {
@@ -69,6 +106,11 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
     setDiscount("");
     setCash("");
     setCustomer("");
+    setCustomerId("");
+    setPhone("");
+    setVoucher("");
+    setPoints("");
+    setPrices({});
     setPayment("cash");
     search.current?.focus();
   };
@@ -77,10 +119,10 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
     const r = await posCheckoutAction(prev, f);
     if (r) toast(r.ok, r.message);
     if (r?.ok && r.id) {
-      // Recompute from the submitted form, not from render state captured by this closure.
-      const sold = (JSON.parse(String(f.get("lines") ?? "[]")) as { sku: string; qty: number }[]).map((l) => ({ price: bySku.get(l.sku)?.price ?? 0, qty: l.qty }));
-      const t = cartTotals(sold, parseRp(String(f.get("discount") ?? "")), parseRp(String(f.get("cashReceived") ?? "")));
-      setDone({ id: r.id, total: t.total, change: f.get("payment") === "cash" ? t.change : 0 });
+      // Totals from the submitted form (the preview total the cashier saw), not render state captured by this closure.
+      const total = Number(f.get("previewTotal") ?? 0);
+      const cashIn = parseRp(String(f.get("cashReceived") ?? ""));
+      setDone({ id: r.id, total, change: f.get("payment") === "cash" ? Math.max(0, cashIn - total) : 0 });
       reset();
     }
     return r;
@@ -171,6 +213,9 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
         <input type="hidden" name="warehouseId" value={warehouseId} />
         <input type="hidden" name="lines" value={JSON.stringify(cart)} />
         <input type="hidden" name="payment" value={payment} />
+        <input type="hidden" name="customerId" value={customerId} />
+        <input type="hidden" name="prices" value={canOverride ? JSON.stringify(prices) : ""} />
+        <input type="hidden" name="previewTotal" value={payTotal} />
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
           <h2 className="text-[15px] font-semibold">Keranjang</h2>
           <span className="text-xs text-muted">Hari ini: {number(today.count)} transaksi, {rupiah(today.total)}</span>
@@ -199,7 +244,20 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
               <li key={l.sku} className="flex items-center gap-2 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{l.product.name}</p>
-                  <p className="text-xs text-muted tabular-nums">{rupiah(l.product.price)} × {l.qty} = {rupiah(l.product.price * l.qty)}</p>
+                  {canOverride ? (
+                    <label className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                      <span className="sr-only">Harga {l.product.name}</span>
+                      <input
+                        inputMode="numeric"
+                        value={prices[l.sku] ?? unitPrice(l.sku)}
+                        onChange={(e) => setPrices((p) => ({ ...p, [l.sku]: parseRp(e.target.value) }))}
+                        className="input h-8 min-h-8 w-24 px-2 text-right text-xs tabular-nums"
+                      />
+                      × {l.qty}
+                    </label>
+                  ) : (
+                    <p className="text-xs text-muted tabular-nums">{rupiah(unitPrice(l.sku))} × {l.qty} = {rupiah(unitPrice(l.sku) * l.qty)}</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" className="btn btn-icon md:min-h-11 md:min-w-11" onClick={() => setQty(l.sku, l.qty - 1)} aria-label={`Kurangi ${l.product.name}`}>
@@ -233,10 +291,52 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
               <input id="pos-disc" name="discount" inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d]/g, ""))} placeholder="0" className="input w-full md:min-h-11" />
             </div>
             <div>
-              <label htmlFor="pos-cust" className="label">Pelanggan (opsional)</label>
+              <label htmlFor="pos-cust" className="label">Nama pelanggan</label>
               <input id="pos-cust" name="customer" value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={60} placeholder="Pelanggan umum" className="input w-full md:min-h-11" />
             </div>
           </div>
+
+          <details className="rounded-md border border-border" open={!!(customerId || phone || voucher)}>
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold">
+              Pelanggan, voucher & poin
+              {priced && priced.discountTotal > 0 && <span className="text-xs font-normal text-success">Hemat {rupiah(priced.discountTotal)}</span>}
+            </summary>
+            <div className="space-y-3 border-t border-border p-3">
+              {customers.length > 0 && (
+                <div>
+                  <label htmlFor="pos-cid" className="label">Pelanggan terdaftar</label>
+                  <select id="pos-cid" value={customerId} onChange={(e) => { setCustomerId(e.target.value); setPoints(""); const c = customers.find((x) => x.id === e.target.value); if (c) setCustomer(c.name); }} className="input w-full md:min-h-11">
+                    <option value="">Tidak dipilih</option>
+                    {customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.group ? ` · ${c.group}` : ""}{c.phone ? ` · ${c.phone}` : ""}</option>)}
+                  </select>
+                </div>
+              )}
+              {!customerId && (
+                <div>
+                  <label htmlFor="pos-phone" className="label">atau No. HP pelanggan</label>
+                  <input id="pos-phone" name="customerPhone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812-…" className="input w-full md:min-h-11" />
+                  <p className="hint">Nomor baru tersimpan sebagai pelanggan dan mengumpulkan poin.</p>
+                </div>
+              )}
+              {preview?.ok && preview.customer && (
+                <p className="text-sm text-neutral-strong">{preview.customer.name}{loyalty ? ` · ${number(preview.customer.points)} poin` : ""}</p>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="pos-voucher" className="label">Kode voucher</label>
+                  <input id="pos-voucher" name="voucherCode" value={voucher} onChange={(e) => setVoucher(e.target.value.toUpperCase())} autoComplete="off" className="input w-full uppercase md:min-h-11" />
+                </div>
+                {loyalty && (
+                  <div>
+                    <label htmlFor="pos-points" className="label">Tukar poin</label>
+                    <input id="pos-points" name="redeemPoints" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value.replace(/[^\d]/g, ""))} disabled={!preview?.ok || !preview.customer} placeholder="0" className="input w-full md:min-h-11" />
+                  </div>
+                )}
+              </div>
+              {preview && !preview.ok && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{preview.message}</p>}
+              {priced?.notes.map((n) => <p key={n} className="text-xs text-muted">{n}</p>)}
+            </div>
+          </details>
 
           <fieldset>
             <legend className="label">Metode pembayaran</legend>
@@ -252,11 +352,11 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
           {payment === "cash" && (
             <div>
               <label htmlFor="pos-cash" className="label">Uang diterima (Rp)</label>
-              <input id="pos-cash" name="cashReceived" inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(totals.total)} className="input w-full md:min-h-11" />
+              <input id="pos-cash" name="cashReceived" inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d]/g, ""))} placeholder={String(payTotal)} className="input w-full md:min-h-11" />
               <div className="mt-2 flex flex-wrap gap-2">
-                {[totals.total, 50000, 100000, 200000].filter((v, i, a) => v > 0 && v >= totals.total && a.indexOf(v) === i).map((v) => (
+                {[payTotal, 50000, 100000, 200000].filter((v, i, a) => v > 0 && v >= payTotal && a.indexOf(v) === i).map((v) => (
                   <button key={v} type="button" className="btn-soft min-h-11 md:min-h-11" onClick={() => setCash(String(v))}>
-                    {v === totals.total ? "Uang pas" : rupiah(v)}
+                    {v === payTotal ? "Uang pas" : rupiah(v)}
                   </button>
                 ))}
               </div>
@@ -264,17 +364,21 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
           )}
 
           <dl className="space-y-1 text-sm">
-            <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{rupiah(totals.gross)}</dd></div>
-            {totals.discount > 0 && <div className="flex justify-between"><dt className="text-muted">Diskon</dt><dd className="tabular-nums">−{rupiah(totals.discount)}</dd></div>}
-            <div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{rupiah(totals.total)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{rupiah(priced ? priced.itemsGross : totals.gross)}</dd></div>
+            {priced
+              ? priced.discounts.map((d, i) => <div key={i} className="flex justify-between"><dt className="text-muted">{d.label}</dt><dd className="tabular-nums">−{rupiah(d.amount)}</dd></div>)
+              : totals.discount > 0 && <div className="flex justify-between"><dt className="text-muted">Diskon</dt><dd className="tabular-nums">−{rupiah(totals.discount)}</dd></div>}
+            {priced?.tax && <div className="flex justify-between"><dt className="text-muted">PPN {priced.tax.rate}%{priced.tax.inclusive ? " (termasuk)" : ""}</dt><dd className="tabular-nums">{rupiah(priced.tax.ppn)}</dd></div>}
+            <div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{rupiah(payTotal)}</dd></div>
+            {priced && priced.pointsEarned > 0 && <div className="flex justify-between text-xs text-muted"><dt>Poin didapat</dt><dd className="tabular-nums">+{number(priced.pointsEarned)}</dd></div>}
             {payment === "cash" && parseRp(cash) > 0 && (
               <div className={`flex justify-between ${cashShort ? "text-danger" : "text-success"}`}>
                 <dt>{cashShort ? "Kurang" : "Kembalian"}</dt>
-                <dd className="font-semibold tabular-nums">{rupiah(cashShort ? totals.total - parseRp(cash) : totals.change)}</dd>
+                <dd className="font-semibold tabular-nums">{rupiah(cashShort ? payTotal - parseRp(cash) : parseRp(cash) - payTotal)}</dd>
               </div>
             )}
           </dl>
-          <PayButton disabled={lines.length === 0 || cashShort} total={totals.total} />
+          <PayButton disabled={lines.length === 0 || cashShort || (preview !== null && !preview.ok)} total={payTotal} />
           {lines.length > 0 && (
             <button type="button" className="btn-ghost w-full md:min-h-11" onClick={reset}>
               Kosongkan keranjang
@@ -293,7 +397,7 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today }:
             <ShoppingBasket aria-hidden className="size-5" />
             {number(lines.reduce((a, l) => a + l.qty, 0))} barang
           </span>
-          <span className="rounded-md bg-on-primary/15 px-4 py-2 text-base font-semibold tabular-nums">{rupiah(totals.total)}</span>
+          <span className="rounded-md bg-on-primary/15 px-4 py-2 text-base font-semibold tabular-nums">{rupiah(payTotal)}</span>
         </a>
       )}
     </div>

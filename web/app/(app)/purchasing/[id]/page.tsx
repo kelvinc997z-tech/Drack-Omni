@@ -13,7 +13,9 @@ import { Gs1ReceiveScan } from "@/components/inventory/gs1-receive-scan";
 import { PoLandedCosts } from "@/components/inventory/po-landed-costs";
 import { isTracked } from "@/lib/inventory/lots";
 import { baseUnitOf, describeLineQty, lineValue, packCostOf, purchaseUnitsOf } from "@/lib/inventory/uom";
+import { PoTaxCard } from "@/components/sales/po-tax-card";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
+import { taxOf } from "@/lib/sales/store";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { businessNameOf } from "@/lib/auth/tenants";
@@ -286,6 +288,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
 
       {payable && <PoPayments payable={payable} canManage={can(role, "finance.manage")} />}
       {can(role, "inventory.valuation") && !po.dropship && po.receipts.length > 0 && <PoLandedCosts db={db} po={po} icon={<Coins />} />}
+      {can(role, "tax.view") && po.status !== "draft" && po.status !== "cancelled" && <PoTaxCard po={po} defaultRate={taxOf(db).rate} canEdit={can(role, "sales.config")} />}
 
       <Card icon={<History />} title="Riwayat penerimaan" className="mt-4">
         {po.receipts.length === 0 ? (

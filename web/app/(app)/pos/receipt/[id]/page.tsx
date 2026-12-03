@@ -74,10 +74,19 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         </ul>
         <div className="my-2 border-t border-dashed border-black" />
         <div className={row}><span>Subtotal</span><span>{rupiah(o.pos.gross)}</span></div>
-        {o.pos.discount > 0 && <div className={row}><span>Diskon</span><span>-{rupiah(o.pos.discount)}</span></div>}
+        {o.sales
+          ? o.sales.discounts.filter((d) => d.amount > 0).map((d, k) => <div key={k} className={row}><span className="truncate">{d.label}</span><span>-{rupiah(d.amount)}</span></div>)
+          : o.pos.discount > 0 && <div className={row}><span>Diskon</span><span>-{rupiah(o.pos.discount)}</span></div>}
+        {o.sales?.tax && (
+          <>
+            <div className={row}><span>DPP</span><span>{rupiah(o.sales.tax.dpp)}</span></div>
+            <div className={row}><span>PPN {o.sales.tax.rate}%{o.sales.tax.inclusive ? " (termasuk)" : ""}</span><span>{rupiah(o.sales.tax.ppn)}</span></div>
+          </>
+        )}
         <div className={`${row} text-[1.15em] font-bold`}><span>TOTAL</span><span>{rupiah(o.total)}</span></div>
         <div className={row}><span>{PAYMENT_METHOD_LABEL[o.pos.payment]}</span><span>{rupiah(o.pos.cashReceived)}</span></div>
         {o.pos.payment === "cash" && <div className={row}><span>Kembali</span><span>{rupiah(o.pos.change)}</span></div>}
+        {o.sales?.pointsEarned ? <div className={row}><span>Poin didapat</span><span>+{o.sales.pointsEarned}</span></div> : null}
         <div className="my-2 border-t border-dashed border-black" />
         <p className="text-center">Terima kasih sudah berbelanja.</p>
       </article>

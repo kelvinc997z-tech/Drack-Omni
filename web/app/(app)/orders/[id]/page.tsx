@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { addOrderNoteAction, createTagAction, deleteOrderNoteAction, deleteTagAction, markManualPaidAction, toggleOrderTagAction } from "@/app/fulfilment-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ReturnBadge, TAG_TONE, TagChip } from "@/components/fulfilment/bits";
+import { OrderBilling, OrderCustomerLink, OrderSubtotalRows } from "@/components/sales/order-extras";
 import { Card, ChannelBadge, PageHeader, StatusBadge } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
@@ -84,7 +85,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               </table>
             </div>
             <dl className="ml-auto max-w-xs space-y-1 px-4 py-4 text-sm md:px-5">
-              <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd className="tabular-nums">{rupiah(o.subtotal)}</dd></div>
+              <OrderSubtotalRows o={o} />
               <div className="flex justify-between"><dt className="text-muted">Ongkir</dt><dd className="tabular-nums">{rupiah(o.shippingFee)}</dd></div>
               {o.platformFee > 0 && <div className="flex justify-between"><dt className="text-muted">Biaya platform</dt><dd className="tabular-nums">−{rupiah(o.platformFee)}</dd></div>}
               <div className="flex justify-between border-t border-border pt-1.5 font-semibold"><dt>Total dibayar pembeli</dt><dd className="tabular-nums">{rupiah(o.total)}</dd></div>
@@ -154,6 +155,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <Card title="Pembeli">
             <div className="space-y-2 p-4 text-sm md:px-5">
               <p className="font-semibold">{o.buyerName}</p>
+              <OrderCustomerLink db={db} o={o} role={role} />
               {o.buyerPhone && (
                 <p className="flex flex-wrap items-center gap-2">
                   <Phone aria-hidden className="size-4 text-muted" />
@@ -167,6 +169,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <p className="flex items-start gap-2"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" /><span>{o.buyerAddress ? `${o.buyerAddress}, ` : ""}{o.buyerCity}</span></p>
             </div>
           </Card>
+
+          <OrderBilling db={db} o={o} role={role} />
 
           <Card title="Tag" description="Klik untuk memasang atau melepas">
             <ul className="flex flex-wrap gap-2 p-4 md:px-5">
