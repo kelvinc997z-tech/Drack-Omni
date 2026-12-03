@@ -21,8 +21,8 @@ const POP =
  * Top bar, the app's only navigation chrome on desktop: a soft strip, sticky, so content scrolls under it.
  * Left: wordmark, demo flag, then the hub tabs (lg and up; dropdowns for hubs with several pages).
  * Tablet (md to lg): a menu button that opens the same sheet as the phone Menu, and the current page name.
- * Right: date (very wide screens), search (field from 1520px, icon below; Ctrl/Cmd+K), work-queue
- * notifications, settings and the account menu (theme, mode, Keluar).
+ * Right: search icon (Ctrl/Cmd+K; an icon at every width so the nine hub tabs fit), work-queue
+ * notifications (with today's date, which no longer fits in the bar beside nine hub tabs), settings and the account menu (theme, mode, Keluar).
  */
 export function TopBar({ today, mode, counts, user }: { today: string; mode: "demo" | "live"; counts: NavCounts; user: NavUser }) {
   const path = usePathname();
@@ -57,17 +57,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
         </div>
 
         <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
-          <p className="mr-2 text-xs whitespace-nowrap text-muted tabular-nums max-[1800px]:hidden">{today}</p>
-          <button
-            type="button"
-            onClick={openSearch}
-            className="soft-inset mr-1 hidden h-10 w-64 items-center gap-2 rounded-full border border-border-strong pr-1.5 pl-3 text-left text-sm text-muted transition-colors duration-150 hover:border-neutral-strong hover:text-fg min-[1520px]:flex"
-          >
-            <Search aria-hidden className="size-4 shrink-0" />
-            <span className="flex-1 truncate">Cari halaman, pesanan, SKU</span>
-            <kbd className="rounded-sm border border-border px-1.5 font-sans text-[12px] font-semibold text-neutral-strong">Ctrl K</kbd>
-          </button>
-          <button type="button" onClick={openSearch} className="icon-btn min-[1520px]:hidden" aria-label="Cari (Ctrl+K)" title="Cari (Ctrl K)">
+          <button type="button" onClick={openSearch} className="icon-btn" aria-label="Cari (Ctrl+K)" title="Cari (Ctrl K)">
             <Search aria-hidden className="size-[18px]" />
           </button>
 
@@ -80,7 +70,10 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
             )}
           </button>
           <div id={notifId} popover="auto" className={POP}>
-            <p className="border-b border-rule px-4 py-3 font-serif text-base font-semibold">Perlu tindakan</p>
+            <p className="border-b border-rule px-4 py-3 font-serif text-base font-semibold">
+              Perlu tindakan
+              <span className="block font-sans text-xs font-normal text-muted tabular-nums">{today}</span>
+            </p>
             {pending === 0 ? (
               <p className="px-4 py-6 text-sm text-muted">Tidak ada pekerjaan tertunda. Semua pesanan sudah diproses, semua listing sudah di-mapping, dan tidak ada PO yang menunggu persetujuan Anda.</p>
             ) : (

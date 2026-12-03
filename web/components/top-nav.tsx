@@ -7,8 +7,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import type { Role } from "@/lib/auth/roles";
 import { activeItem, CountTag as Count, hubCount, navHubsFor, type NavCounts, type NavHub } from "./sidebar";
 
-// Hubs from this position on fold into "Lainnya" between lg and xl (1024 to 1279px), so the bar never scrolls.
-const FOLD_AT = 4;
+// Hubs from FOLD_AT on fold into "Lainnya" between lg and xl (1024 to 1279px); with nine hubs, the ones from
+// FOLD_WIDE_AT on stay folded below 1480px. The bar never scrolls and never runs under the search icon.
+const FOLD_AT = 3;
+const FOLD_WIDE_AT = 6;
 
 // Tab look: pressed in (inset well) with blue text for the current hub, raised on hover otherwise.
 const TAB = "inline-flex h-11 items-center gap-1.5 rounded-md px-3 text-[14.5px] whitespace-nowrap transition-[color,box-shadow] duration-150";
@@ -152,6 +154,8 @@ export function HubTabs({ counts, role }: { counts: NavCounts; role?: Role }) {
   const folded = hubs.slice(FOLD_AT);
   const foldedActive = folded.some(hubOf);
   const foldedCount = folded.reduce((a, h) => a + hubCount(h, counts).n, 0);
+  const wideCount = hubs.slice(FOLD_WIDE_AT).reduce((a, h) => a + hubCount(h, counts).n, 0);
+  const countTag = (n: number, cls: string) => (n > 0 ? <span className={`min-w-5 rounded-sm bg-warning-soft px-1 text-center text-[12px] leading-[18px] font-bold text-warning tabular-nums ${cls}`}>{n}</span> : null);
 
   return (
     <nav aria-label="Menu utama" className="min-w-0 max-lg:hidden">
@@ -160,7 +164,7 @@ export function HubTabs({ counts, role }: { counts: NavCounts; role?: Role }) {
           const active = hubOf(h);
           const { n, key } = hubCount(h, counts);
           const badge = n > 0 && key ? <Count k={key} n={n} /> : null;
-          const fold = idx >= FOLD_AT ? "hidden xl:block" : "";
+          const fold = idx >= FOLD_WIDE_AT ? "hidden min-[1480px]:block" : idx >= FOLD_AT ? "hidden xl:block" : "";
           return (
             <li key={h.id} className={fold}>
               {h.items.length === 1 ? (
@@ -177,16 +181,16 @@ export function HubTabs({ counts, role }: { counts: NavCounts; role?: Role }) {
           );
         })}
         {folded.length > 0 && (
-          <li className="xl:hidden">
+          <li className="min-[1480px]:hidden">
             <Menu
               label="Lainnya"
               active={foldedActive}
               icon={<Ellipsis aria-hidden className="size-4" />}
-              badge={foldedCount > 0 ? <span className="min-w-5 rounded-sm bg-warning-soft px-1 text-center text-[12px] leading-[18px] font-bold text-warning tabular-nums">{foldedCount}</span> : null}
+              badge={<>{countTag(foldedCount, "xl:hidden")}{countTag(wideCount, "hidden xl:inline")}</>}
             >
               <div className="space-y-2">
-                {folded.map((h) => (
-                  <div key={h.id}>
+                {folded.map((h, i) => (
+                  <div key={h.id} className={FOLD_AT + i < FOLD_WIDE_AT ? "xl:hidden" : undefined}>
                     {h.items.length > 1 && <p className="eyebrow px-3 pt-1 pb-1">{h.label}</p>}
                     <MenuLinks hub={h} counts={counts} current={current} />
                   </div>
