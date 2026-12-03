@@ -12,10 +12,14 @@ import {
   Contact,
   ChartColumn,
   ClipboardCheck,
+  Contact,
   Factory,
   FilePlus,
+  FileText,
   Grid3x3,
+  Handshake,
   HandCoins,
+  Landmark,
   Layers,
   LayoutDashboard,
   Lightbulb,
@@ -35,11 +39,14 @@ import {
   Settings,
   ShoppingBasket,
   Store,
+  Tags,
+  TicketPercent,
   TrendingUp,
   Undo2,
   Users,
   Wallet,
   Warehouse,
+  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -60,7 +67,7 @@ export type NavItem = { href: string; label: string; short: string; Icon: Lucide
 /** A top-bar hub tab. Its pages open from the tab's dropdown, the section tabs above the page title, and the phone menu. */
 export type NavHub = { id: string; label: string; Icon: LucideIcon; items: NavItem[] };
 
-// Eight hubs, daily work first, setup last (AI pages are Owner/Admin only). From lg to xl the last three fold into "Lainnya" in the top bar.
+// Nine hubs, daily work first, setup last (AI pages are Owner/Admin only). From lg to xl the last three fold into "Lainnya" in the top bar.
 export const NAV_HUBS: NavHub[] = [
   { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, items: [{ href: "/dashboard", label: "Dashboard", short: "Dashboard", Icon: LayoutDashboard }] },
   {
@@ -73,6 +80,21 @@ export const NAV_HUBS: NavHub[] = [
       { href: "/packing/waves", label: "Wave picking", short: "Wave", Icon: Layers },
       { href: "/returns", label: "Retur", short: "Retur", Icon: Undo2 },
       { href: "/orders/new", label: "Pesanan manual", short: "Manual", Icon: FilePlus, tab: false },
+    ],
+  },
+  {
+    id: "sales",
+    label: "Penjualan",
+    Icon: Handshake,
+    items: [
+      { href: "/customers", label: "Pelanggan", short: "Pelanggan", Icon: Contact },
+      { href: "/sales/quotes", label: "Penawaran", short: "Penawaran", Icon: FileText },
+      { href: "/sales/invoices", label: "Faktur penjualan", short: "Faktur", Icon: ReceiptText },
+      { href: "/sales/receivables", label: "Piutang", short: "Piutang", Icon: HandCoins },
+      { href: "/repairs", label: "Servis & garansi", short: "Servis", Icon: Wrench },
+      { href: "/sales/promos", label: "Promo, voucher & poin", short: "Promo", Icon: TicketPercent },
+      { href: "/sales/pricelists", label: "Daftar harga & grup", short: "Harga", Icon: Tags },
+      { href: "/sales/tax", label: "PPN (rekap)", short: "PPN", Icon: Landmark },
     ],
   },
   {
