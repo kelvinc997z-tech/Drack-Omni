@@ -63,3 +63,37 @@ export function OrderBilling({ db, o, role }: { db: DB; o: Order; role: Role }) 
     </Card>
   );
 }
+
+/**
+ * Under an order line: the lots that left the warehouse for it (FEFO, lot-tracked SKUs) and, for a dropship
+ * line, where its supplier PO stands (draft, ordered, shipped with tracking number).
+ */
+export function OrderLineExtras({ db, o, line, role }: { db: DB; o: Order; line: number; role: Role }) {
+  const it = o.items[line];
+  if (!it?.sku) return null;
+  const lots = (o.lotPicks ?? []).filter((p) => p.sku === it.sku);
+  let drop: { text: string; poId: string | null } | null = null;
+  if (it.dropship) {
+    const po = (db.purchaseOrders ?? []).find((p) => p.dropship && p.status !== "cancelled" && p.lines.some((l) => l.orderId === o.id && l.sku === it.sku));
+    const supplier = (db.suppliers ?? []).find((s) => s.id === it.dropship)?.name ?? "pemasok";
+    const shipped = po?.receipts.find((r) => r.dropship?.orderId === o.id);
+    drop = !po
+      ? { text: `Dropship dari ${supplier}: PO belum dibuat`, poId: null }
+      : shipped
+        ? { text: `Dropship: dikirim ${supplier}${shipped.dropship!.trackingNo ? `, resi ${shipped.dropship!.trackingNo}` : ""}`, poId: po.id }
+        : po.status === "draft"
+          ? { text: `Dropship dari ${supplier}: PO ${po.number} belum dipesan`, poId: po.id }
+          : { text: `Dropship: dipesan ke ${supplier} (${po.number}), menunggu dikirim`, poId: po.id };
+  }
+  if (!lots.length && !drop) return null;
+  return (
+    <div className="mt-1 space-y-0.5 text-xs text-muted">
+      {lots.length > 0 && <p>Lot {lots.map((p) => `${p.lotNo} × ${p.qty}${p.expiry ? ` (ED ${p.expiry})` : ""}`).join(", ")}</p>}
+      {drop && (
+        <p>
+          {drop.poId && can(role, "inventory.adjust") ? <Link href={`/purchasing/${drop.poId}`} className="text-primary hover:underline">{drop.text}</Link> : drop.text}
+        </p>
+      )}
+    </div>
+  );
+}

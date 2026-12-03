@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { addOrderNoteAction, createTagAction, deleteOrderNoteAction, deleteTagAction, markManualPaidAction, toggleOrderTagAction } from "@/app/fulfilment-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ReturnBadge, TAG_TONE, TagChip } from "@/components/fulfilment/bits";
-import { OrderBilling, OrderCustomerLink, OrderSubtotalRows } from "@/components/sales/order-extras";
+import { OrderBilling, OrderCustomerLink, OrderLineExtras, OrderSubtotalRows } from "@/components/sales/order-extras";
 import { Card, ChannelBadge, PageHeader, StatusBadge } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
@@ -75,7 +75,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <tbody>
                   {o.items.map((i, k) => (
                     <tr key={k}>
-                      <td><div className="font-medium">{i.name}</div><div className="code text-muted">{i.sku ?? "SKU belum di-mapping"}</div></td>
+                      <td><div className="font-medium">{i.name}</div><div className="code text-muted">{i.sku ?? "SKU belum di-mapping"}</div><OrderLineExtras db={db} o={o} line={k} role={role} /></td>
                       <td className="num">{i.qty}</td>
                       <td className="num">{rupiah(i.price)}</td>
                       <td className="num">{rupiah(i.qty * i.price)}</td>

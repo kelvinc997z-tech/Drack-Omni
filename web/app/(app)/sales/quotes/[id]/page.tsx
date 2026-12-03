@@ -14,6 +14,7 @@ import { getDB } from "@/lib/data";
 import { dateOnly, dateTime, number } from "@/lib/format";
 import { mailtoLink, waLink } from "@/lib/inventory/po-send";
 import { EMAIL_RE } from "@/lib/inventory/supplier-profile";
+import { freeStock } from "@/lib/pos/sale";
 import { activeInvoices, orderFullyPaid } from "@/lib/sales/invoices";
 import { QUOTE_STATUS_LABEL, QUOTE_STATUS_TONE, quoteMessage, quoteTotals, quoteView } from "@/lib/sales/quotes";
 import { salesList } from "@/lib/sales/store";
@@ -39,7 +40,7 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
   const message = quoteMessage(db, q, business);
   const wa = c?.phone && /^628\d{7,11}$/.test(c.phone) ? waLink(c.phone, message) : null;
   const mail = c?.email && EMAIL_RE.test(c.email) ? mailtoLink(c.email, `Penawaran ${q.number} - ${business}`, message) : null;
-  const free = (sku: string) => { const r = db.stock.find((s) => s.sku === sku && s.warehouseId === q.warehouseId); return r ? r.onHand - r.reserved : 0; };
+  const free = (sku: string) => freeStock(db, sku, q.warehouseId);
   const short = q.lines.filter((l) => free(l.sku) < l.qty);
 
   return (

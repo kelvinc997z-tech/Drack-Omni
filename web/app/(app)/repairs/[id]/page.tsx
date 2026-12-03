@@ -10,6 +10,7 @@ import { Card, Empty, PageHeader, ProductCell } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
+import { freeStock } from "@/lib/pos/sale";
 import { dateOnly, dateTime, number, rupiah } from "@/lib/format";
 import { displayPhone, maskPhone } from "@/lib/sales/customers";
 import { salesList } from "@/lib/sales/store";
@@ -40,7 +41,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
   const at = t.status === "rejected" ? Math.max(0, REPAIR_FLOW.indexOf(t.history.at(-2)?.status ?? "received")) : REPAIR_FLOW.indexOf(t.status);
   const origin = t.orderId ? db.orders.find((o) => o.id === t.orderId) : undefined;
   const physical = db.products.filter((p) => !p.bundle?.length);
-  const free = (sku: string) => { const r = db.stock.find((s) => s.sku === sku && s.warehouseId === t.warehouseId); return r ? Math.max(0, r.onHand - r.reserved) : 0; };
+  const free = (sku: string) => Math.max(0, freeStock(db, sku, t.warehouseId));
   const wh = db.warehouses.find((w) => w.id === t.warehouseId);
 
   return (

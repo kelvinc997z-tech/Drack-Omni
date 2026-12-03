@@ -4,6 +4,7 @@ import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { addDays } from "@/lib/sales/invoices";
+import { freeStock } from "@/lib/pos/sale";
 import { salesList, taxOf } from "@/lib/sales/store";
 
 export const metadata = { title: "Buat penawaran | Drack Omni" };
@@ -17,7 +18,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
     .map((c) => ({ id: c.id, name: c.name, group: c.groupId ? (groups.get(c.groupId)?.name ?? "") : "", pricelistId: c.groupId ? (groups.get(c.groupId)?.pricelistId ?? null) : null }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const products = db.products
-    .map((p) => ({ sku: p.sku, name: p.name, price: p.price, free: Object.fromEntries(db.warehouses.map((w) => { const r = db.stock.find((s) => s.sku === p.sku && s.warehouseId === w.id); return [w.id, r ? Math.max(0, r.onHand - r.reserved) : 0]; })) }))
+    .map((p) => ({ sku: p.sku, name: p.name, price: p.price, free: Object.fromEntries(db.warehouses.map((w) => [w.id, Math.max(0, freeStock(db, p.sku, w.id))])) }))
     .sort((a, b) => a.sku.localeCompare(b.sku));
   const t = taxOf(db);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });

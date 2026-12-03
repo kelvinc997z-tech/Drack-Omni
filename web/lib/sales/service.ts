@@ -3,6 +3,7 @@ import { newId, writeDB } from "../db";
 import { setStatus, syncStock } from "../erp";
 import { dayKey } from "../format";
 import { mergeLines, physicalLines } from "../inventory/bundles";
+import { expiredQty } from "../inventory/lots";
 import { nextNumber } from "../inventory/store";
 import type { DB, Order } from "../types";
 import { marketplaceKey, validateAddress, validateCustomer, type CustomerInput } from "./customers";
@@ -268,7 +269,7 @@ export async function convertQuote(id: string) {
     if (view === "expired") throw new Error("Penawaran sudah kedaluwarsa. Buat penawaran baru dengan harga terkini.");
     for (const [sku, qty] of mergeLines(physicalLines(db, q.lines))) {
       const row = db.stock.find((s) => s.sku === sku && s.warehouseId === q.warehouseId);
-      const free = row ? row.onHand - row.reserved : 0;
+      const free = row ? row.onHand - row.reserved - expiredQty(db, sku, q.warehouseId) : 0;
       if (free < qty) throw new Error(`Stok ${sku} di gudang tinggal ${Math.max(0, free)}, perlu ${qty}`);
     }
     const order = orderFromQuote(db, q, newId("od"));

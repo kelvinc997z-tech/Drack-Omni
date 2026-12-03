@@ -1,5 +1,6 @@
 // In-store POS sale: validation and totals. Pure (no db import) so tests and the client share it.
 import { mergeLines, physicalLines } from "../inventory/bundles";
+import { expiredQty } from "../inventory/lots";
 import type { DB, PaymentMethod } from "../types";
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { cash: "Tunai", qris: "QRIS", transfer: "Transfer bank", card: "Kartu debit/kredit" };
@@ -27,10 +28,10 @@ export function cartTotals(lines: { price: number; qty: number }[], discount: nu
   return { gross, discount: disc, total, change: Math.max(0, cashReceived - total) };
 }
 
-/** Free stock (on hand minus reserved) of a physical SKU in one warehouse. */
+/** Free stock (on hand minus reserved, minus units in expired lots) of a physical SKU in one warehouse. */
 export function freeStock(db: DB, sku: string, warehouseId: string) {
   const r = db.stock.find((s) => s.sku === sku && s.warehouseId === warehouseId);
-  return r ? r.onHand - r.reserved : 0;
+  return r ? r.onHand - r.reserved - expiredQty(db, sku, warehouseId) : 0;
 }
 
 /**

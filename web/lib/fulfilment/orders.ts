@@ -2,19 +2,21 @@ import "server-only";
 import { newId, writeDB } from "../db";
 import { setStatus, syncStock } from "../erp";
 import { mergeLines, physicalLines } from "../inventory/bundles";
+import { expiredQty } from "../inventory/lots";
 import { applyCheckout } from "../sales/checkout";
 import type { DB, ManualSalesChannel, Order, OrderItem, PaymentStatus, TagColor } from "../types";
 import { isManual, MANUAL_STORE_ID, nextNumber, SALES_CHANNEL_LABEL, TAG_COLORS, tagsOf } from "./common";
 
 /**
  * Throws unless the warehouse has enough free stock (on hand minus reserved) for the items.
- * Bundles are checked on their components, the same lines setStatus reserves.
+ * Bundles are checked on their components, the same lines setStatus reserves. Units in expired lots are not free.
  */
 function assertFree(db: DB, items: Pick<OrderItem, "sku" | "qty" | "components">[], warehouseId: string, where: string) {
   for (const [sku, qty] of mergeLines(physicalLines(db, items))) {
     const r = db.stock.find((s) => s.sku === sku && s.warehouseId === warehouseId);
-    const free = r ? r.onHand - r.reserved : 0;
-    if (free < qty) throw new Error(`Stok ${sku} di ${where} tinggal ${Math.max(0, free)}`);
+    const expired = expiredQty(db, sku, warehouseId);
+    const free = r ? r.onHand - r.reserved - expired : 0;
+    if (free < qty) throw new Error(`Stok ${sku} di ${where} tinggal ${Math.max(0, free)}${expired ? ` (${expired} unit di lot kedaluwarsa tidak dihitung)` : ""}`);
   }
 }
 

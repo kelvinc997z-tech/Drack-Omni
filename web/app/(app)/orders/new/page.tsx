@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { getDB } from "@/lib/data";
 import { listTags } from "@/lib/fulfilment/common";
+import { freeStock } from "@/lib/pos/sale";
 import { can } from "@/lib/auth/roles";
 import { displayPhone } from "@/lib/sales/customers";
 import { loyaltyOf, salesList } from "@/lib/sales/store";
@@ -16,8 +17,7 @@ export default async function NewManualOrderPage() {
       name: p.name,
       price: p.price,
       free: Object.fromEntries(db.warehouses.map((w) => {
-        const r = db.stock.find((s) => s.sku === p.sku && s.warehouseId === w.id);
-        return [w.id, r ? Math.max(0, r.onHand - r.reserved) : 0];
+        return [w.id, Math.max(0, freeStock(db, p.sku, w.id))];
       })),
     }))
     .sort((a, b) => a.sku.localeCompare(b.sku));

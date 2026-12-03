@@ -2,6 +2,7 @@
 // created when a repair is finished (parts leave stock, parts and fee count as revenue on that date).
 import { MANUAL_STORE_ID } from "../fulfilment/common";
 import { mergeLines, physicalLines } from "../inventory/bundles";
+import { expiredQty } from "../inventory/lots";
 import { salesList, taxOf } from "../sales/store";
 import { computeTax, goodsTotal } from "../sales/tax";
 import type { RepairStatus, RepairTicket } from "../sales/types";
@@ -45,7 +46,7 @@ export function assertTransition(t: RepairTicket, to: RepairStatus) {
 export function assertPartsFree(db: DB, t: Pick<RepairTicket, "parts" | "warehouseId">) {
   for (const [sku, qty] of mergeLines(physicalLines(db, t.parts.map((p) => ({ sku: p.sku, qty: p.qty }))))) {
     const r = db.stock.find((s) => s.sku === sku && s.warehouseId === t.warehouseId);
-    const free = r ? r.onHand - r.reserved : 0;
+    const free = r ? r.onHand - r.reserved - expiredQty(db, sku, t.warehouseId) : 0;
     if (free < qty) throw new Error(`Stok ${sku} tinggal ${Math.max(0, free)}, perlu ${qty}`);
   }
 }

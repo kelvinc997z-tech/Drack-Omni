@@ -441,3 +441,25 @@ describe("tenant isolation", () => {
     expect(withTenant("demo", () => salesList(app.dbm.readDB(), "customers").some((c) => c.name === "Hanya di demo"))).toBe(true);
   });
 });
+
+describe("expired lots are not free stock", () => {
+  it("POS, manual orders, quote conversion and repair parts skip units in expired lots", async () => {
+    const { freeStock } = await import("@/lib/pos/sale");
+    const sku = "TAS-TOTE-CNV";
+    const row = rowOf(app.db(), sku, "wh_jkt");
+    const free = row.onHand - row.reserved;
+    // Track lots on the SKU: everything sellable sits in one expired lot except 1 unit.
+    app.dbm.writeDB((db) => {
+      db.products.find((p) => p.sku === sku)!.trackLots = true;
+      (db.lots ??= []).push({ sku, warehouseId: "wh_jkt", lotNo: "OLD-1", expiry: "2000-01-01", qty: row.onHand - 1, receivedAt: "1999-01-01T00:00:00Z" });
+      db.lots.push({ sku, warehouseId: "wh_jkt", lotNo: "NEW-1", expiry: null, qty: 1, receivedAt: "2026-01-01T00:00:00Z" });
+    });
+    expect(freeStock(app.db(), sku, "wh_jkt")).toBe(free - (row.onHand - 1));
+    await expect(sale([{ sku, qty: 2 }])).rejects.toThrow(/tidak cukup/);
+    await expect(orders.createManualOrder({ buyerName: "X", buyerPhone: "", buyerAddress: "", buyerCity: "", salesChannel: "whatsapp", warehouseId: "wh_jkt", courier: "", shippingFee: 0, paymentStatus: "paid", items: [{ sku, qty: 2, price: 75000 }] })).rejects.toThrow(/kedaluwarsa tidak dihitung/);
+    const q = svc.createQuote({ customerId: "cu_ratna", lines: [{ sku, qty: 2 }], discount: 0, shippingFee: 0, validUntil: "", warehouseId: "wh_jkt", note: "" }, { allowOverride: false, by: "A" });
+    await expect(svc.convertQuote(q)).rejects.toThrow(/Stok/);
+    const t = rep.createRepair({ customerId: "", customerName: "Andi", customerPhone: "", orderId: "", productSku: "", productName: "Tas", serial: "", complaint: "Robek", warranty: false, receivedDate: today(), warehouseId: "wh_jkt", serviceFee: 0 }, "CS");
+    expect(() => rep.addRepairPart(t, sku, 2)).toThrow(/Stok/);
+  });
+});
