@@ -2,6 +2,7 @@ import "server-only";
 import { newId, writeDB } from "../db";
 import { syncStock } from "../erp";
 import { componentsOf } from "../inventory/bundles";
+import { returnLots } from "../inventory/lots";
 import type { DB, ReturnCondition, ReturnRequest } from "../types";
 import { nextNumber, pushMovement, returnsOf, stockRow } from "./common";
 
@@ -98,7 +99,9 @@ export async function receiveReturn(id: string, conditions?: ReturnCondition[]) 
       for (const l of lines) {
         if (!db.products.some((p) => p.sku === l.sku)) continue;
         stockRow(db, l.sku, r.warehouseId).onHand += l.qty;
-        pushMovement(db, { sku: l.sku, warehouseId: r.warehouseId, delta: l.qty, reason: "return", note }, newId);
+        // Lot-tracked SKUs go back to the lots they shipped from (lib/inventory/lots.ts); "" otherwise.
+        const lots = returnLots(db, order, l.sku, r.warehouseId, l.qty);
+        pushMovement(db, { sku: l.sku, warehouseId: r.warehouseId, delta: l.qty, reason: "return", note: lots ? `${note}, ${lots}` : note }, newId);
         changed.push(l.sku);
       }
     });

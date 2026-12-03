@@ -2,6 +2,9 @@ import "server-only";
 import { newId, readDB, writeDB } from "./db";
 import { affectedSkus, bundleOf, bundleStock, freezeComponents, mergeLines, physicalLines } from "./inventory/bundles";
 import { refreshBundleCosts } from "./inventory/ledger";
+import { cancelDropshipLines, queueDropshipLines } from "./inventory/dropship";
+import { expiredQty, isTracked, planLotAdjust, shipLots, transferLots } from "./inventory/lots";
+import { wipeAdvancedDemo } from "./inventory/seed-advanced";
 import { adapters, channelReady, KEY_OWNER, MARKETPLACE_MODE } from "./marketplaces";
 import { MarketplaceError, type AuthResult, type RemoteListing, type RemoteOrder, type RemoteOrderItem } from "./marketplaces/types";
 import { buildSeed, makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
@@ -22,11 +25,14 @@ export function stockOf(db: DB, sku: string) {
   const rows = db.stock.filter((s) => s.sku === sku);
   const onHand = rows.reduce((a, r) => a + r.onHand, 0);
   const reserved = rows.reduce((a, r) => a + r.reserved, 0);
-  return { onHand, reserved, available: Math.max(0, onHand - reserved) };
+  // Expired lots are on hand but not sellable (lib/inventory/lots.ts); 0 for untracked SKUs.
+  return { onHand, reserved, available: Math.max(0, onHand - reserved - expiredQty(db, sku)) };
 }
 
-/** Quantity we advertise on marketplaces for a SKU. */
+/** Quantity we advertise on marketplaces for a SKU. Dropship SKUs advertise the quantity set for the supplier. */
 export function pushQty(db: DB, sku: string) {
+  const dropship = db.products.find((p) => p.sku === sku)?.dropship;
+  if (dropship) return Math.max(0, dropship.qty);
   return Math.floor((stockOf(db, sku).available * db.settings.stockPushPercent) / 100);
 }
 
@@ -96,6 +102,8 @@ export function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
     freezeComponents(db, order);
     for (const it of physicalLines(db, order.items)) row(db, it.sku, order.warehouseId).reserved += it.qty;
     order.stockReserved = true;
+    // Dropship lines (skipped by physicalLines) go to a draft dropship PO for their supplier instead.
+    queueDropshipLines(db, order);
     changed.push(...skusOf(order, db));
   }
   if (out && !order.stockDeducted) {
@@ -103,7 +111,8 @@ export function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
       const r = row(db, it.sku, order.warehouseId);
       r.onHand -= it.qty;
       r.reserved = Math.max(0, r.reserved - it.qty);
-      move(db, { sku: it.sku, warehouseId: order.warehouseId, delta: -it.qty, reason: "order_shipped", note: `Pesanan ${order.externalOrderId}${it.viaBundle ? ` (bundle ${it.viaBundle})` : ""}` });
+      const lots = shipLots(db, order, it.sku, it.qty);
+      move(db, { sku: it.sku, warehouseId: order.warehouseId, delta: -it.qty, reason: "order_shipped", note: `Pesanan ${order.externalOrderId}${it.viaBundle ? ` (bundle ${it.viaBundle})` : ""}${lots ? `, ${lots}` : ""}`, ...(lots ? { lotNo: lots.slice(4) } : {}) });
     }
     order.stockReserved = false;
     order.stockDeducted = true;
@@ -117,6 +126,7 @@ export function setStatus(db: DB, order: Order, status: OrderStatus): string[] {
     order.stockReserved = false;
     changed.push(...skusOf(order, db));
   }
+  if (status === "cancelled") cancelDropshipLines(db, order);
   order.status = status;
   return changed;
 }
@@ -488,7 +498,7 @@ export function setOrderWarehouse(id: string, warehouseId: string) {
 // Inventory
 // ---------------------------------------------------------------------------
 
-export async function adjustStock(input: { sku: string; warehouseId: string; mode: "in" | "out" | "set"; qty: number; note: string }) {
+export async function adjustStock(input: { sku: string; warehouseId: string; mode: "in" | "out" | "set"; qty: number; note: string; lotNo?: string; expiry?: string | null }) {
   writeDB((db) => {
     assertProduct(db, input.sku);
     assertWarehouse(db, input.warehouseId);
@@ -497,31 +507,40 @@ export async function adjustStock(input: { sku: string; warehouseId: string; mod
     let delta = input.qty;
     if (input.mode === "out") delta = -input.qty;
     if (input.mode === "set") delta = input.qty - r.onHand;
+    // Lot-tracked SKUs adjust one lot (lib/inventory/lots.ts); "set" then counts that lot only.
+    const lot = isTracked(db, input.sku) ? planLotAdjust(db, input) : null;
+    if (lot) delta = lot.delta;
     if (r.onHand + delta < r.reserved) throw new Error(`Stok fisik tidak boleh di bawah stok yang sudah dipesan (${r.reserved})`);
+    lot?.apply();
     r.onHand += delta;
     move(db, {
       sku: input.sku,
       warehouseId: input.warehouseId,
       delta,
       reason: input.mode === "in" ? "adjust_in" : input.mode === "out" ? "adjust_out" : "opname",
-      note: input.note || (input.mode === "set" ? "Stock opname" : "Penyesuaian manual"),
+      note: (input.note || (input.mode === "set" ? "Stock opname" : "Penyesuaian manual")) + (lot ? ` (lot ${lot.lotNo})` : ""),
+      ...(lot ? { lotNo: lot.lotNo } : {}),
     });
   });
   await syncStock([input.sku]);
 }
 
-export async function transferStock(input: { sku: string; from: string; to: string; qty: number }) {
+export async function transferStock(input: { sku: string; from: string; to: string; qty: number; lotNo?: string }) {
   writeDB((db) => {
     assertProduct(db, input.sku);
     assertWarehouse(db, input.from);
     assertWarehouse(db, input.to);
     assertQty(input.qty, 1);
     const a = row(db, input.sku, input.from);
+    if (input.from === input.to) throw new Error("Gudang asal dan tujuan sama");
     if (a.onHand - a.reserved < input.qty) throw new Error("Stok tersedia di gudang asal tidak cukup");
+    // Lot-tracked SKUs move lot by lot (named lot, else FEFO over sellable lots).
+    const picks = transferLots(db, input);
+    const lots = picks.length ? ` (lot ${picks.map((p) => `${p.lotNo}×${p.qty}`).join(", ")})` : "";
     a.onHand -= input.qty;
     row(db, input.sku, input.to).onHand += input.qty;
-    move(db, { sku: input.sku, warehouseId: input.from, delta: -input.qty, reason: "transfer", note: `Transfer ke ${input.to}` });
-    move(db, { sku: input.sku, warehouseId: input.to, delta: input.qty, reason: "transfer", note: `Transfer dari ${input.from}` });
+    move(db, { sku: input.sku, warehouseId: input.from, delta: -input.qty, reason: "transfer", note: `Transfer ke ${input.to}${lots}`, ...(lots ? { lotNo: picks.map((p) => p.lotNo).join(", ") } : {}) });
+    move(db, { sku: input.sku, warehouseId: input.to, delta: input.qty, reason: "transfer", note: `Transfer dari ${input.from}${lots}`, ...(lots ? { lotNo: picks.map((p) => p.lotNo).join(", ") } : {}) });
   });
   // Total available is unchanged by a transfer; nothing to push.
 }
@@ -950,6 +969,7 @@ export function wipeDemoData() {
     }
     if (db.purchaseOrders) db.purchaseOrders = db.purchaseOrders.filter((po) => !seedId("purchaseOrders")(po));
     if (db.stocktakes) db.stocktakes = db.stocktakes.filter((st) => !seedId("stocktakes")(st));
+    wipeAdvancedDemo(db, seedSkus);
     if (db.payouts) db.payouts = db.payouts.filter((p) => !seedId("payouts")(p) && orderIds.has(p.orderId));
     if (db.expenses) db.expenses = db.expenses.filter((e) => !seedId("expenses")(e) && !(e.storeId && demoStores.has(e.storeId)));
     wipeTeamDemo(db);

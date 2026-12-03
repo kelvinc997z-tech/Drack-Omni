@@ -23,6 +23,8 @@ export const PACKABLE: Order["status"][] = ["to_process", "ready_to_ship"];
 export function packLines(order: Pick<Order, "items">, products: Pick<Product, "sku" | "name">[]): PackLine[] {
   const map = new Map<string, PackLine>();
   for (const it of order.items) {
+    // Dropship lines ship from the supplier: nothing to pack here.
+    if (it.dropship) continue;
     const key = it.sku ?? `?${it.name}`;
     const cur = map.get(key);
     if (cur) {

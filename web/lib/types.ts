@@ -44,6 +44,28 @@ export type Product = {
   bundle?: BundleComponent[];
   /** Barcode (EAN/UPC) for scanning during stocktake. */
   barcode?: string;
+  // ---- Inventory extensions (optional, defaulted on read; see lib/inventory/uom.ts, lots.ts, dropship.ts) ----
+  /** Base unit name; absent = "pcs". Stock, HPP and order quantities are always in this unit. */
+  unit?: string;
+  /** Purchase units with their size in base units (karton = 24). The first one is the default for restock. */
+  purchaseUnits?: PurchaseUnit[];
+  /** Track batch/lot and expiry date per warehouse ("Lacak batch & kedaluwarsa"). */
+  trackLots?: boolean;
+  /** Sold as dropship: the supplier ships, own stock is never reserved or deducted. */
+  dropship?: DropshipSetting;
+  /** Barcode symbology; absent = detected from the digits (EAN-13 / UPC-A, else Code 128). */
+  barcodeType?: BarcodeType;
+};
+
+export type PurchaseUnit = { name: string; factor: number };
+export type BarcodeType = "ean13" | "upca" | "code128";
+export type DropshipSetting = {
+  supplierId: string;
+  /** Quantity pushed to marketplaces for this SKU (own stock is not used). */
+  qty: number;
+  /** Who gave the quantity: typed by the seller, or declared by the supplier (stok pemasok). */
+  source: "manual" | "supplier";
+  updatedAt: string;
 };
 
 export type BundleComponent = { sku: string; qty: number };
@@ -109,9 +131,31 @@ export type SupplierPayment = {
 
 export type PurchaseOrderStatus = "draft" | "ordered" | "partial" | "received" | "cancelled";
 
-export type PurchaseOrderLine = { sku: string; qty: number; unitCost: number; receivedQty: number };
+export type PurchaseOrderLine = {
+  sku: string;
+  /** Always in base units. */
+  qty: number;
+  /** Per base unit (may carry decimals when bought per karton). */
+  unitCost: number;
+  receivedQty: number;
+  /** Purchase unit the line was ordered in (display and print only; qty stays in base units). */
+  uom?: string;
+  uomFactor?: number;
+  /** Price per purchase unit as typed, so the karton price prints without rounding noise. */
+  packCost?: number;
+  /** Dropship PO: the sales order this line ships to. */
+  orderId?: string;
+};
 
-export type PurchaseReceipt = { id: string; at: string; warehouseId: string; note: string; lines: { sku: string; qty: number; unitCost: number }[] };
+export type PurchaseReceipt = {
+  id: string;
+  at: string;
+  warehouseId: string;
+  note: string;
+  lines: { sku: string; qty: number; unitCost: number; /** Lot-tracked SKUs: lot received. */ lotNo?: string; expiry?: string | null }[];
+  /** Dropship: shipped by the supplier straight to the buyer (no stock moved). */
+  dropship?: { orderId: string; trackingNo: string; courier: string };
+};
 
 export type PurchaseOrder = {
   id: string;
@@ -137,9 +181,18 @@ export type PurchaseOrder = {
   createdBy?: ApprovalActor;
   /** Purchase approval (lib/approvals.ts); absent while approvals are off or never requested. */
   approval?: PoApproval;
+  /** Dropship PO: sales orders it ships (lines carry orderId). Never received into own stock. */
+  dropship?: { orderIds: string[] };
 };
 
-export type StocktakeLine = { sku: string; /** on-hand when the session was opened */ snapshot: number; counted: number | null };
+export type StocktakeLine = {
+  sku: string;
+  /** on-hand when the session was opened */
+  snapshot: number;
+  counted: number | null;
+  /** Lot-tracked SKUs: count per lot; `counted` is then derived from these. */
+  lots?: { lotNo: string; expiry: string | null; snapshot: number; counted: number | null }[];
+};
 
 export type Stocktake = {
   id: string;
@@ -197,6 +250,8 @@ export type OrderItem = {
   price: number;
   /** Bundle components per unit, frozen when stock is first reserved (bundle SKUs only). */
   components?: BundleComponent[];
+  /** Dropship line: supplier id, frozen when the order is first reserved. Own stock is not touched. */
+  dropship?: string;
 };
 
 export type Order = {
@@ -233,7 +288,11 @@ export type Order = {
   packedAt?: string;
   /** Set on in-store POS sales (a manual "offline" order completed at checkout). */
   pos?: PosSale;
+  /** Lots that left the warehouse when the order shipped (FEFO), for lot-tracked SKUs. */
+  lotPicks?: LotPick[];
 };
+
+export type LotPick = { sku: string; lotNo: string; expiry: string | null; qty: number };
 
 // ---- Finance & POS (all optional on DB, defaulted on read in lib/finance/store.ts) ----
 
@@ -347,8 +406,12 @@ export type StockMovement = {
   sku: string;
   warehouseId: string;
   delta: number;
-  reason: "initial" | "adjust_in" | "adjust_out" | "opname" | "order_shipped" | "transfer" | "return" | "purchase_in";
+  reason: "initial" | "adjust_in" | "adjust_out" | "opname" | "order_shipped" | "transfer" | "return" | "purchase_in" | "landed_cost" | "production";
   note: string;
+  /** Lot-tracked SKUs: lot(s) moved. */
+  lotNo?: string;
+  /** Valuation movements (landed cost): change in stock value in rupiah, delta is 0. */
+  valueDelta?: number;
 };
 
 export type SyncLog = {
@@ -371,6 +434,8 @@ export type Settings = {
   payableBasis?: "received" | "ordered";
   /** Purchase approval rules (lib/approvals.ts). Absent = off. */
   purchaseApproval?: PurchaseApprovalSettings;
+  /** Digits that start internal EAN-13 barcodes (default "200", the GS1 in-store range). */
+  barcodePrefix?: string;
 };
 
 export type DB = {
@@ -401,4 +466,86 @@ export type DB = {
   ai?: AiState;
   // Team attendance and payroll: optional (see lib/team/store.ts).
   team?: TeamState;
+  // Lots, landed costs, reorder rules, BoMs and production: optional (see lib/inventory/*).
+  lots?: StockLot[];
+  landedCosts?: LandedCost[];
+  reorderRules?: ReorderRule[];
+  boms?: Bom[];
+  productions?: ProductionOrder[];
+};
+
+// ---- Lots / expiry (lib/inventory/lots.ts) ----
+
+/** Quantity of one lot of a SKU in one warehouse. Identity: sku + warehouseId + lotNo. */
+export type StockLot = {
+  sku: string;
+  warehouseId: string;
+  lotNo: string;
+  /** YYYY-MM-DD; null = unknown (stock that existed before tracking was switched on). */
+  expiry: string | null;
+  qty: number;
+  receivedAt: string;
+  /** Marked expired or unsellable by hand before its date (recall, damage). */
+  expiredAt?: string;
+};
+
+// ---- Landed costs (lib/inventory/landed-costs.ts) ----
+
+export type LandedCostKind = "freight" | "duty" | "other";
+export type LandedCostMethod = "value" | "quantity" | "weight";
+export type LandedCostAllocation = {
+  poId: string;
+  sku: string;
+  qty: number;
+  basis: number;
+  amount: number;
+  costBefore: number;
+  costAfter: number;
+  /** On-hand (all warehouses) the amount was spread over; 0 = everything was sold, HPP unchanged. */
+  onHand: number;
+};
+export type LandedCost = {
+  id: string;
+  number: string;
+  /** YYYY-MM-DD */
+  date: string;
+  status: "draft" | "posted";
+  poIds: string[];
+  method: LandedCostMethod;
+  lines: { kind: LandedCostKind; label: string; amount: number }[];
+  /** Vendor billed for these costs (a supplier); null = paid directly, no payable. */
+  vendorId: string | null;
+  termsDays?: number;
+  note: string;
+  createdAt: string;
+  createdBy: string;
+  postedAt?: string;
+  allocations?: LandedCostAllocation[];
+  payments?: SupplierPayment[];
+};
+
+// ---- Reorder rules (lib/inventory/reorder.ts) ----
+
+export type ReorderRule = { sku: string; warehouseId: string; min: number; max: number };
+
+// ---- Bill of materials and production (lib/inventory/production.ts) ----
+
+export type Bom = { id: string; sku: string; components: BundleComponent[]; /** Labour, packaging per finished unit (Rp). */ extraCost: number; note: string; updatedAt: string };
+export type ProductionOrder = {
+  id: string;
+  number: string;
+  bomId: string;
+  sku: string;
+  qty: number;
+  warehouseId: string;
+  status: "draft" | "done" | "cancelled";
+  createdAt: string;
+  createdBy: string;
+  doneAt?: string;
+  /** Unit cost of this run: Σ component HPP × qty + extra cost. */
+  unitCost?: number;
+  consumed?: { sku: string; qty: number; unitCost: number; lots?: { lotNo: string; qty: number }[] }[];
+  lotNo?: string;
+  expiry?: string | null;
+  note: string;
 };

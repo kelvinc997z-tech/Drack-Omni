@@ -32,6 +32,7 @@ export const PERMISSIONS = [
   "ai.use",
   "team.attendance",
   "team.manage",
+  "inventory.valuation",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -55,6 +56,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "ai.use": "Fitur AI (Gemini, berbiaya)",
   "team.attendance": "Absen sendiri & kiosk absensi",
   "team.manage": "Karyawan, absensi tim & gaji",
+  "inventory.valuation": "Biaya tambahan pembelian & nilai HPP",
 };
 
 const ALL = new Set<Permission>(PERMISSIONS);
@@ -121,6 +123,12 @@ export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
   ["/team/attendance", "team.attendance"],
   ["/team", "team.manage"],
   ["/kiosk", "team.attendance"],
+  // Inventory extensions (lib/inventory/*). Landed costs change HPP: Owner/Admin only.
+  ["/landed-costs", "inventory.valuation"],
+  ["/lots", "inventory.view"],
+  ["/production", "inventory.adjust"],
+  ["/dropship", "inventory.adjust"],
+  ["/labels", "inventory.view"],
 ];
 
 export function permissionForPath(path: string): Permission | null {

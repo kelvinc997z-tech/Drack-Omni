@@ -1,4 +1,5 @@
 import type { BundleComponent, DB, Order, OrderItem } from "../types";
+import { expiredQty } from "./lots";
 
 // Bundles/kits are Products with a `bundle` component list and no stock rows of
 // their own. Every stock effect of a bundle (reserve, deduct, release, availability)
@@ -19,7 +20,8 @@ function physical(db: DB, sku: string, warehouseId?: string) {
     onHand += r.onHand;
     reserved += r.reserved;
   }
-  return { onHand, reserved, available: Math.max(0, onHand - reserved) };
+  // Expired lots stay on hand but are not sellable (lib/inventory/lots.ts).
+  return { onHand, reserved, available: Math.max(0, onHand - reserved - expiredQty(db, sku, warehouseId)) };
 }
 
 /**
@@ -44,6 +46,11 @@ export function bundleStock(db: DB, components: BundleComponent[], warehouseId?:
  */
 export function freezeComponents(db: DB, order: Order) {
   for (const it of order.items) {
+    // Dropship lines: the supplier is frozen too, so a later change of the product keeps this order's stock effects.
+    if (it.dropship === undefined && it.sku) {
+      const d = db.products.find((p) => p.sku === it.sku)?.dropship;
+      if (d) it.dropship = d.supplierId;
+    }
     if (it.components) continue;
     const b = bundleOf(db, it.sku);
     if (b) it.components = b.map((c) => ({ ...c }));
@@ -59,10 +66,12 @@ export function componentsOf(db: DB, it: Pick<OrderItem, "sku" | "components">):
  * Expand order items to physical SKU lines (bundles → components × qty). Unmapped items
  * are skipped. Lines are not merged, so callers can keep per-item notes; use `mergeLines` to sum.
  */
-export function physicalLines(db: DB, items: Pick<OrderItem, "sku" | "qty" | "components">[]): { sku: string; qty: number; viaBundle: string | null }[] {
+export function physicalLines(db: DB, items: Pick<OrderItem, "sku" | "qty" | "components" | "dropship">[]): { sku: string; qty: number; viaBundle: string | null }[] {
   const out: { sku: string; qty: number; viaBundle: string | null }[] = [];
   for (const it of items) {
     if (!it.sku) continue;
+    // Dropship lines never touch own stock (frozen supplier on reserved orders, else the product setting).
+    if (it.dropship || (it.dropship === undefined && db.products.find((p) => p.sku === it.sku)?.dropship)) continue;
     const comps = componentsOf(db, it);
     if (comps) for (const c of comps) out.push({ sku: c.sku, qty: c.qty * it.qty, viaBundle: it.sku });
     else out.push({ sku: it.sku, qty: it.qty, viaBundle: null });
@@ -99,5 +108,6 @@ export function assertComponents(db: DB, sku: string, components: BundleComponen
     const p = db.products.find((x) => x.sku === c.sku);
     if (!p) throw new Error(`SKU komponen "${c.sku}" tidak ditemukan`);
     if (p.bundle?.length) throw new Error(`${c.sku} adalah bundle; bundle di dalam bundle tidak didukung`);
+    if (p.dropship) throw new Error(`${c.sku} dikirim dropship oleh pemasok dan tidak bisa jadi komponen bundle`);
   }
 }

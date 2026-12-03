@@ -7,6 +7,8 @@ import { logMovement, refreshBundleCosts, requireInt, requireStockSku, requireWa
 import { validatePayment, type PayableBasis, type PaymentInput } from "./payables";
 import { nextNumber, purchaseOrdersOf, suppliersOf } from "./store";
 import { suggestedCost } from "./supplier-prices";
+import { addToLot, cleanExpiry, cleanLotNo, findLot, isTracked } from "./lots";
+import { defaultPurchaseUnit, lineValue, roundCost, toBase } from "./uom";
 import { normalizeNpwp, normalizePhone, validateEmail } from "./supplier-profile";
 
 // Suppliers and purchase orders.
@@ -29,7 +31,7 @@ export function isLate(po: PurchaseOrder, now = Date.now()) {
 }
 
 export function poTotal(po: PurchaseOrder) {
-  return po.lines.reduce((a, l) => a + l.qty * l.unitCost, 0);
+  return po.lines.reduce((a, l) => a + lineValue(l.qty, l.unitCost), 0);
 }
 
 /** Units still expected per SKU from open purchase orders (ordered / partial). */
@@ -66,15 +68,39 @@ function requireSupplier(db: DB, id: string) {
   return s;
 }
 
-function cleanLines(db: DB, lines: { sku: string; qty: number; unitCost: number }[]) {
+/** A line as typed: qty and price in `uom` (a purchase unit of the product) or in base units. */
+export type LineInput = { sku: string; qty: number; unitCost: number; uom?: string | null };
+
+/**
+ * Validate lines and convert them to base units (lib/inventory/uom.ts). Lines already in base units
+ * (stored lines) pass `uomFactor` and are kept as they are. Same SKU merges into one base-unit line;
+ * the purchase unit is kept only when both lines use the same one.
+ */
+function cleanLines(db: DB, lines: (LineInput | PurchaseOrderLine)[]) {
   const merged = new Map<string, PurchaseOrderLine>();
-  for (const l of lines) {
-    requireStockSku(db, l.sku);
-    requireInt(l.qty, 1, `Jumlah ${l.sku}`);
-    requireInt(l.unitCost, 0, `Harga beli ${l.sku}`);
+  for (const raw of lines) {
+    const p = requireStockSku(db, raw.sku);
+    requireInt(raw.qty, 1, `Jumlah ${raw.sku}`);
+    if (!Number.isFinite(raw.unitCost) || raw.unitCost < 0) throw new Error(`Harga beli ${raw.sku} tidak valid`);
+    const stored = "receivedQty" in raw;
+    if (!stored) requireInt(raw.unitCost, 0, `Harga beli ${raw.sku}`);
+    const l: PurchaseOrderLine = stored
+      ? { ...(raw as PurchaseOrderLine), receivedQty: 0 }
+      : (() => {
+          const b = toBase(p, raw as LineInput);
+          return { sku: raw.sku, qty: b.qty, unitCost: b.unitCost, receivedQty: 0, ...(b.uom ? { uom: b.uom, uomFactor: b.uomFactor, packCost: b.packCost } : {}) };
+        })();
     const prev = merged.get(l.sku);
-    if (prev) prev.qty += l.qty;
-    else merged.set(l.sku, { sku: l.sku, qty: l.qty, unitCost: l.unitCost, receivedQty: 0 });
+    if (prev) {
+      const value = lineValue(prev.qty, prev.unitCost) + lineValue(l.qty, l.unitCost);
+      prev.qty += l.qty;
+      prev.unitCost = roundCost(value / prev.qty);
+      if (prev.uom !== l.uom || prev.packCost !== l.packCost) {
+        delete prev.uom;
+        delete prev.uomFactor;
+        delete prev.packCost;
+      }
+    } else merged.set(l.sku, l);
   }
   return [...merged.values()];
 }
@@ -190,11 +216,11 @@ export function saveSupplierPrices(supplierId: string, rows: { sku: string; unit
 
 // ---- Purchase orders ------------------------------------------------------------
 
-export function createPurchaseOrder(input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[]; createdBy?: ApprovalActor }) {
+export function createPurchaseOrder(input: { supplierId: string; warehouseId: string; note?: string; lines: LineInput[]; createdBy?: ApprovalActor }) {
   return writeDB((db) => createPoIn(db, input));
 }
 
-function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[]; createdBy?: ApprovalActor }) {
+function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; note?: string; lines: LineInput[]; createdBy?: ApprovalActor }) {
   requireSupplier(db, input.supplierId);
   requireWarehouse(db, input.warehouseId);
   const list = purchaseOrdersOf(db);
@@ -222,19 +248,24 @@ function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; no
  * `reprice`: refill every line's cost from the (new) supplier's prices (see suggestedCost).
  * `savePrices`: SKUs whose line cost is written to the supplier's price list.
  */
-export function updateDraft(id: string, input: { supplierId?: string; warehouseId?: string; note?: string; lines?: { sku: string; qty: number; unitCost: number }[]; reprice?: boolean; savePrices?: string[] }) {
+export function updateDraft(id: string, input: { supplierId?: string; warehouseId?: string; note?: string; lines?: LineInput[]; reprice?: boolean; savePrices?: string[] }) {
   writeDB((db) => {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("Hanya PO draft yang bisa diubah");
+    if (po.dropship && (input.lines || input.reprice || (input.supplierId && input.supplierId !== po.supplierId))) throw new Error("Baris PO dropship mengikuti pesanan; ubah pesanannya, bukan PO-nya");
     if (input.supplierId) po.supplierId = requireSupplier(db, input.supplierId).id;
     if (input.warehouseId) po.warehouseId = requireWarehouse(db, input.warehouseId).id;
     if (input.note !== undefined) po.note = input.note.trim();
     if (input.lines) po.lines = cleanLines(db, input.lines.filter((l) => l.qty !== 0));
-    if (input.reprice) for (const l of po.lines) l.unitCost = suggestedCost(db, po.supplierId, l.sku).unitCost;
+    if (input.reprice) for (const l of po.lines) {
+      l.unitCost = suggestedCost(db, po.supplierId, l.sku).unitCost;
+      if (l.uomFactor) l.packCost = Math.round(l.unitCost * l.uomFactor);
+    }
     const sup = requireSupplier(db, po.supplierId);
     for (const sku of input.savePrices ?? []) {
       const l = po.lines.find((x) => x.sku === sku);
-      if (l) upsertPrice(db, sup, sku, l.unitCost, sup.prices?.find((p) => p.sku === sku)?.minQty);
+      // The price list is per base unit; a karton price is saved divided by its size.
+      if (l) upsertPrice(db, sup, sku, Math.round(l.unitCost), sup.prices?.find((p) => p.sku === sku)?.minQty);
     }
     onPoEdited(db, po);
   });
@@ -244,16 +275,19 @@ export function updateDraft(id: string, input: { supplierId?: string; warehouseI
  * Add a line to a draft. Without unitCost it auto-fills: supplier price list → last price from this
  * supplier → product HPP. Same SKU adds to its qty. `savePrice` also writes the cost to the price list.
  */
-export function addPoLine(id: string, line: { sku: string; qty: number; unitCost?: number; savePrice?: boolean }) {
+export function addPoLine(id: string, line: { sku: string; qty: number; unitCost?: number; savePrice?: boolean; uom?: string | null }) {
   writeDB((db) => {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("Hanya PO draft yang bisa diubah");
-    requireStockSku(db, line.sku);
-    const unitCost = line.unitCost ?? suggestedCost(db, po.supplierId, line.sku).unitCost;
-    po.lines = cleanLines(db, [...po.lines, { sku: line.sku, qty: line.qty, unitCost }]);
+    if (po.dropship) throw new Error("Baris PO dropship dibuat dari pesanan");
+    const p = requireStockSku(db, line.sku);
+    // Without a price: the supplier's base-unit price × the pack size.
+    const factor = toBase(p, { qty: 1, unitCost: 0, uom: line.uom }).qty;
+    const unitCost = line.unitCost ?? Math.round(suggestedCost(db, po.supplierId, line.sku).unitCost * factor);
+    po.lines = cleanLines(db, [...po.lines, { sku: line.sku, qty: line.qty, unitCost, uom: line.uom }]);
     if (line.savePrice) {
       const sup = requireSupplier(db, po.supplierId);
-      upsertPrice(db, sup, line.sku, unitCost, sup.prices?.find((p) => p.sku === line.sku)?.minQty);
+      upsertPrice(db, sup, line.sku, Math.round(unitCost / factor), sup.prices?.find((p) => p.sku === line.sku)?.minQty);
     }
     onPoEdited(db, po);
   });
@@ -304,15 +338,23 @@ export function cancelPurchaseOrder(id: string) {
   });
 }
 
-/** Receive goods into `warehouseId`. `lines` qty may not exceed what is still outstanding. */
-export async function receivePurchaseOrder(id: string, input: { warehouseId: string; note?: string; lines: { sku: string; qty: number }[] }) {
+/**
+ * Receive goods into `warehouseId`. `lines` qty (base units) may not exceed what is still outstanding.
+ * Lot-tracked SKUs need `lotNo` and `expiry` (one lot per SKU per receipt; receive again for a second lot).
+ */
+export async function receivePurchaseOrder(id: string, input: { warehouseId: string; note?: string; lines: { sku: string; qty: number; lotNo?: string; expiry?: string | null }[] }) {
   const skus = writeDB((db) => {
     const po = findPo(db, id);
+    if (po.dropship) throw new Error("PO dropship tidak masuk gudang: catat resi pengiriman pemasok per pesanan");
     if (po.status !== "ordered" && po.status !== "partial") throw new Error(po.status === "draft" ? "Pesan PO ke pemasok dulu sebelum menerima barang" : "PO ini sudah ditutup");
     requireWarehouse(db, input.warehouseId);
     // Merge repeated SKUs so two entries cannot each pass the "sisa" check and over-receive together.
     const merged = new Map<string, number>();
-    for (const l of input.lines) if (l.qty !== 0) merged.set(l.sku, (merged.get(l.sku) ?? 0) + l.qty);
+    const lotIn = new Map<string, { lotNo?: string; expiry?: string | null }>();
+    for (const l of input.lines) if (l.qty !== 0) {
+      merged.set(l.sku, (merged.get(l.sku) ?? 0) + l.qty);
+      if (l.lotNo !== undefined || l.expiry !== undefined) lotIn.set(l.sku, { lotNo: l.lotNo, expiry: l.expiry });
+    }
     const take = [...merged].map(([sku, qty]) => ({ sku, qty }));
     if (!take.length) throw new Error("Isi jumlah barang yang diterima");
     for (const l of take) {
@@ -321,8 +363,17 @@ export async function receivePurchaseOrder(id: string, input: { warehouseId: str
       if (!line) throw new Error(`${l.sku} tidak ada di PO ini`);
       if (l.qty > remainingOf(line)) throw new Error(`Jumlah diterima ${l.sku} melebihi sisa pesanan (${remainingOf(line)})`);
     }
+    // Lot-tracked SKUs: lot number and expiry are required before anything is booked.
+    const lots = new Map<string, { lotNo: string; expiry: string | null }>();
+    for (const l of take) {
+      if (!isTracked(db, l.sku)) continue;
+      const li = lotIn.get(l.sku) ?? {};
+      const lotNo = cleanLotNo(li.lotNo ?? "");
+      const known = findLot(db, l.sku, input.warehouseId, lotNo);
+      lots.set(l.sku, { lotNo, expiry: li.expiry ? cleanExpiry(li.expiry) : known?.expiry ?? cleanExpiry(li.expiry ?? "") });
+    }
     const at = new Date().toISOString();
-    const receipt = { id: newId("rcv"), at, warehouseId: input.warehouseId, note: (input.note ?? "").trim(), lines: [] as { sku: string; qty: number; unitCost: number }[] };
+    const receipt = { id: newId("rcv"), at, warehouseId: input.warehouseId, note: (input.note ?? "").trim(), lines: [] as { sku: string; qty: number; unitCost: number; lotNo?: string; expiry?: string | null }[] };
     for (const l of take) {
       const line = po.lines.find((x) => x.sku === l.sku)!;
       const p = requireStockSku(db, l.sku);
@@ -330,15 +381,17 @@ export async function receivePurchaseOrder(id: string, input: { warehouseId: str
       p.cost = weightedCost(before, p.cost, l.qty, line.unitCost);
       stockRow(db, l.sku, input.warehouseId).onHand += l.qty;
       line.receivedQty += l.qty;
-      receipt.lines.push({ sku: l.sku, qty: l.qty, unitCost: line.unitCost });
-      logMovement(db, { sku: l.sku, warehouseId: input.warehouseId, delta: l.qty, reason: "purchase_in", note: `Terima ${po.number}${receipt.note ? `: ${receipt.note}` : ""}` }, at);
+      const lot = lots.get(l.sku);
+      if (lot) addToLot(db, { sku: l.sku, warehouseId: input.warehouseId, lotNo: lot.lotNo, expiry: lot.expiry, qty: l.qty, at });
+      receipt.lines.push({ sku: l.sku, qty: l.qty, unitCost: line.unitCost, ...(lot ? { lotNo: lot.lotNo, expiry: lot.expiry } : {}) });
+      logMovement(db, { sku: l.sku, warehouseId: input.warehouseId, delta: l.qty, reason: "purchase_in", note: `Terima ${po.number}${lot ? ` (lot ${lot.lotNo}, exp ${lot.expiry ?? "-"})` : ""}${receipt.note ? `: ${receipt.note}` : ""}`, ...(lot ? { lotNo: lot.lotNo } : {}) }, at);
     }
     po.receipts.push(receipt);
     const sup = suppliersOf(db).find((x) => x.id === po.supplierId);
     if (sup) {
       const last = (sup.lastPrices ??= []);
       for (const l of receipt.lines) {
-        const entry = { sku: l.sku, unitCost: l.unitCost, at, poId: po.id };
+        const entry = { sku: l.sku, unitCost: Math.round(l.unitCost), at, poId: po.id };
         const i = last.findIndex((x) => x.sku === l.sku);
         if (i >= 0) last[i] = entry;
         else last.push(entry);
@@ -366,7 +419,14 @@ export function createPosFromSuggestions(picks: { sku: string; qty: number; supp
     }
     const created: PurchaseOrder[] = [];
     for (const [supplierId, lines] of bySupplier) {
-      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", createdBy, lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, unitCost: (requireStockSku(db, l.sku), suggestedCost(db, supplierId, l.sku).unitCost) })) }));
+      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", createdBy, lines: lines.map((l) => {
+        const p = requireStockSku(db, l.sku);
+        const unitCost = suggestedCost(db, supplierId, l.sku).unitCost;
+        // Whole packs of the default purchase unit are ordered in that unit (2 karton instead of 48 pcs).
+        const pack = defaultPurchaseUnit(p);
+        if (pack && l.qty % pack.factor === 0) return { sku: l.sku, qty: l.qty / pack.factor, unitCost: Math.round(unitCost * pack.factor), uom: pack.name };
+        return { sku: l.sku, qty: l.qty, unitCost };
+      }) }));
     }
     return created;
   });

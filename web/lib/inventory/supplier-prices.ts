@@ -1,5 +1,6 @@
 import { dayKey } from "../format";
 import type { DB, PurchaseOrder, Supplier } from "../types";
+import { lineValue } from "./uom";
 
 // Supplier prices and supplier performance (pure, read-only: never mutates the DB).
 //
@@ -92,7 +93,7 @@ export function cheaperAlternative(db: DB, sku: string, supplierId: string | nul
 
 const DAY = 86400000;
 /** Value of the goods received so far (receipt qty × unit cost). */
-export const receivedValueOf = (po: PurchaseOrder) => po.receipts.reduce((a, r) => a + r.lines.reduce((s, l) => s + l.qty * l.unitCost, 0), 0);
+export const receivedValueOf = (po: PurchaseOrder) => po.receipts.reduce((a, r) => a + r.lines.reduce((s, l) => s + lineValue(l.qty, l.unitCost), 0), 0);
 
 export type SupplierStats = {
   poCount: number;
@@ -112,7 +113,7 @@ export function supplierStats(db: DB, supplierId: string, now = new Date()): Sup
   let spendYear = 0, spendAll = 0, onTime = 0, completed = 0, leadSum = 0, leadN = 0;
   for (const po of mine) {
     for (const r of po.receipts) {
-      const v = r.lines.reduce((s, l) => s + l.qty * l.unitCost, 0);
+      const v = r.lines.reduce((s, l) => s + lineValue(l.qty, l.unitCost), 0);
       spendAll += v;
       if (dayKey(r.at).startsWith(year)) spendYear += v;
     }

@@ -207,15 +207,16 @@ export async function createPurchaseOrderAction(_: ActionResult, f: FormData) {
 export async function addPoLineAction(_: ActionResult, f: FormData) {
   return run("inventory.adjust", () => {
     const savePrice = f.get("savePrice") === "1";
-    po.addPoLine(str(f, "id"), { sku: str(f, "sku"), qty: int(f, "qty", { min: 1, label: "Jumlah" }), unitCost: optInt(f, "unitCost", "Harga beli"), savePrice });
+    po.addPoLine(str(f, "id"), { sku: str(f, "sku"), qty: int(f, "qty", { min: 1, label: "Jumlah" }), unitCost: optInt(f, "unitCost", "Harga beli"), savePrice, uom: str(f, "uom") || null });
     return savePrice ? "Barang ditambahkan, harga disimpan ke daftar harga pemasok" : "Barang ditambahkan";
   });
 }
 
 export async function saveDraftAction(_: ActionResult, f: FormData) {
   return run("inventory.adjust", () => {
-    const qty = bySku(f, "qty:"), cost = bySku(f, "cost:");
-    const lines = Object.keys(qty).map((sku) => ({ sku, qty: int(f, `qty:${sku}`, { label: `Jumlah ${sku}` }), unitCost: Number(cost[sku] ?? 0) }));
+    const qty = bySku(f, "qty:"), cost = bySku(f, "cost:"), uom = bySku(f, "uom:");
+    // Quantity and price are in the line's purchase unit when it has one (lib/inventory/uom.ts).
+    const lines = Object.keys(qty).map((sku) => ({ sku, qty: int(f, `qty:${sku}`, { label: `Jumlah ${sku}` }), unitCost: Number(cost[sku] ?? 0), uom: uom[sku] || null }));
     for (const l of lines) if (!Number.isInteger(l.unitCost) || l.unitCost < 0) throw new Error(`Harga beli ${l.sku} tidak valid`);
     const savePrices = f.getAll("savePrice").map(String);
     const reprice = f.get("reprice") === "1";
@@ -239,8 +240,16 @@ export async function poStatusAction(_: ActionResult, f: FormData) {
 
 export async function receivePoAction(_: ActionResult, f: FormData) {
   return run("inventory.adjust", async () => {
-    const rcv = bySku(f, "rcv:");
-    const lines = Object.keys(rcv).filter((sku) => rcv[sku] !== "").map((sku) => ({ sku, qty: int(f, `rcv:${sku}`, { label: `Diterima ${sku}` }) }));
+    // Base units: packs × pack size (rcvu:, lines bought per karton) + loose units (rcv:). Lots: lot:, exp:.
+    const rcv = bySku(f, "rcv:"), packs = bySku(f, "rcvu:"), factor = bySku(f, "fac:"), lot = bySku(f, "lot:"), exp = bySku(f, "exp:");
+    const skus = [...new Set([...Object.keys(rcv), ...Object.keys(packs)])];
+    const lines = skus
+      .filter((sku) => (rcv[sku] ?? "") !== "" || (packs[sku] ?? "") !== "")
+      .map((sku) => ({
+        sku,
+        qty: (packs[sku] ? int(f, `rcvu:${sku}`, { label: `Diterima ${sku}` }) * Math.max(1, Number(factor[sku]) || 1) : 0) + (rcv[sku] ? int(f, `rcv:${sku}`, { label: `Diterima ${sku}` }) : 0),
+        ...(sku in lot ? { lotNo: lot[sku], expiry: exp[sku] || null } : {}),
+      }));
     await po.receivePurchaseOrder(str(f, "id"), { warehouseId: str(f, "warehouseId"), note: str(f, "note"), lines });
     const n = lines.reduce((a, l) => a + l.qty, 0);
     return `${n} unit diterima & stok disinkronkan`;

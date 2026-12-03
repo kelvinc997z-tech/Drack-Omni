@@ -121,7 +121,7 @@ export async function adjustStockAction(_: ActionResult, f: FormData) {
     await need("inventory.adjust");
     const mode = str(f, "mode") as "in" | "out" | "set";
     if (!["in", "out", "set"].includes(mode)) throw new Error("Mode tidak valid");
-    await erp.adjustStock({ sku: str(f, "sku"), warehouseId: str(f, "warehouseId"), mode, qty: int(f, "qty"), note: str(f, "note") });
+    await erp.adjustStock({ sku: str(f, "sku"), warehouseId: str(f, "warehouseId"), mode, qty: int(f, "qty"), note: str(f, "note"), lotNo: str(f, "lotNo") || undefined, expiry: str(f, "expiry") || undefined });
     return "Stok diperbarui & disinkronkan";
   });
 }
@@ -131,7 +131,7 @@ export async function transferStockAction(_: ActionResult, f: FormData) {
     await need("inventory.adjust");
     const from = str(f, "from"), to = str(f, "to");
     if (from === to) throw new Error("Gudang asal dan tujuan harus berbeda");
-    await erp.transferStock({ sku: str(f, "sku"), from, to, qty: int(f, "qty", { min: 1 }) });
+    await erp.transferStock({ sku: str(f, "sku"), from, to, qty: int(f, "qty", { min: 1 }), lotNo: str(f, "lotNo") || undefined });
     return "Transfer stok berhasil";
   });
 }

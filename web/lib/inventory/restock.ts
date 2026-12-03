@@ -1,5 +1,7 @@
 import type { DB } from "../types";
 import { componentsOf } from "./bundles";
+import { expiredQty } from "./lots";
+import { ruleSuggestion, type RuleSuggestion } from "./reorder";
 import { cheaperAlternative, suggestedCost, type Offer, type PriceSource } from "./supplier-prices";
 
 // Restock suggestions (pure). For each stock-holding SKU:
@@ -34,6 +36,11 @@ export type RestockRow = {
   priceSource: PriceSource;
   /** A strictly cheaper offer from another supplier, if any. */
   cheapest: Offer | null;
+  /** "rule": the SKU has min/max rules and suggestQty follows them; "forecast": the sales-based formula. */
+  basis: "rule" | "forecast";
+  /** What the sales forecast alone suggests (shown next to a rule-based quantity). */
+  forecastQty: number;
+  rule: RuleSuggestion | null;
 };
 
 const SOLD_STATUSES = new Set(["to_process", "ready_to_ship", "shipped", "completed"]);
@@ -67,7 +74,7 @@ export function restockPlan(db: DB, opts: Partial<typeof RESTOCK_DEFAULTS> & { n
     if (p.bundle?.length) continue;
     let onHand = 0, reserved = 0;
     for (const r of db.stock) if (r.sku === p.sku) { onHand += r.onHand; reserved += r.reserved; }
-    const available = Math.max(0, onHand - reserved);
+    const available = Math.max(0, onHand - reserved - expiredQty(db, p.sku));
     const supplier = (db.suppliers ?? []).find((s) => s.skus.includes(p.sku)) ?? null;
     const leadTimeDays = supplier?.leadTimeDays ?? DEFAULT_LEAD_TIME;
     const n = sold.get(p.sku) ?? 0;
@@ -77,7 +84,10 @@ export function restockPlan(db: DB, opts: Partial<typeof RESTOCK_DEFAULTS> & { n
     const position = available + inc;
     const reorderPoint = Math.ceil(perDay * (leadTimeDays + safetyDays));
     const target = Math.ceil(perDay * (leadTimeDays + safetyDays + coverDays));
-    const suggestQty = perDay > 0 && position <= reorderPoint ? Math.max(0, target - position) : 0;
+    const forecastQty = perDay > 0 && position <= reorderPoint ? Math.max(0, target - position) : 0;
+    // Dropship SKUs are shipped from the supplier's stock: listed, never suggested.
+    const rule = p.dropship ? null : ruleSuggestion(db, p.sku, supplier?.id ?? null);
+    const suggestQty = p.dropship ? 0 : rule ? rule.qty : forecastQty;
     rows.push({
       sku: p.sku,
       name: p.name,
@@ -94,6 +104,9 @@ export function restockPlan(db: DB, opts: Partial<typeof RESTOCK_DEFAULTS> & { n
       unitCost: price.unitCost,
       priceSource: price.source,
       cheapest: cheaperAlternative(db, p.sku, supplier?.id ?? null, price.unitCost),
+      basis: rule ? "rule" : "forecast",
+      forecastQty,
+      rule,
     });
   }
   return rows.sort((a, b) => (b.suggestQty > 0 ? 1 : 0) - (a.suggestQty > 0 ? 1 : 0) || (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.sku.localeCompare(b.sku));

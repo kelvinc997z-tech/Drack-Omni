@@ -2,6 +2,7 @@ import { dateOnly, rupiah } from "../format";
 import type { DB, PurchaseOrder, Supplier } from "../types";
 import { orderedValueOf, termsOf } from "./payables";
 import { termsLabel } from "./supplier-profile";
+import { describeLineQty, lineInUnit, lineValue, packCostOf } from "./uom";
 
 // Text for sending a PO to the supplier by WhatsApp (wa.me) or email (mailto:). Pure. The message carries
 // the order itself only: no link into the app, no internal notes beyond the PO note.
@@ -11,7 +12,12 @@ const plain = (s: string) => s.replace(/[  ]/g, " ");
 
 export function poMessage(db: DB, po: PurchaseOrder, supplier: Supplier | undefined, business: string) {
   const name = (sku: string) => db.products.find((p) => p.sku === sku)?.name ?? sku;
-  const lines = po.lines.map((l, i) => `${i + 1}. ${name(l.sku)} (${l.sku}) x ${l.qty} @ ${rupiah(l.unitCost)} = ${rupiah(l.qty * l.unitCost)}`);
+  const lines = po.lines.map((l, i) => {
+    const pack = lineInUnit(l);
+    // Bought per purchase unit: "x 2 karton (48 pcs) @ Rp100.000/karton".
+    if (pack) return `${i + 1}. ${name(l.sku)} (${l.sku}) x ${describeLineQty(db, l)} @ ${rupiah(packCostOf(l))}/${pack.unit} = ${rupiah(lineValue(l.qty, l.unitCost))}`;
+    return `${i + 1}. ${name(l.sku)} (${l.sku}) x ${l.qty} @ ${rupiah(l.unitCost)} = ${rupiah(lineValue(l.qty, l.unitCost))}`;
+  });
   const qty = po.lines.reduce((a, l) => a + l.qty, 0);
   const out = [
     `Halo ${supplier?.contact || supplier?.name || ""},`.replace(" ,", ","),

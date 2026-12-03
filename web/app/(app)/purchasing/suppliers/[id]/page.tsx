@@ -133,7 +133,7 @@ export default async function SupplierDetail({ params }: { params: Promise<{ id:
                           <td><PoStatusBadge status={p.status} /></td>
                           <td className={`text-xs whitespace-nowrap ${late ? "font-semibold text-warning" : "text-muted"}`}>{lastRcv ? `${dateOnly(lastRcv)}${late ? " (terlambat)" : ""}` : p.expectedAt ? `Perkiraan ${dateOnly(p.expectedAt)}` : "-"}</td>
                           {finance && <td>{r && p.status !== "draft" ? <PayStatusBadge status={r.status} overdue={r.overdue} /> : <span className="text-xs text-muted">-</span>}</td>}
-                          <td className="num">{number(p.lines.reduce((a, l) => a + l.qty * l.unitCost, 0))}</td>
+                          <td className="num">{number(p.lines.reduce((a, l) => a + Math.round(l.qty * l.unitCost), 0))}</td>
                         </tr>
                       );
                     })}

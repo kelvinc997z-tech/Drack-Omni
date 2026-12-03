@@ -34,6 +34,8 @@ export function pickList(db: DB, orderIds: string[]): PickGroup[] {
     const g = groups.get(o.warehouseId) ?? new Map<string, PickLine>();
     groups.set(o.warehouseId, g);
     for (const it of o.items) {
+      // Dropship lines ship from the supplier: nothing to pick (lib/inventory/dropship.ts).
+      if (it.dropship) continue;
       const key = `${o.warehouseId}|${it.sku ?? `?${it.name}`}`;
       const cur = g.get(key) ?? {
         key,

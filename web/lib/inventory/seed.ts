@@ -1,6 +1,8 @@
 import { dayKey } from "../format";
 import type { DB, PurchaseOrder, Supplier, SupplierPayment, VariantGroup } from "../types";
+import { gtinCheckDigit } from "./barcodes";
 import { bundleStock } from "./bundles";
+import { withAdvancedInventory } from "./seed-advanced";
 
 // Demo data for variants, bundles, suppliers, purchase orders, stocktake and bins.
 // Applied to the finished seed (lib/seed.ts → buildSeed), deterministic.
@@ -18,9 +20,10 @@ export function withInventory(now: Date, db: DB): DB {
   const has = (sku: string) => db.products.some((p) => p.sku === sku);
   const product = (sku: string) => db.products.find((p) => p.sku === sku);
 
-  // Barcodes (fictional, EAN-13 shaped) for scanning in stock opname.
+  // Barcodes (fictional EAN-13 with a valid check digit) for scanning and labels.
   db.products.forEach((p, i) => {
-    p.barcode ??= `899${String(7000000000 + i * 1337).padStart(10, "0")}`;
+    const body = `899${String(700000000 + i * 1337).padStart(9, "0")}`;
+    p.barcode ??= body + gtinCheckDigit(body);
   });
 
   // Variant groups over existing SKUs.
@@ -189,5 +192,5 @@ export function withInventory(now: Date, db: DB): DB {
     else l.stock = Math.max(0, db.stock.filter((s) => s.sku === l.sku).reduce((a, s) => a + s.onHand - s.reserved, 0));
     l.lastSyncedAt ??= iso(t - 15 * 60 * 1000);
   }
-  return db;
+  return withAdvancedInventory(now, db);
 }

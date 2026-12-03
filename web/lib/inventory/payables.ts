@@ -2,6 +2,7 @@ import { toCsv } from "../finance/csv";
 import { dayKey, rupiah } from "../format";
 import type { DB, PurchaseOrder, Supplier, SupplierPayment, SupplierPaymentMethod } from "../types";
 import { receivedValueOf } from "./supplier-prices";
+import { lineValue } from "./uom";
 
 // Supplier payables (hutang pemasok), pure.
 //
@@ -30,7 +31,7 @@ export const PAY_METHODS = Object.keys(PAY_METHOD_LABEL) as SupplierPaymentMetho
 
 export const basisOf = (db: DB): PayableBasis => (db.settings.payableBasis === "ordered" ? "ordered" : "received");
 export const paymentsOf = (po: PurchaseOrder): SupplierPayment[] => po.payments ?? [];
-export const orderedValueOf = (po: PurchaseOrder) => po.lines.reduce((a, l) => a + l.qty * l.unitCost, 0);
+export const orderedValueOf = (po: PurchaseOrder) => po.lines.reduce((a, l) => a + lineValue(l.qty, l.unitCost), 0);
 
 /** POs that can carry a payable: placed and not a draft. Cancelled ones only matter while money is still with the supplier. */
 export const HAS_PAYABLE = new Set<PurchaseOrder["status"]>(["ordered", "partial", "received"]);
