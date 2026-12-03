@@ -9,6 +9,7 @@ import { can } from "@/lib/auth/roles";
 import { getDB } from "@/lib/data";
 import { dateOnly, dayKey, number, rupiah } from "@/lib/format";
 import { basisOf, PAY_METHOD_LABEL, payablesSummary, supplierCashOut } from "@/lib/inventory/payables";
+import { lcPayables } from "@/lib/inventory/landed-costs";
 
 const day = (key: string) => dateOnly(`${key}T12:00:00+07:00`);
 
@@ -17,6 +18,8 @@ export default async function PayablesPage() {
   const db = await getDB();
   const now = new Date();
   const s = payablesSummary(db, now);
+  // Landed costs billed by a vendor carry their own payable (lib/inventory/landed-costs.ts).
+  const lcRows = lcPayables(db, now).filter((r) => r.outstanding > 0);
   const basis = basisOf(db);
   const month = dayKey(now).slice(0, 7);
   const cash = supplierCashOut(db, `${month}-01`, dayKey(now));
@@ -124,6 +127,27 @@ export default async function PayablesPage() {
           )}
         </Card>
       </div>
+
+      {lcRows.length > 0 && (
+        <Card icon={<Banknote />} title="Hutang biaya tambahan pembelian" description="Ongkir, bea, atau biaya lain yang ditagih vendor terpisah dari PO. Bayar di halaman biayanya." className="mt-4">
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>No.</th><th>Vendor</th><th>Jatuh tempo</th><th>Status</th><th className="num">Sisa (Rp)</th></tr></thead>
+              <tbody>
+                {lcRows.map((r) => (
+                  <tr key={r.lc.id}>
+                    <td><Link href={`/landed-costs/${r.lc.id}`} className="code text-primary hover:underline">{r.lc.number}</Link></td>
+                    <td className="text-xs">{db.suppliers?.find((x) => x.id === r.lc.vendorId)?.name ?? "Vendor dihapus"}</td>
+                    <td className="text-xs whitespace-nowrap">{r.dueDate ? dateOnly(`${r.dueDate}T12:00:00+07:00`) : "-"}</td>
+                    <td><PayStatusBadge status={r.status} overdue={r.overdue} /></td>
+                    <td className="num font-semibold">{number(r.outstanding)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {can(role, "finance.manage") && (
         <Card icon={<SlidersHorizontal />} title="Dasar perhitungan hutang" className="mt-4">
