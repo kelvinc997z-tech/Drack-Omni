@@ -12,6 +12,7 @@ import { Onboarding } from "@/components/onboarding";
 import { RevenueChart } from "@/components/revenue-chart";
 import { CardLink, ChannelBadge, Empty, PageHeader, ProductCell, Section, Stat } from "@/components/ui";
 import { channelOf, dailyByChannel, ordersInRange, summarize, topProducts } from "@/lib/analytics";
+import { pendingFor } from "@/lib/approvals";
 import { getAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
 import { businessNameOf } from "@/lib/auth/tenants";
@@ -97,6 +98,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const pay = payablesSummary(db, now);
     if (pay.overdueCount) queue.push({ href: "/finance/payables", label: "Hutang pemasok jatuh tempo", note: `${rupiah(pay.overdue)} lewat jatuh tempo`, n: pay.overdueCount, tone: "text-danger" });
   }
+  // POs waiting for this user's approval: only for approvers, and only when there are some.
+  const approvals = access ? pendingFor(db, { userId: access.session.userId, name: access.session.name, role: access.role }) : 0;
+  if (approvals) queue.push({ href: "/purchasing/approvals", label: "PO menunggu persetujuan", note: "Belum bisa dipesan ke pemasok sebelum disetujui", n: approvals, tone: "text-warning" });
 
   return (
     <>

@@ -1,5 +1,6 @@
 import { MobileNav, SectionNav, type NavCounts } from "@/components/sidebar";
 import { CommandPalette, TopBar } from "@/components/top-bar";
+import { pendingFor } from "@/lib/approvals";
 import { requireAccess } from "@/lib/auth/access";
 import { businessNameOf } from "@/lib/auth/tenants";
 import { getDB } from "@/lib/data";
@@ -17,6 +18,8 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   const counts: NavCounts = {
     toProcess: db.orders.filter((o) => o.status === "to_process").length,
     unmapped: db.listings.filter((l) => !l.sku).length,
+    // POs this user may approve (0 when approvals are off or the role cannot approve).
+    approvals: pendingFor(db, { userId: session.userId, name: session.name, role }),
   };
   // Formatted on the server (Jakarta time) so the client renders the same string.
   const today = TODAY.format(new Date());

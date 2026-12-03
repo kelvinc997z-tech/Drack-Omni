@@ -5,6 +5,7 @@ import { poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventor
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PoStatusBadge } from "@/components/inventory/badges";
 import { PoLineForm } from "@/components/inventory/po-line-form";
+import { canPlace, PoApprovalPanel, PoApprovalTag } from "@/components/inventory/po-approval";
 import { PoPayments } from "@/components/inventory/po-payments";
 import { PoSendButtons } from "@/components/inventory/po-send-buttons";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
@@ -24,7 +25,7 @@ const VIA_LABEL = { whatsapp: "WhatsApp", email: "email", manual: "ditandai manu
 
 export default async function PurchaseOrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { role, tenantId } = await requireAccess("inventory.adjust");
+  const { role, tenantId, session } = await requireAccess("inventory.adjust");
   const db = await getDB();
   const po = list(db, "purchaseOrders").find((p) => p.id === id);
   if (!po) notFound();
@@ -33,6 +34,8 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
   const product = (sku: string) => db.products.find((p) => p.sku === sku);
   const whName = (w: string) => db.warehouses.find((x) => x.id === w)?.name ?? w;
   const draft = po.status === "draft";
+  // Purchase approval (lib/approvals.ts): while it is needed and not granted, "Pesan" is replaced by the approval card.
+  const placeable = canPlace(db, po);
   const receivable = po.status === "ordered" || po.status === "partial";
   const physical = db.products.filter((p) => !p.bundle?.length);
   const preferred = new Set(supplier?.skus ?? []);
@@ -57,6 +60,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2">
             <PoStatusBadge status={po.status} />
+            <PoApprovalTag db={db} po={po} />
             {supplier ? <Link href={`/purchasing/suppliers/${supplier.id}`} className="text-primary hover:underline">{supplier.name}</Link> : "Pemasok dihapus"} · ke {whName(po.warehouseId)}
             {po.sentAt && <span className="tag bg-info-soft text-info">Dikirim ke pemasok {dateTime(po.sentAt)}{po.sentVia ? ` (${VIA_LABEL[po.sentVia]})` : ""}</span>}
           </span>
@@ -65,13 +69,14 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         actions={
           <ActionForm action={poStatusAction} className="flex flex-wrap gap-2" confirm={draft ? undefined : po.status === "partial" ? "Tutup PO ini? Sisa barang tidak akan ditunggu lagi." : "Batalkan PO ini?"}>
             <input type="hidden" name="id" value={po.id} />
-            {draft && (
+            {draft && placeable && (
               <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-9">
                 <input type="checkbox" name="sent" value="1" className="size-4 accent-primary" />
                 Sudah saya kirim ke pemasok
               </label>
             )}
-            {draft && <SubmitButton name="op" value="place" icon={<Send aria-hidden className="size-4" />}>Pesan ke pemasok</SubmitButton>}
+            {draft && placeable && <SubmitButton name="op" value="place" icon={<Send aria-hidden className="size-4" />}>Pesan ke pemasok</SubmitButton>}
+            {draft && !placeable && <a href="#persetujuan" className="btn">Perlu persetujuan sebelum dipesan</a>}
             {(draft || po.status === "ordered") && <SubmitButton name="op" value="cancel" className="btn-ghost" icon={<Ban aria-hidden className="size-4" />}>Batalkan PO</SubmitButton>}
             {po.status === "partial" && <SubmitButton name="op" value="cancel" className="btn" icon={<Ban aria-hidden className="size-4" />}>Tutup PO</SubmitButton>}
           </ActionForm>
@@ -83,6 +88,8 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         <Stat label="Dipesan" value={po.orderedAt ? dateOnly(po.orderedAt) : "Belum"} />
         <Stat label="Perkiraan tiba" value={po.expectedAt ? dateOnly(po.expectedAt) : "-"} hint={supplier ? `Lead time ${supplier.leadTimeDays} hari · ${termsLabel(po.termsDays ?? supplier.paymentTermsDays)}` : undefined} />
       </StatRow>
+
+      <PoApprovalPanel db={db} po={po} actor={{ userId: session.userId, name: session.name || session.email, role }} total={poTotal(po)} />
 
       {po.status !== "cancelled" && po.lines.length > 0 && (
         <Card

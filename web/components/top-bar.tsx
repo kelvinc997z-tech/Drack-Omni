@@ -28,7 +28,7 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
   const path = usePathname();
   const item = activeItem(path) ?? (path === "/akses-ditolak" ? { label: "Akses ditolak", Icon: ShieldX, href: path } : NAV_ITEMS[0]!);
   const hub = NAV_HUBS.find((h) => h.items.length > 1 && h.items.some((i) => i.href === item.href));
-  const pending = counts.toProcess + counts.unmapped;
+  const pending = counts.toProcess + counts.unmapped + counts.approvals;
   const notifId = useId();
   const accountId = useId();
 
@@ -82,20 +82,21 @@ export function TopBar({ today, mode, counts, user }: { today: string; mode: "de
           <div id={notifId} popover="auto" className={POP}>
             <p className="border-b border-rule px-4 py-3 font-serif text-base font-semibold">Perlu tindakan</p>
             {pending === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted">Tidak ada pekerjaan tertunda. Semua pesanan sudah diproses dan semua listing sudah di-mapping.</p>
+              <p className="px-4 py-6 text-sm text-muted">Tidak ada pekerjaan tertunda. Semua pesanan sudah diproses, semua listing sudah di-mapping, dan tidak ada PO yang menunggu persetujuan Anda.</p>
             ) : (
               <ul className="divide-y divide-border">
                 {(
                   [
                     { key: "toProcess", href: "/orders?status=to_process", label: "Pesanan perlu diproses" },
                     { key: "unmapped", href: "/listings?filter=unmapped", label: "Listing belum di-mapping" },
+                    { key: "approvals", href: "/purchasing/approvals", label: "PO menunggu persetujuan Anda" },
                   ] as const
                 ).map(({ key, href, label }) =>
                   counts[key] > 0 ? (
                     <li key={key}>
                       <Link href={href} onClick={(e) => hidePopover(e.currentTarget)} className="flex min-h-12 items-center gap-3 px-4 text-sm hover:bg-surface-2">
                         <span className="flex-1 font-medium">{label}</span>
-                        <span className={`text-base font-semibold tabular-nums ${key === "toProcess" ? "text-warning" : "text-danger"}`}>
+                        <span className={`text-base font-semibold tabular-nums ${key === "unmapped" ? "text-danger" : "text-warning"}`}>
                           {counts[key]}
                           <span className="sr-only"> {COUNT_LABEL[key]}</span>
                         </span>

@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  Banknote,
   Bot,
+  Clock,
+  Contact,
   ChartColumn,
   ClipboardCheck,
   Factory,
@@ -42,7 +45,8 @@ import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/auth-actions";
 import { ThemeToggle } from "./theme-toggle";
 
-export type NavCounts = { toProcess: number; unmapped: number };
+/** `approvals`: POs waiting for this user's approval (only counted for users who can approve). */
+export type NavCounts = { toProcess: number; unmapped: number; approvals: number };
 /** `business`: the tenant's name, shown in the account menu. */
 export type NavUser = { name: string; email: string; role?: Role; business?: string };
 
@@ -74,7 +78,7 @@ export const NAV_HUBS: NavHub[] = [
       { href: "/inventory", label: "Stok & gudang", short: "Stok", Icon: Warehouse },
       { href: "/inventory/bins", label: "Rak gudang", short: "Rak", Icon: Grid3x3 },
       { href: "/stocktake", label: "Stock opname", short: "Opname", Icon: ClipboardCheck },
-      { href: "/purchasing", label: "Purchase order", short: "Pembelian", Icon: ShoppingBasket },
+      { href: "/purchasing", label: "Purchase order", short: "Pembelian", Icon: ShoppingBasket, count: "approvals" },
       { href: "/purchasing/restock", label: "Saran restock", short: "Restock", Icon: PackagePlus },
       { href: "/purchasing/suppliers", label: "Pemasok", short: "Pemasok", Icon: Factory },
     ],
@@ -118,6 +122,9 @@ export const NAV_HUBS: NavHub[] = [
     label: "Admin",
     Icon: Settings,
     items: [
+      { href: "/team/attendance", label: "Absensi", short: "Absensi", Icon: Clock },
+      { href: "/team", label: "Karyawan", short: "Karyawan", Icon: Contact },
+      { href: "/team/payroll", label: "Gaji tim", short: "Gaji", Icon: Banknote },
       { href: "/stores", label: "Toko terhubung", short: "Toko", Icon: Plug },
       { href: "/users", label: "Pengguna", short: "Pengguna", Icon: Users },
       { href: "/settings", label: "Pengaturan", short: "Pengaturan", Icon: Settings },
@@ -145,8 +152,8 @@ export function activeItem(path: string, items: NavItem[] = NAV_ITEMS) {
 
 const BOTTOM_HREFS = ["/dashboard", "/orders", "/inventory", "/products"];
 
-export const COUNT_LABEL: Record<keyof NavCounts, string> = { toProcess: "perlu diproses", unmapped: "belum di-mapping" };
-const COUNT_TONE: Record<keyof NavCounts, string> = { toProcess: "bg-warning-soft text-warning", unmapped: "bg-danger-soft text-danger" };
+export const COUNT_LABEL: Record<keyof NavCounts, string> = { toProcess: "perlu diproses", unmapped: "belum di-mapping", approvals: "PO menunggu persetujuan" };
+const COUNT_TONE: Record<keyof NavCounts, string> = { toProcess: "bg-warning-soft text-warning", unmapped: "bg-danger-soft text-danger", approvals: "bg-warning-soft text-warning" };
 
 /** Pending work for a hub (sum of its pages' counts) and the count kind that sets its tone. */
 export function hubCount(hub: NavHub, counts: NavCounts) {

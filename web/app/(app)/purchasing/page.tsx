@@ -3,6 +3,8 @@ import Link from "next/link";
 import { createPurchaseOrderAction } from "@/app/inventory-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PoStatusBadge } from "@/components/inventory/badges";
+import { PoApprovalTag } from "@/components/inventory/po-approval";
+import { approvalSettings, pendingApprovals } from "@/lib/approvals";
 import { Card, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { getDB } from "@/lib/data";
 import { dateOnly, number, rupiah } from "@/lib/format";
@@ -32,10 +34,20 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   const incomingUnits = open.reduce((a, p) => a + p.lines.reduce((s, l) => s + remainingOf(l), 0), 0);
   const incomingValue = open.reduce((a, p) => a + p.lines.reduce((s, l) => s + remainingOf(l) * l.unitCost, 0), 0);
   const late = open.filter((p) => isLate(p)).length;
+  const approvalsOn = approvalSettings(db).enabled;
+  const waiting = pendingApprovals(db).length;
 
   return (
     <>
-      <PageHeader title="Purchase order" subtitle="Pesan barang ke pemasok, lalu terima ke gudang. Stok dan HPP ikut diperbarui saat barang diterima." />
+      <PageHeader
+        title="Purchase order"
+        subtitle="Pesan barang ke pemasok, lalu terima ke gudang. Stok dan HPP ikut diperbarui saat barang diterima."
+        actions={
+          <Link href="/purchasing/approvals" className="btn">
+            {approvalsOn ? `Persetujuan PO${waiting ? ` (${number(waiting)} menunggu)` : ""}` : "Aturan persetujuan PO"}
+          </Link>
+        }
+      />
       <StatRow>
         <Stat label="PO berjalan" value={number(open.length)} />
         <Stat label="Unit dalam perjalanan" value={number(incomingUnits)} />
@@ -84,7 +96,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
                           <div className="text-xs text-muted">{dateOnly(p.createdAt)}</div>
                         </td>
                         <td className="min-w-40">{suppliers.find((s) => s.id === p.supplierId)?.name ?? "Pemasok dihapus"}</td>
-                        <td><PoStatusBadge status={p.status} /></td>
+                        <td><span className="flex flex-wrap gap-1"><PoStatusBadge status={p.status} /><PoApprovalTag db={db} po={p} /></span></td>
                         <td className={`text-xs whitespace-nowrap ${lateRow ? "font-semibold text-warning" : "text-muted"}`}>{p.expectedAt ? dateOnly(p.expectedAt) : "Belum dipesan"}{lateRow ? " (terlambat)" : ""}</td>
                         <td className="num">{number(got)} <span className="text-muted">/ {number(qty)}</span></td>
                         <td className="num">{number(poTotal(p))}</td>
