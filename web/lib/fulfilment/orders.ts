@@ -2,6 +2,7 @@ import "server-only";
 import { newId, writeDB } from "../db";
 import { setStatus, syncStock } from "../erp";
 import { mergeLines, physicalLines } from "../inventory/bundles";
+import { applyCheckout } from "../sales/checkout";
 import type { DB, ManualSalesChannel, Order, OrderItem, PaymentStatus, TagColor } from "../types";
 import { isManual, MANUAL_STORE_ID, nextNumber, SALES_CHANNEL_LABEL, TAG_COLORS, tagsOf } from "./common";
 
@@ -31,6 +32,8 @@ export type ManualOrderInput = {
   note?: string;
   tags?: string[];
   author?: string;
+  /** Customer, voucher, points (lib/sales/checkout.ts). allowOverride: keep typed prices over the pricelist (default true for lib callers; the action passes the role). */
+  sales?: { customerId?: string; voucherCode?: string; redeemPoints?: number; allowOverride?: boolean };
 };
 
 /**
@@ -91,6 +94,7 @@ export async function createManualOrder(input: ManualOrderInput): Promise<Order>
       tags: (input.tags ?? []).filter((t) => known.has(t)),
       notes: input.note?.trim() ? [{ id: newId("nt"), at: now, author: input.author ?? "Admin", text: input.note.trim() }] : [],
     };
+    applyCheckout(db, o, { ...input.sales, name: buyerName, phone: o.buyerPhone, address: o.buyerAddress, city: input.buyerCity, useItemPrices: true, allowOverride: input.sales?.allowOverride ?? true });
     db.orders.push(o);
     // Reserve in the same locked write as the stock check, so no other sale can take the units in between.
     const changed = reserve ? setStatus(db, o, "to_process") : [];

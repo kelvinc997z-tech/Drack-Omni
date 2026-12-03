@@ -1,3 +1,4 @@
+import { withSales } from "./sales/seed";
 import { withFinance } from "./finance/seed";
 import { withFulfilment } from "./fulfilment/seed";
 import { withInventory } from "./inventory/seed";
@@ -204,7 +205,7 @@ export function buildSeed(now = new Date(), opts: { tenantId?: string } = {}): D
     l.lastSyncedAt = syncedAt;
   }
 
-  return withTeam(now, withFinance(now, withInventory(now, withFulfilment(now, {
+  return withSales(now, withTeam(now, withFinance(now, withInventory(now, withFulfilment(now, {
     version: 1,
     stores: STORES.map((s) => ({ ...s, lastSyncAt: iso(now.getTime() - 15 * 60 * 1000) })),
     products,
@@ -215,7 +216,7 @@ export function buildSeed(now = new Date(), opts: { tenantId?: string } = {}): D
     movements,
     syncLogs: [],
     settings: { stockPushPercent: 100, lowStockThreshold: 10, defaultWarehouseId: "wh_jkt" },
-  }))), { tenantId: opts.tenantId ?? "t1" });
+  }))), { tenantId: opts.tenantId ?? "t1" }), { tenantId: opts.tenantId ?? "t1" });
 }
 
 /**

@@ -14,7 +14,11 @@ export type PosInput = {
   payment: string;
   cashReceived: number;
   customer: string;
+  /** Customer, voucher, points and price overrides (lib/sales/checkout.ts). Optional. */
+  sales?: PosSalesInput;
 };
+
+export type PosSalesInput = { customerId?: string; phone?: string; voucherCode?: string; redeemPoints?: number; prices?: Record<string, number>; allowOverride?: boolean };
 
 export function cartTotals(lines: { price: number; qty: number }[], discount: number, cashReceived: number) {
   const gross = lines.reduce((a, l) => a + l.price * l.qty, 0);
@@ -34,7 +38,7 @@ export function freeStock(db: DB, sku: string, warehouseId: string) {
  * Stock is checked per warehouse on physical SKUs (bundles expand to their components), so a
  * sale can never take stock that marketplace orders already reserved.
  */
-export function validateSale(db: DB, input: PosInput) {
+export function validateSale(db: DB, input: PosInput, opts: { skipCashCheck?: boolean } = {}) {
   if (!db.warehouses.some((w) => w.id === input.warehouseId)) throw new Error("Pilih outlet/gudang yang valid");
   const merged = new Map<string, number>();
   for (const l of input.lines) {
@@ -55,6 +59,6 @@ export function validateSale(db: DB, input: PosInput) {
   if (!Number.isInteger(input.discount) || input.discount < 0) throw new Error("Diskon tidak valid");
   const totals = cartTotals(items, input.discount, input.cashReceived);
   if (input.discount > totals.gross) throw new Error("Diskon melebihi total belanja");
-  if (input.payment === "cash" && (!Number.isInteger(input.cashReceived) || input.cashReceived < totals.total)) throw new Error("Uang diterima kurang dari total");
+  if (!opts.skipCashCheck && input.payment === "cash" && (!Number.isInteger(input.cashReceived) || input.cashReceived < totals.total)) throw new Error("Uang diterima kurang dari total");
   return { items, totals, payment: input.payment as PaymentMethod };
 }

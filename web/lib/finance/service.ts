@@ -3,6 +3,7 @@ import { newId, writeDB } from "../db";
 import { setStatus, syncStock } from "../erp";
 import { MANUAL_STORE_ID, nextNumber } from "../fulfilment/common";
 import { validateSale, type PosInput } from "../pos/sale";
+import { applyCheckout } from "../sales/checkout";
 import type { DB, Order } from "../types";
 import { validateExpense } from "./expenses";
 import { recordActual, resolveMismatch, syncPayouts } from "./settlement";
@@ -56,7 +57,8 @@ export function deleteExpense(id: string) {
  */
 export async function posCheckout(input: PosInput, cashier: string) {
   const { id, changed } = writeDB((db) => {
-    const { items, totals, payment } = validateSale(db, input);
+    // The cash check runs after pricing: promos, vouchers, points and PPN change the total.
+    const { items, totals, payment } = validateSale(db, input, { skipCashCheck: true });
     const wh = db.warehouses.find((w) => w.id === input.warehouseId)!;
     const receiptNo = nextNumber("POS", db.orders.filter((o) => o.pos).map((o) => o.pos!.receiptNo));
     const order: Order = {
@@ -90,6 +92,9 @@ export async function posCheckout(input: PosInput, cashier: string) {
         change: payment === "cash" ? totals.change : 0,
       },
     };
+    const priced = applyCheckout(db, order, { ...input.sales, name: input.customer, manualDiscount: totals.discount, allowOverride: input.sales?.allowOverride ?? false });
+    if (payment === "cash" && (!Number.isInteger(input.cashReceived) || input.cashReceived < order.total)) throw new Error("Uang diterima kurang dari total");
+    order.pos = { ...order.pos!, gross: priced.itemsGross, discount: priced.discountTotal, cashReceived: payment === "cash" ? input.cashReceived : order.total, change: payment === "cash" ? input.cashReceived - order.total : 0 };
     db.orders.push(order);
     return { id: order.id, changed: setStatus(db, order, "completed") };
   });

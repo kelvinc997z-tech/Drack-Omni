@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertPermission, inSessionTenant } from "@/lib/auth/access";
-import type { Permission } from "@/lib/auth/roles";
+import { can, type Permission } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { TAG_COLORS } from "@/lib/fulfilment/common";
 import * as orders from "@/lib/fulfilment/orders";
@@ -21,12 +21,12 @@ type Result = NonNullable<ActionResult> & { href?: string };
 
 type Out = string | { message: string; href?: string };
 
-async function run(perm: Permission, fn: (s: Session) => Promise<Out> | Out): Promise<Result> {
+async function run(perm: Permission, fn: (s: Session, canOverride: boolean) => Promise<Out> | Out): Promise<Result> {
   try {
     const out = await inSessionTenant(() =>
       mutate(async () => {
-        const { session: s } = await assertPermission(perm);
-        return fn(s);
+        const { session: s, role } = await assertPermission(perm);
+        return fn(s, can(role, "price.override"));
       }),
     );
     revalidatePath("/", "layout");
@@ -37,7 +37,7 @@ async function run(perm: Permission, fn: (s: Session) => Promise<Out> | Out): Pr
 }
 
 /** Run, then navigate on success (redirect must be called outside the try/catch). */
-async function runAndGo(perm: Permission, fn: (s: Session) => Promise<Out> | Out): Promise<ActionResult> {
+async function runAndGo(perm: Permission, fn: (s: Session, canOverride: boolean) => Promise<Out> | Out): Promise<ActionResult> {
   const r = await run(perm, fn);
   if (r.ok && r.href) redirect(r.href);
   return r;
@@ -53,7 +53,7 @@ function int(v: unknown, label: string) {
 // ---- Manual orders --------------------------------------------------------
 
 export async function createManualOrderAction(_: ActionResult, f: FormData) {
-  return runAndGo("orders.process", async (s) => {
+  return runAndGo("orders.process", async (s, canOverride) => {
     const skus = f.getAll("sku").map(String);
     const qtys = f.getAll("qty").map(String);
     const prices = f.getAll("price").map(String);
@@ -75,6 +75,7 @@ export async function createManualOrderAction(_: ActionResult, f: FormData) {
       note: str(f, "note"),
       tags: f.getAll("tags").map(String),
       author: s.name || s.email,
+      sales: { customerId: str(f, "customerId") || undefined, voucherCode: str(f, "voucherCode"), redeemPoints: Number(str(f, "redeemPoints") || "0"), allowOverride: canOverride },
     });
     return { message: `Pesanan ${o.externalOrderId} dibuat`, href: `/orders/${o.id}` };
   });

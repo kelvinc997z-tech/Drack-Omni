@@ -1,6 +1,7 @@
 import type { AiState } from "./ai/types";
 import type { ApprovalActor, PoApproval, PurchaseApprovalSettings } from "./approvals";
 import type { TeamState } from "./team/types";
+import type { OrderSales, SalesState } from "./sales/types";
 
 export type Channel = "shopee" | "tiktok" | "tokopedia";
 
@@ -183,6 +184,10 @@ export type PurchaseOrder = {
   approval?: PoApproval;
   /** Dropship PO: sales orders it ships (lines carry orderId). Never received into own stock. */
   dropship?: { orderIds: string[] };
+  /** PPN masukan: unit costs include PPN at this percent (lib/sales/tax.ts). Absent = no PPN. */
+  ppnRate?: number;
+  /** Supplier's tax invoice number (faktur pajak masukan). */
+  taxInvoiceNo?: string;
 };
 
 export type StocktakeLine = {
@@ -290,6 +295,8 @@ export type Order = {
   pos?: PosSale;
   /** Lots that left the warehouse when the order shipped (FEFO), for lot-tracked SKUs. */
   lotPicks?: LotPick[];
+  /** Customer, discounts, loyalty and PPN (lib/sales). Absent on marketplace and older orders. */
+  sales?: OrderSales;
 };
 
 export type LotPick = { sku: string; lotNo: string; expiry: string | null; qty: number };
@@ -472,6 +479,8 @@ export type DB = {
   reorderRules?: ReorderRule[];
   boms?: Bom[];
   productions?: ProductionOrder[];
+  // Customers, loyalty, pricelists, quotes, invoices, PPN, repairs: optional (see lib/sales/store.ts).
+  sales?: SalesState;
 };
 
 // ---- Lots / expiry (lib/inventory/lots.ts) ----

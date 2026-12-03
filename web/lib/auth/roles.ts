@@ -8,8 +8,8 @@ export const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin"
 export const ROLE_HINT: Record<Role, string> = {
   owner: "Akses penuh, termasuk kelola pengguna",
   admin: "Semua menu kecuali kelola pengguna",
-  gudang: "Pesanan, stok, packing dan retur. Tanpa keuangan, toko, pengaturan, AI",
-  cs: "Lihat pesanan, retur dan stok, tambah catatan, kasir. Tanpa ubah stok, keuangan, AI",
+  gudang: "Pesanan, stok, packing, retur, suku cadang servis. Tanpa keuangan, pelanggan, toko, pengaturan, AI",
+  cs: "Lihat pesanan, retur dan stok, catatan, kasir, pelanggan, penawaran, servis. Tanpa ubah stok, keuangan, pajak, AI",
 };
 
 export const PERMISSIONS = [
@@ -33,6 +33,18 @@ export const PERMISSIONS = [
   "team.attendance",
   "team.manage",
   "inventory.valuation",
+  // Sales & customers (lib/sales, lib/service).
+  "customers.view",
+  "customers.manage",
+  "quotes.manage",
+  "invoices.manage",
+  "receivables.manage",
+  "tax.view",
+  "sales.config",
+  "price.override",
+  "repairs.view",
+  "repairs.manage",
+  "repairs.parts",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -57,6 +69,17 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "team.attendance": "Absen sendiri & kiosk absensi",
   "team.manage": "Karyawan, absensi tim & gaji",
   "inventory.valuation": "Biaya tambahan pembelian & nilai HPP",
+  "customers.view": "Lihat pelanggan",
+  "customers.manage": "Ubah pelanggan",
+  "quotes.manage": "Penawaran (buat, kirim, jadikan pesanan)",
+  "invoices.manage": "Faktur penjualan",
+  "receivables.manage": "Piutang & catat pembayaran pelanggan",
+  "tax.view": "Rekap PPN",
+  "sales.config": "Promo, voucher, poin, daftar harga, pajak",
+  "price.override": "Ubah harga di luar daftar harga",
+  "repairs.view": "Lihat servis",
+  "repairs.manage": "Kelola tiket servis",
+  "repairs.parts": "Suku cadang servis",
 };
 
 const ALL = new Set<Permission>(PERMISSIONS);
@@ -74,8 +97,10 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "returns.view",
     "returns.manage",
     "team.attendance",
+    "repairs.view",
+    "repairs.parts",
   ]),
-  cs: new Set<Permission>(["orders.view", "orders.note", "inventory.view", "products.view", "returns.view", "pos.use", "team.attendance"]),
+  cs: new Set<Permission>(["orders.view", "orders.note", "inventory.view", "products.view", "returns.view", "pos.use", "team.attendance", "customers.view", "customers.manage", "quotes.manage", "repairs.view", "repairs.manage", "repairs.parts"]),
 };
 
 export function isRole(v: unknown): v is Role {
@@ -129,6 +154,15 @@ export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
   ["/production", "inventory.adjust"],
   ["/dropship", "inventory.adjust"],
   ["/labels", "inventory.view"],
+  // Sales & customers. Receivables, invoices and the PPN recap are money data: Owner/Admin only.
+  ["/customers", "customers.view"],
+  ["/sales/quotes", "quotes.manage"],
+  ["/sales/invoices", "invoices.manage"],
+  ["/sales/receivables", "receivables.manage"],
+  ["/sales/tax", "tax.view"],
+  ["/sales/promos", "sales.config"],
+  ["/sales/pricelists", "sales.config"],
+  ["/repairs", "repairs.view"],
 ];
 
 export function permissionForPath(path: string): Permission | null {
