@@ -301,6 +301,42 @@ Konsepnya mengikuti modul inventori ERP umum (satuan, lot/kedaluwarsa, landed co
 
 **Demo.** Kaos kaki per lusin/karton, hijab per kodi (PO diterima 3 kodi), serum niacinamide berbatch dengan lot dekat kedaluwarsa dan satu lot ditandai kedaluwarsa di Surabaya, biaya tambahan (ongkir + asuransi, dibagi per berat) dari forwarder pada dua PO, aturan min/max, tumbler dropship dari UD Rupa Aksesori dengan satu pesanan di PO dropship draft, dan resep gift box (satu produksi selesai, satu draft). Semua barcode demo EAN-13 dengan digit cek valid.
 
+### 1.12 Pembaruan 3 Desember 2026: penjualan & pelanggan
+
+Enam fitur penjualan untuk pesanan manual, kasir dan pelanggan B2B. Konsepnya terinspirasi modul CRM, sale, loyalty, pricelist, account dan repair Odoo, tetapi implementasinya sendiri (tidak ada kode Odoo). Semua data ada di `DB.sales` dan `Order.sales` yang **opsional** dan dibaca dengan nilai bawaan (`lib/sales/store.ts`), jadi dokumen tenant lama jalan tanpa migrasi. Semua baca/tulis lewat `readDB()`/`writeDB()` di konteks tenant; aksi server ada di `app/sales-actions.ts` dan memeriksa sesi, peran dan izin (`guarded`) sebelum menulis.
+
+**Modul**
+
+| File | Isi |
+| --- | --- |
+| `lib/sales/types.ts`, `store.ts` | tipe dan akses `DB.sales`: pelanggan, grup, daftar harga, voucher, promo, poin, pajak, penawaran, faktur, servis |
+| `lib/sales/customers.ts` (murni) | normalisasi nomor HP, cocokkan/buat pelanggan, statistik, segmen, samarkan nomor, CSV |
+| `lib/sales/pricelists.ts` (murni) | harga per grup: harga tetap atau % dari harga dasar per SKU, tingkatan jumlah |
+| `lib/sales/loyalty.ts` (murni) | saldo poin, aturan voucher, promo otomatis (beli X gratis Y, potongan di atas Rp N) |
+| `lib/sales/checkout.ts` (murni) | mesin harga kasir dan pesanan manual (urutan dan aturan gabungan di bawah) |
+| `lib/sales/quotes.ts`, `invoices.ts`, `receivables.ts` (murni) | penawaran, faktur penuh/sebagian, pembayaran, umur piutang, CSV |
+| `lib/sales/tax.ts` (murni) | hitung DPP/PPN, pengaturan PKP, rekap PPN keluaran/masukan, CSV |
+| `lib/service/repairs.ts` (murni), `service.ts` | tiket servis, alur status, suku cadang, pesanan servis |
+| `lib/sales/service.ts` | penulisan (server-only), termasuk ubah penawaran jadi pesanan lewat `setStatus` |
+
+**Pelanggan (CRM ringan).** Pesanan manual dan transaksi kasir dengan nomor HP dicocokkan ke pelanggan lewat nomor yang dinormalisasi (`62…`); nomor baru membuat pelanggan baru, nama saja tidak pernah dicocokkan. Pembeli marketplace hanya ditautkan manual lewat identitas yang sudah ada di pesanan (`storeId|buyerName`, sudah disamarkan marketplace); tidak ada data pribadi tambahan yang disimpan. Statistik (total belanja = subtotal pesanan, tanpa ongkir dan PPN), segmen (baru, langganan, tidur 90 hari) dan CSV dihitung dari pesanan. Privasi: Gudang tidak punya `customers.view`; di servis nomor HP tampil tersamar (`0812-****-7781`), di pesanan alamat tetap tampil karena dibutuhkan untuk kirim.
+
+**Poin, voucher, promo.** Hanya untuk kasir dan pesanan manual; pesanan marketplace tidak pernah melewati mesin harga. Urutan di `priceCart`: (1) harga daftar harga per baris, Owner/Admin boleh mengubahnya (`price.override`), peran lain diabaikan server; (2) satu promo otomatis, yang paling besar; (3) satu voucher, yang tidak "boleh digabung" menggantikan promo; (4) diskon kasir; (5) tukar poin, dibatasi persen maksimal; (6) PPN. Pemakaian voucher dan saldo poin dihitung dari pesanan yang tidak dibatalkan, jadi membatalkan pesanan otomatis mengembalikan kuota dan poin. Poin didapat dari DPP (setelah potongan, tanpa PPN dan ongkir) dan baru dihitung saat pesanan terhitung penjualan.
+
+**Pendapatan dan laba rugi.** `Order.subtotal` tetap berarti omzet bersih: setelah semua potongan dan tanpa PPN (DPP bila PKP); `Order.total` = barang termasuk PPN + ongkir. `buildPnl` tidak berubah dan otomatis mengurangi omzet dengan potongan dan mengeluarkan PPN. Aturan pengakuan omzet tetap sama dengan pesanan lain: dihitung pada tanggal pesanan begitu pesanan dibayar/diproses (bukan saat faktur). Pesanan dari penawaran langsung berstatus Perlu Diproses dengan status bayar Belum bayar, jadi omzetnya tercatat sekali saat konversi; faktur dan pembayaran hanya mengubah piutang, tidak pernah omzet.
+
+**Penawaran → pesanan → faktur → piutang.** Penawaran memakai daftar harga grup pelanggan, punya tanggal berlaku (lewat = kedaluwarsa, tidak bisa dikonversi), bisa dicetak/PDF dan dikirim lewat tautan WhatsApp/mailto (pola sama dengan kirim PO). Konversi memeriksa stok bebas lalu memesan stok lewat `setStatus` seperti pesanan manual lunas. Faktur dibuat dari pesanan, penuh atau sebagian per baris; diskon dan PPN dibagi sesuai nilai barang dan faktur terakhir mengambil sisanya, sehingga jumlah semua faktur sama persis dengan total pesanan. Jatuh tempo = tanggal faktur + tempo pelanggan (atau grup). Pembayaran DP/cicilan/pelunasan tidak boleh melebihi sisa; begitu semua faktur lunas dan menutup total, pesanan menjadi Lunas. Halaman Piutang menampilkan umur (belum jatuh tempo, 1–30, 31–60, 61–90, >90 hari), pesanan tempo yang belum ditagih, CSV, dan dashboard menampilkan antrean "Piutang lewat jatuh tempo".
+
+**PPN & rekap faktur pajak.** Pengaturan: PKP atau tidak (bawaan tidak; seed tenant demo menyalakannya), NPWP, tarif (bawaan 11%, dapat diubah karena aturan tarif efektif bisa berubah) dan harga termasuk/belum termasuk PPN. Termasuk: DPP = harga × 100/(100+tarif), dibulatkan ke rupiah, PPN = sisanya; belum termasuk: PPN = DPP × tarif, dibulatkan. PPN tampil di struk, penawaran, faktur dan pesanan. Rekap per periode: PPN keluaran dari pesanan yang memuat PPN (tanggal pesanan, sama dengan laba rugi), PPN masukan dari penerimaan PO yang ditandai "harga termasuk PPN" (`PurchaseOrder.ppnRate`, opsional, plus nomor faktur pajak pemasok; hutang pemasok tidak berubah karena harga PO sudah termasuk PPN). CSV satu baris per dokumen dengan kolom yang mudah diketik ulang di e-Faktur/Coretax. Tidak ada integrasi DJP; label di layar "bantuan rekap", bukan SPT.
+
+**Servis & garansi.** Tiket menyimpan pelanggan, barang/no. seri, keluhan, garansi atau tidak, tanggal terima, pesanan asal (opsional). Status: diterima → diagnosis → tunggu suku cadang → selesai → diserahkan, atau ditolak. Suku cadang ditambahkan oleh Gudang (`repairs.parts`), stok bebas dicek saat ditambahkan. Saat ditandai selesai dibuat pesanan servis (manual, status Selesai): suku cadang dipotong dari stok lewat `setStatus` (dengan mutasi stok), biaya jasa jadi baris tanpa SKU, dan faktur dibuat bila ada yang ditagih. Garansi: suku cadang Rp0 tetapi HPP-nya tetap masuk laba rugi. Struk servis bisa dicetak.
+
+**Izin.** Izin baru: `customers.view/manage`, `quotes.manage`, `invoices.manage`, `receivables.manage`, `tax.view`, `sales.config`, `price.override`, `repairs.view/manage/parts`. Owner/Admin: semua. CS: pelanggan, penawaran (termasuk konversi), servis; tanpa faktur, pembayaran piutang, rekap PPN. Gudang: lihat servis dan suku cadang saja. Halaman ada di hub "Penjualan" (`NAV_HUBS`).
+
+**Seed demo.** Pelanggan di grup Reseller/Grosir/Member, daftar harga reseller dengan tingkatan, voucher (aktif, khusus kategori, kedaluwarsa), dua promo, satu penawaran → pesanan → faktur dengan DP, satu faktur lewat jatuh tempo, penawaran terkirim dan draft, dua tiket servis, dan satu SKU suku cadang (`SPR-BAT-SR626`).
+
+**Test.** `tests/sales.test.ts` (pencocokan nomor HP, poin, aturan voucher dan promo, gabungan, daftar harga, alur penawaran → faktur → pembayaran termasuk faktur sebagian, umur piutang, PPN termasuk/belum dan pembulatan, rekap PPN, servis, laba rugi, isolasi tenant) dan `tests/sales-permissions.test.ts` (matriks izin, aksi server per peran, preview keranjang read-only).
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
