@@ -85,7 +85,7 @@ export function withTeam(now: Date, db: DB, opts: { tenantId: string }): DB {
     attendance,
     payrollRuns: [],
     advances: [{ id: "adv_seed_1", employeeId: "emp_agus", date: `${period}-12`, amount: 500_000, note: "Biaya berobat anak", createdAt: jktInstant(`${period}-12`, "10:00"), createdBy: "Akun Demo" }],
-    audit: [{ at: jktInstant(`${period}-12`, "10:00"), by: "Akun Demo", action: "Kasbon", employeeId: "emp_agus", detail: "Agus Setiawan: Rp500.000 (Biaya berobat anak)" }],
+    audit: [{ at: jktInstant(`${period}-12`, "10:00"), by: "Akun Demo", action: "Kasbon", employeeId: "emp_agus", detail: "Agus Setiawan: Rp\u00a0500.000 (Biaya berobat anak)" }],
   };
   db.team = team;
 

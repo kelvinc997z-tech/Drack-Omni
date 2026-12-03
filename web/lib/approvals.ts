@@ -1,4 +1,5 @@
 import type { Role } from "./auth/roles";
+import { rupiah } from "./format";
 import type { DB, PurchaseOrder } from "./types";
 
 // Purchase approvals. Pure rules over the tenant DB; the PO keeps its existing status ("draft") while
@@ -56,7 +57,7 @@ export function poKey(po: PurchaseOrder) {
 export function approvalReason(db: Pick<DB, "settings">, po: PurchaseOrder): string | null {
   const s = approvalSettings(db);
   if (!s.enabled) return null;
-  if (total(po) > s.threshold) return `Total di atas batas Rp${s.threshold.toLocaleString("id-ID")}`;
+  if (total(po) > s.threshold) return `Total di atas batas ${rupiah(s.threshold)}`;
   if (s.gudangAll && (po.createdBy?.role === "gudang" || po.approval?.requestedBy.role === "gudang")) return "Dibuat oleh staf Gudang";
   return null;
 }

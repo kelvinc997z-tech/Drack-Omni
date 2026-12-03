@@ -1,4 +1,5 @@
 import { toCsv } from "../finance/csv";
+import { rupiah } from "../format";
 import type { DB, Expense } from "../types";
 import { findEmployee, recapFor, rid, type Recap } from "./attendance";
 import { audit, teamOf } from "./store";
@@ -113,7 +114,7 @@ export function addAdvance(team: TeamState, input: { employeeId: string; date: s
   if (input.amount > 1_000_000_000) throw new Error("Nominal kasbon terlalu besar");
   const a = { id: rid("adv"), employeeId: emp.id, date: input.date, amount: input.amount, note: input.note.trim().slice(0, 200), createdAt: new Date(now).toISOString(), createdBy: by };
   team.advances.push(a);
-  audit(team, { by, action: "Kasbon", employeeId: emp.id, detail: `${emp.name}: Rp${input.amount.toLocaleString("id-ID")}${a.note ? ` (${a.note})` : ""}` });
+  audit(team, { by, action: "Kasbon", employeeId: emp.id, detail: `${emp.name}: ${rupiah(input.amount)}${a.note ? ` (${a.note})` : ""}` });
   return a;
 }
 
@@ -183,7 +184,7 @@ export function addLine(db: DB, runId: string, employeeId: string, input: { kind
   const label = input.label.trim().slice(0, 80) || LINE_LABEL[kind];
   if (kind === "kasbon") {
     const avail = advanceAvailable(team, employeeId, run.id) - item.kasbon;
-    if (input.amount > avail) throw new Error(avail > 0 ? `Sisa kasbon ${item.name} yang bisa dipotong Rp${avail.toLocaleString("id-ID")}` : `${item.name} tidak punya sisa kasbon`);
+    if (input.amount > avail) throw new Error(avail > 0 ? `Sisa kasbon ${item.name} yang bisa dipotong ${rupiah(avail)}` : `${item.name} tidak punya sisa kasbon`);
   }
   const lines = [...item.lines, { id: rid("pl"), kind, label, amount: input.amount }];
   // Base and overtime stay as computed (recompute is its own step); only the line totals change.
@@ -191,7 +192,7 @@ export function addLine(db: DB, runId: string, employeeId: string, input: { kind
   const net = r.gross - r.deductions - r.kasbon;
   if (net < 0) throw new Error(`Potongan melebihi gaji kotor ${item.name}`);
   Object.assign(item, { lines, ...r, net });
-  log(run, by, `Tambah ${LINE_LABEL[kind].toLowerCase()}`, `${item.name}: ${label} Rp${input.amount.toLocaleString("id-ID")}`);
+  log(run, by, `Tambah ${LINE_LABEL[kind].toLowerCase()}`, `${item.name}: ${label} ${rupiah(input.amount)}`);
 }
 
 function rebalance(item: PayrollItem, lines: PayLine[]) {
@@ -263,7 +264,7 @@ export function payRun(db: DB, runId: string, input: { paidDate: string; confirm
   if (input.paidDate > new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 10)) throw new Error("Tanggal bayar belum terjadi");
   const dup = salaryDuplicates(db, run, input.paidDate);
   if (dup.length && !input.confirmDuplicates) {
-    throw new Error(`Sudah ada ${dup.length} pengeluaran gaji yang dicatat manual di bulan ini (${dup.map((e) => `${e.date} Rp${e.amount.toLocaleString("id-ID")}`).join(", ")}). Hapus yang sama di Pengeluaran, atau centang konfirmasi bila memang berbeda, supaya gaji tidak terhitung dua kali di laba rugi.`);
+    throw new Error(`Sudah ada ${dup.length} pengeluaran gaji yang dicatat manual di bulan ini (${dup.map((e) => `${e.date} ${rupiah(e.amount)}`).join(", ")}). Hapus yang sama di Pengeluaran, atau centang konfirmasi bila memang berbeda, supaya gaji tidak terhitung dua kali di laba rugi.`);
   }
   const t = runTotals(run);
   const expense: Expense = {
@@ -283,7 +284,7 @@ export function payRun(db: DB, runId: string, input: { paidDate: string; confirm
   run.paidBy = by;
   run.paidDate = input.paidDate;
   if (expense.amount > 0) run.expenseId = expense.id;
-  log(run, by, "Ditandai dibayar", `${input.paidDate}, biaya gaji Rp${t.cost.toLocaleString("id-ID")} masuk Pengeluaran${dup.length ? ` (${dup.length} pengeluaran gaji manual dikonfirmasi berbeda)` : ""}`, now);
+  log(run, by, "Ditandai dibayar", `${input.paidDate}, biaya gaji ${rupiah(t.cost)} masuk Pengeluaran${dup.length ? ` (${dup.length} pengeluaran gaji manual dikonfirmasi berbeda)` : ""}`, now);
   return expense;
 }
 

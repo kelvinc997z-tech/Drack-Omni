@@ -74,5 +74,6 @@ export function periodLabel(period: string) {
 export function hoursLabel(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
+  if (!h) return `${m} m`;
   return m ? `${h} j ${m} m` : `${h} j`;
 }

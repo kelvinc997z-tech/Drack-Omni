@@ -13,6 +13,7 @@ import { kioskPunch, type KioskResult } from "@/lib/team/kiosk";
 import { addAdvance, addLine, approveRun, createRun, deleteRun, payRun, recomputeRun, removeLine, reopenRun } from "@/lib/team/payroll";
 import { teamOf } from "@/lib/team/store";
 import { jktTime, periodLabel } from "@/lib/team/time";
+import { rupiah } from "@/lib/format";
 import type { EntryKind } from "@/lib/team/types";
 
 // Team attendance and payroll actions. Every action checks the session and permission first and runs
@@ -177,7 +178,7 @@ export async function runStepAction(_: GuardedResult, f: FormData) {
         return "Dibuka lagi sebagai draft";
       case "pay": {
         const e = writeDB((db) => payRun(db, id, { paidDate: field(f, "paidDate"), confirmDuplicates: field(f, "confirmDuplicates") === "1" }, by));
-        return `Ditandai dibayar. Biaya gaji Rp${e.amount.toLocaleString("id-ID")} masuk Pengeluaran (kategori gaji).`;
+        return `Ditandai dibayar. Biaya gaji ${rupiah(e.amount)} masuk Pengeluaran (kategori gaji).`;
       }
       default:
         throw new Error("Aksi tidak dikenal");

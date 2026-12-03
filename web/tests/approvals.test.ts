@@ -44,7 +44,7 @@ describe("approval rules", () => {
 
   it("threshold: strictly above the limit; optionally every PO created by Gudang", () => {
     const db = dbOn();
-    expect(approvalReason(db, po())).toMatch(/di atas batas Rp5.000.000/); // 6.000.000
+    expect(approvalReason(db, po())).toMatch(/di atas batas Rp\s5.000.000/); // 6.000.000
     expect(approvalReason(db, po({ lines: [{ sku: "A", qty: 10, unitCost: 500_000, receivedQty: 0 }] }))).toBeNull(); // exactly 5.000.000
     const small = po({ lines: [{ sku: "A", qty: 1, unitCost: 1000, receivedQty: 0 }], createdBy: gudang });
     expect(approvalReason(db, small)).toBeNull();

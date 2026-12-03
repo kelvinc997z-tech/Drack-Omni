@@ -124,9 +124,9 @@ describe("payroll run lifecycle", () => {
     addAdvance(db.team!, { employeeId: "d", date: "2026-11-10", amount: 250_000, note: "Pinjam" }, "Owner");
     const run = createRun(db, "2026-11", "Owner", NOW);
     expect(() => addLine(db, run.id, "m", { kind: "kasbon", label: "x", amount: 1 }, "Owner")).toThrow(/tidak punya sisa kasbon/);
-    expect(() => addLine(db, run.id, "d", { kind: "kasbon", label: "x", amount: 250_001 }, "Owner")).toThrow(/Sisa kasbon Harian yang bisa dipotong Rp250.000/);
+    expect(() => addLine(db, run.id, "d", { kind: "kasbon", label: "x", amount: 250_001 }, "Owner")).toThrow(/Sisa kasbon Harian yang bisa dipotong Rp\s250.000/);
     addLine(db, run.id, "d", { kind: "kasbon", label: "Cicilan 1", amount: 100_000 }, "Owner");
-    expect(() => addLine(db, run.id, "d", { kind: "kasbon", label: "x", amount: 150_001 }, "Owner")).toThrow(/Rp150.000/);
+    expect(() => addLine(db, run.id, "d", { kind: "kasbon", label: "x", amount: 150_001 }, "Owner")).toThrow(/Rp\s150.000/);
     expect(advanceBalance(db.team!, "d")).toBe(250_000);
     expect(advanceAvailable(db.team!, "d")).toBe(150_000);
     approveRun(db, run.id, "Owner", NOW);

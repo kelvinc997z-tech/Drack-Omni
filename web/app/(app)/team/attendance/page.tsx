@@ -83,7 +83,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                   {active.map((e) => (
                     <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 md:px-5">
                       <Link href={href({ bulan: period, karyawan: e.id })} className="min-w-0 text-sm font-medium text-primary hover:underline">
-                        {e.name} <span className="font-normal text-muted">· {e.position || "Tanpa posisi"}{shiftStartOf(e, s) !== s.shiftStart ? `, shift ${shiftStartOf(e, s)}` : ""}</span>
+                        {e.name} <span className="font-normal text-muted">· {e.position || "Tanpa posisi"}{shiftStartOf(e, s) !== s.shiftStart ? `, mulai ${shiftStartOf(e, s)}` : ""}</span>
                       </Link>
                       <TodayTag status={todayStatus(team, e, now)} />
                     </li>

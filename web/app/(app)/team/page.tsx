@@ -59,7 +59,7 @@ export default async function EmployeesPage() {
                         <tr key={e.id} className={e.active ? undefined : "text-muted"}>
                           <td className="min-w-44">
                             <Link href={`/team/${e.id}`} className="font-medium text-primary hover:underline">{e.name}</Link>
-                            <div className="text-xs text-muted">{e.position || "Tanpa posisi"}{e.active ? "" : " · tidak aktif"}{e.shiftStart ? ` · shift ${e.shiftStart}` : ""}</div>
+                            <div className="text-xs text-muted">{e.position || "Tanpa posisi"}{e.active ? "" : " · tidak aktif"}{e.shiftStart ? ` · mulai ${e.shiftStart}` : ""}</div>
                           </td>
                           <td>{e.active ? <TodayTag status={todayStatus(team, e, now)} /> : <span className="text-xs">-</span>}</td>
                           <td className="whitespace-nowrap">{PAY_TYPE_LABEL[e.payType]}</td>

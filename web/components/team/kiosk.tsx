@@ -124,7 +124,7 @@ export function Kiosk({ employees, business, initialTime, demoPin }: { employees
             <h2 ref={resultRef} tabIndex={-1} className="mt-3 text-[28px] leading-tight font-bold outline-none md:text-[34px]">
               {result.kind === "in" ? "Selamat bekerja" : "Hati-hati di jalan"}, {result.name}
             </h2>
-            <p className="mt-2 text-xl">{result.message}</p>
+            <p className="mt-2 text-xl">Absen {result.kind === "in" ? "masuk" : "pulang"} tercatat pukul {result.at ? CLOCK.format(new Date(result.at)) : ""}</p>
             <p className="mt-4 text-sm text-muted">Kembali ke daftar nama dalam beberapa detik.</p>
             <button type="button" onClick={reset} className="btn-primary mt-5 min-h-16 w-full text-lg">Selesai</button>
           </section>
@@ -213,7 +213,7 @@ export function Kiosk({ employees, business, initialTime, demoPin }: { employees
                         lastPicked.current = e.id;
                         setPicked(e);
                       }}
-                      className="card card-lift flex min-h-28 w-full flex-col items-start gap-2 p-5 text-left disabled:opacity-60"
+                      className="card card-lift flex min-h-28 w-full flex-col items-start gap-2 p-5 text-left disabled:shadow-none"
                     >
                       <span className="text-xl leading-tight font-semibold">{e.name}</span>
                       <span className="text-sm text-muted">{e.position || "Karyawan"}</span>

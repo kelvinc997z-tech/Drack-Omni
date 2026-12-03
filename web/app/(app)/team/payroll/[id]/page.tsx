@@ -63,7 +63,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
           <p className="text-sm text-muted">Potongan PPh21/BPJS dimasukkan manual sebagai baris potongan. Aplikasi tidak menghitung pajak atau BPJS.</p>
           {forgotten.length > 0 && draft && (
             <FormAlert tone="warning">
-              {forgotten.map((i) => `${i.name} (${i.forgotten})`).join(", ")} punya absen tanpa jam pulang, dihitung 0 jam. <Link href="/team/attendance" className="font-semibold underline">Koreksi di Absensi</Link>, lalu Hitung ulang.
+              Absen tanpa jam pulang dihitung 0 jam: {forgotten.map((i) => `${i.name} (${i.forgotten} hari)`).join(", ")}. <Link href="/team/attendance" className="font-semibold underline">Koreksi di Absensi</Link>, lalu Hitung ulang.
             </FormAlert>
           )}
 

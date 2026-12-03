@@ -72,7 +72,7 @@ export default async function PoApprovalsPage() {
             )}
           </Card>
 
-          <Card icon={<History />} title="Riwayat persetujuan" description="15 keputusan terakhir, dari jejak tiap PO">
+          <Card icon={<History />} title="Riwayat persetujuan" description="Pengajuan dan keputusan terbaru, dengan nama dan waktunya">
             {trail.length === 0 ? (
               <Empty title="Belum ada riwayat">Setiap pengajuan, persetujuan dan penolakan tercatat di sini dengan nama dan waktunya.</Empty>
             ) : (
