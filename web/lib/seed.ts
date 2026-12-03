@@ -1,6 +1,7 @@
 import { withFinance } from "./finance/seed";
 import { withFulfilment } from "./fulfilment/seed";
 import { withInventory } from "./inventory/seed";
+import { withTeam } from "./team/seed";
 import type { DB, Listing, Order, OrderItem, Product, StockRow, Store } from "./types";
 
 /** Deterministic PRNG so the demo data is the same every reset. */
@@ -68,7 +69,8 @@ export function makeRng(seed = Date.now()) {
   return mulberry32(seed);
 }
 
-export function buildSeed(now = new Date()): DB {
+/** `tenantId`: the tenant the seed is for (demo-only extras such as purchase approvals; PIN hashes are bound to it). */
+export function buildSeed(now = new Date(), opts: { tenantId?: string } = {}): DB {
   const rnd = mulberry32(20261113);
   const day = 24 * 3600 * 1000;
   const iso = (ms: number) => new Date(ms).toISOString();
@@ -202,7 +204,7 @@ export function buildSeed(now = new Date()): DB {
     l.lastSyncedAt = syncedAt;
   }
 
-  return withFinance(now, withInventory(now, withFulfilment(now, {
+  return withTeam(now, withFinance(now, withInventory(now, withFulfilment(now, {
     version: 1,
     stores: STORES.map((s) => ({ ...s, lastSyncAt: iso(now.getTime() - 15 * 60 * 1000) })),
     products,
@@ -213,7 +215,7 @@ export function buildSeed(now = new Date()): DB {
     movements,
     syncLogs: [],
     settings: { stockPushPercent: 100, lowStockThreshold: 10, defaultWarehouseId: "wh_jkt" },
-  })));
+  }))), { tenantId: opts.tenantId ?? "t1" });
 }
 
 /**

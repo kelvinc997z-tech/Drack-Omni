@@ -26,7 +26,7 @@ export function tenantDataFile(tenantId: string) {
 }
 
 /** Seed for a tenant whose file does not exist yet: demo data for tenant #1 and the demo tenant, empty otherwise. */
-const seedOf = (tenantId: string) => (tenantId === PRIMARY_TENANT || tenantId === DEMO_TENANT ? buildSeed() : buildEmptyDB());
+const seedOf = (tenantId: string) => (tenantId === PRIMARY_TENANT || tenantId === DEMO_TENANT ? buildSeed(undefined, { tenantId }) : buildEmptyDB());
 
 /** In-memory copy per data file, with the file version it was read at. */
 const caches = new Map<string, { db: DB; version: string }>();
@@ -136,9 +136,9 @@ export function writeDB<T>(fn: (db: DB) => T): T {
 export function resetDB() {
   const tenant = currentTenant();
   const key = tenantDocKey(tenant);
-  if (snapshotDoc<DB>(key)) return markDirty(key, buildSeed());
+  if (snapshotDoc<DB>(key)) return markDirty(key, buildSeed(undefined, { tenantId: tenant }));
   const file = tenantDataFile(tenant);
-  withFileLock(file, () => persist(file, buildSeed()));
+  withFileLock(file, () => persist(file, buildSeed(undefined, { tenantId: tenant })));
 }
 
 let idCounter = 0;

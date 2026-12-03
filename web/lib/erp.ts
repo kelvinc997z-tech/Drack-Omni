@@ -7,7 +7,8 @@ import { MarketplaceError, type AuthResult, type RemoteListing, type RemoteOrder
 import { buildSeed, makeRng, PLATFORM_FEE_RATE, randomBuyer, randomCourier } from "./seed";
 import { loadTenants, setTenantLiveStores } from "./auth/tenants";
 import { afterCommit, loadSnapshot, mutate, withScope } from "./store/snapshot";
-import { currentTenant, withTenant, type Tenant } from "./tenant";
+import { currentTenant, DEMO_TENANT, withTenant, type Tenant } from "./tenant";
+import { wipeTeamDemo } from "./team/seed";
 import { decryptToken, encryptToken } from "./token-crypto";
 import type { Channel, DB, Listing, Order, OrderStatus, StockMovement, Store, SyncLog } from "./types";
 
@@ -876,7 +877,8 @@ let seedIdsMemo: SeedIds | undefined;
 /** Ids of the seed records (deterministic, whatever the seed date), to tell demo records from real ones. */
 function seedIds(): SeedIds {
   if (seedIdsMemo) return seedIdsMemo;
-  const seed = buildSeed();
+  // The demo tenant's seed is the superset (it adds the PO waiting for approval).
+  const seed = buildSeed(undefined, { tenantId: DEMO_TENANT });
   const byKey: SeedIds["byKey"] = {};
   for (const key of ["orders", "returns", "waves", "orderTags", "variantGroups", "suppliers", "purchaseOrders", "stocktakes", "payouts", "expenses", "movements"] as const) {
     byKey[key] = new Set(((seed[key] ?? []) as { id: string }[]).map((r) => r.id));
@@ -950,6 +952,7 @@ export function wipeDemoData() {
     if (db.stocktakes) db.stocktakes = db.stocktakes.filter((st) => !seedId("stocktakes")(st));
     if (db.payouts) db.payouts = db.payouts.filter((p) => !seedId("payouts")(p) && orderIds.has(p.orderId));
     if (db.expenses) db.expenses = db.expenses.filter((e) => !seedId("expenses")(e) && !(e.storeId && demoStores.has(e.storeId)));
+    wipeTeamDemo(db);
 
     const removed = { stores: before.stores - db.stores.length, orders: before.orders - db.orders.length, products: before.products - db.products.length, listings: before.listings - db.listings.length };
     log(db, { storeId: null, kind: "store", ok: true, message: `Data demo dihapus: ${removed.stores} toko, ${removed.orders} pesanan, ${removed.products} produk, ${removed.listings} listing` });

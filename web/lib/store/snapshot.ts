@@ -42,7 +42,8 @@ async function seedFor(store: DocStore, key: DocKey): Promise<unknown> {
     const legacy = (await store.load([tenantDocKey(PRIMARY_TENANT)])).get(tenantDocKey(PRIMARY_TENANT))?.value as Parameters<typeof legacyTenants>[0];
     return legacyTenants(legacy);
   }
-  if (key === tenantDocKey(PRIMARY_TENANT) || key === tenantDocKey(DEMO_TENANT)) return buildSeed();
+  if (key === tenantDocKey(PRIMARY_TENANT)) return buildSeed(undefined, { tenantId: PRIMARY_TENANT });
+  if (key === tenantDocKey(DEMO_TENANT)) return buildSeed(undefined, { tenantId: DEMO_TENANT });
   return buildEmptyDB();
 }
 

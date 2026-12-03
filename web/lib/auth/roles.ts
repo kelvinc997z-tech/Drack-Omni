@@ -30,6 +30,8 @@ export const PERMISSIONS = [
   "settings.manage",
   "users.manage",
   "ai.use",
+  "team.attendance",
+  "team.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -51,6 +53,8 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "settings.manage": "Pengaturan & reset data",
   "users.manage": "Kelola pengguna",
   "ai.use": "Fitur AI (Gemini, berbiaya)",
+  "team.attendance": "Absen sendiri & kiosk absensi",
+  "team.manage": "Karyawan, absensi tim & gaji",
 };
 
 const ALL = new Set<Permission>(PERMISSIONS);
@@ -67,8 +71,9 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     "products.view",
     "returns.view",
     "returns.manage",
+    "team.attendance",
   ]),
-  cs: new Set<Permission>(["orders.view", "orders.note", "inventory.view", "products.view", "returns.view", "pos.use"]),
+  cs: new Set<Permission>(["orders.view", "orders.note", "inventory.view", "products.view", "returns.view", "pos.use", "team.attendance"]),
 };
 
 export function isRole(v: unknown): v is Role {
@@ -112,6 +117,10 @@ export const PATH_PERMISSION: [prefix: string, perm: Permission][] = [
   ["/settings", "settings.manage"],
   // AI pages call a paid API: Owner/Admin only. Each AI page also checks the permission of what it changes.
   ["/ai", "ai.use"],
+  // Team: everyone sees their own attendance and can use the kiosk; employees, rates and payroll are Owner/Admin.
+  ["/team/attendance", "team.attendance"],
+  ["/team", "team.manage"],
+  ["/kiosk", "team.attendance"],
 ];
 
 export function permissionForPath(path: string): Permission | null {

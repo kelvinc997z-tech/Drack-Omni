@@ -1,4 +1,5 @@
 import "server-only";
+import { assertPlaceable, onPoEdited, type ApprovalActor } from "../approvals";
 import { newId, writeDB } from "../db";
 import { syncStock } from "../erp";
 import type { DB, PurchaseOrder, PurchaseOrderLine, Supplier, SupplierPrice } from "../types";
@@ -189,11 +190,11 @@ export function saveSupplierPrices(supplierId: string, rows: { sku: string; unit
 
 // ---- Purchase orders ------------------------------------------------------------
 
-export function createPurchaseOrder(input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[] }) {
+export function createPurchaseOrder(input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[]; createdBy?: ApprovalActor }) {
   return writeDB((db) => createPoIn(db, input));
 }
 
-function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[] }) {
+function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; note?: string; lines: { sku: string; qty: number; unitCost: number }[]; createdBy?: ApprovalActor }) {
   requireSupplier(db, input.supplierId);
   requireWarehouse(db, input.warehouseId);
   const list = purchaseOrdersOf(db);
@@ -210,6 +211,7 @@ function createPoIn(db: DB, input: { supplierId: string; warehouseId: string; no
     note: (input.note ?? "").trim(),
     lines: cleanLines(db, input.lines),
     receipts: [],
+    ...(input.createdBy ? { createdBy: input.createdBy } : {}),
   };
   list.push(po);
   return po;
@@ -234,6 +236,7 @@ export function updateDraft(id: string, input: { supplierId?: string; warehouseI
       const l = po.lines.find((x) => x.sku === sku);
       if (l) upsertPrice(db, sup, sku, l.unitCost, sup.prices?.find((p) => p.sku === sku)?.minQty);
     }
+    onPoEdited(db, po);
   });
 }
 
@@ -252,6 +255,7 @@ export function addPoLine(id: string, line: { sku: string; qty: number; unitCost
       const sup = requireSupplier(db, po.supplierId);
       upsertPrice(db, sup, line.sku, unitCost, sup.prices?.find((p) => p.sku === line.sku)?.minQty);
     }
+    onPoEdited(db, po);
   });
 }
 
@@ -261,6 +265,7 @@ export function placePurchaseOrder(id: string, opts: { sent?: boolean } = {}) {
     const po = findPo(db, id);
     if (po.status !== "draft") throw new Error("PO ini sudah dipesan");
     if (!po.lines.length) throw new Error("Tambahkan minimal satu barang sebelum memesan");
+    assertPlaceable(db, po);
     const sup = requireSupplier(db, po.supplierId);
     const now = Date.now();
     po.status = "ordered";
@@ -350,7 +355,7 @@ export async function receivePurchaseOrder(id: string, input: { warehouseId: str
 }
 
 /** One draft PO per supplier from restock picks. Returns the created PO numbers. */
-export function createPosFromSuggestions(picks: { sku: string; qty: number; supplierId: string }[], warehouseId: string) {
+export function createPosFromSuggestions(picks: { sku: string; qty: number; supplierId: string }[], warehouseId: string, createdBy?: ApprovalActor) {
   return writeDB((db) => {
     const take = picks.filter((p) => p.qty > 0);
     if (!take.length) throw new Error("Pilih minimal satu barang dengan jumlah lebih dari 0");
@@ -361,7 +366,7 @@ export function createPosFromSuggestions(picks: { sku: string; qty: number; supp
     }
     const created: PurchaseOrder[] = [];
     for (const [supplierId, lines] of bySupplier) {
-      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, unitCost: (requireStockSku(db, l.sku), suggestedCost(db, supplierId, l.sku).unitCost) })) }));
+      created.push(createPoIn(db, { supplierId, warehouseId, note: "Dari saran restock", createdBy, lines: lines.map((l) => ({ sku: l.sku, qty: l.qty, unitCost: (requireStockSku(db, l.sku), suggestedCost(db, supplierId, l.sku).unitCost) })) }));
     }
     return created;
   });

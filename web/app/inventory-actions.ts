@@ -195,8 +195,8 @@ export async function markPoSentAction(_: ActionResult, f: FormData) {
 
 export async function createPurchaseOrderAction(_: ActionResult, f: FormData) {
   let target = "";
-  const r = await run("inventory.adjust", () => {
-    const order = po.createPurchaseOrder({ supplierId: str(f, "supplierId"), warehouseId: str(f, "warehouseId"), note: str(f, "note"), lines: [] });
+  const r = await run("inventory.adjust", ({ session, role }) => {
+    const order = po.createPurchaseOrder({ supplierId: str(f, "supplierId"), warehouseId: str(f, "warehouseId"), note: str(f, "note"), lines: [], createdBy: { userId: session.userId, name: session.name || session.email, role } });
     target = `/purchasing/${order.id}`;
     return `${order.number} dibuat`;
   });
@@ -249,10 +249,10 @@ export async function receivePoAction(_: ActionResult, f: FormData) {
 
 export async function poFromSuggestionsAction(_: ActionResult, f: FormData) {
   let target = "";
-  const r = await run("inventory.adjust", () => {
+  const r = await run("inventory.adjust", ({ session, role }) => {
     const picked = new Set(f.getAll("pick").map(String));
     const picks = [...picked].map((sku) => ({ sku, qty: int(f, `qty:${sku}`, { label: `Jumlah ${sku}` }), supplierId: str(f, `sup:${sku}`) }));
-    const made = po.createPosFromSuggestions(picks, str(f, "warehouseId"));
+    const made = po.createPosFromSuggestions(picks, str(f, "warehouseId"), { userId: session.userId, name: session.name || session.email, role });
     target = made.length === 1 ? `/purchasing/${made[0].id}` : "/purchasing?status=draft";
     return `${made.length} PO draft dibuat: ${made.map((p) => p.number).join(", ")}`;
   });

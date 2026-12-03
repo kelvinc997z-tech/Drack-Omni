@@ -1,4 +1,6 @@
 import type { AiState } from "./ai/types";
+import type { ApprovalActor, PoApproval, PurchaseApprovalSettings } from "./approvals";
+import type { TeamState } from "./team/types";
 
 export type Channel = "shopee" | "tiktok" | "tokopedia";
 
@@ -131,6 +133,10 @@ export type PurchaseOrder = {
   /** Supplier payment terms frozen when the PO is placed. */
   termsDays?: number;
   payments?: SupplierPayment[];
+  /** Who created the PO (set by the create actions; older POs have none). */
+  createdBy?: ApprovalActor;
+  /** Purchase approval (lib/approvals.ts); absent while approvals are off or never requested. */
+  approval?: PoApproval;
 };
 
 export type StocktakeLine = { sku: string; /** on-hand when the session was opened */ snapshot: number; counted: number | null };
@@ -284,6 +290,8 @@ export type Expense = {
   storeId: string | null;
   createdAt: string;
   createdBy: string;
+  /** Set when the expense was created by marking a payroll run paid (lib/team/payroll.ts). */
+  payrollRunId?: string;
 };
 
 export type ManualSalesChannel = "whatsapp" | "instagram" | "offline" | "website" | "lainnya";
@@ -361,6 +369,8 @@ export type Settings = {
   businessName?: string;
   /** What a PO owes the supplier: the value received so far (default) or the full ordered value. */
   payableBasis?: "received" | "ordered";
+  /** Purchase approval rules (lib/approvals.ts). Absent = off. */
+  purchaseApproval?: PurchaseApprovalSettings;
 };
 
 export type DB = {
@@ -389,4 +399,6 @@ export type DB = {
   expenses?: Expense[];
   // AI results, audit log and usage counters: optional (see lib/ai/store.ts).
   ai?: AiState;
+  // Team attendance and payroll: optional (see lib/team/store.ts).
+  team?: TeamState;
 };
