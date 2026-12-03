@@ -1,4 +1,4 @@
-import { Download, HandCoins } from "lucide-react";
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { Card, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
@@ -31,7 +31,7 @@ export default async function ReceivablesPage() {
         <Stat label="Belum ditagih" value={rupiah(notBilled.reduce((a, x) => a + x.amount, 0))} hint={`${number(notBilled.length)} pesanan tempo tanpa faktur`} tone={notBilled.length ? "warn" : "default"} href={notBilled.length ? "/sales/invoices/new" : undefined} />
       </StatRow>
 
-      <Card icon={<HandCoins />} title="Umur piutang" className="mb-4">
+      <Card title="Umur piutang" className="mb-4">
         <div className="overflow-x-auto">
           <table className="table">
             <thead><tr>{AGING_KEYS.map((k) => <th key={k} className="num">{AGING_LABEL[k]} (Rp)</th>)}</tr></thead>

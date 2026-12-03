@@ -1,4 +1,4 @@
-import { Ban, PackageCheck, Send } from "lucide-react";
+import { Ban, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cancelQuoteAction, convertQuoteAction } from "@/app/sales-actions";
@@ -61,7 +61,7 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
           {view !== "cancelled" && (
-            <Card icon={<Send />} title="1. Kirim ke pelanggan" description={q.sentAt ? "Sudah dikirim. Kirim ulang bila perlu." : "WhatsApp dan email terbuka di perangkat Anda dengan pesan terisi."} actions={<QuoteSendButtons quoteId={q.id} wa={wa} mail={mail} printHref={`/sales/quotes/${q.id}/print`} customerHref={c ? `/customers/${c.id}` : "/customers"} canMark={open} />}>
+            <Card title="1. Kirim ke pelanggan" description={q.sentAt ? "Sudah dikirim. Kirim ulang bila perlu." : "WhatsApp dan email terbuka di perangkat Anda dengan pesan terisi."} actions={<QuoteSendButtons quoteId={q.id} wa={wa} mail={mail} printHref={`/sales/quotes/${q.id}/print`} customerHref={c ? `/customers/${c.id}` : "/customers"} canMark={open} />}>
               <details className="px-4 py-3 md:px-5">
                 <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary md:min-h-8">Lihat isi pesan</summary>
                 <pre className="mt-2 overflow-x-auto rounded-md soft-inset p-3 font-sans text-sm whitespace-pre-wrap">{message}</pre>
@@ -95,7 +95,7 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
               <TotalsList gross={t.gross} discounts={t.discount ? [{ label: "Diskon", amount: t.discount }] : []} tax={t.tax} shipping={q.shippingFee} total={t.total} />
             </div>
           </Card>
-          <Card icon={<PackageCheck />} title="2. Jadikan pesanan">
+          <Card title="2. Jadikan pesanan">
             <div className="space-y-3 p-4 md:p-5 text-sm">
               {order ? (
                 <>

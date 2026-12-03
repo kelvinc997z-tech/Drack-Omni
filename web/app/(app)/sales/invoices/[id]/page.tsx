@@ -1,4 +1,4 @@
-import { Ban, Printer, Wallet } from "lucide-react";
+import { Ban, Printer } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { recordPaymentAction, voidInvoiceAction } from "@/app/sales-actions";
@@ -73,7 +73,7 @@ export default async function InvoiceDetail({ params }: { params: Promise<{ id: 
               <TotalsList gross={inv.gross} discounts={inv.discount ? [{ label: "Diskon", amount: inv.discount }] : []} tax={order?.sales?.tax ? { ...order.sales.tax, dpp: inv.dpp, ppn: inv.ppn } : undefined} shipping={inv.shippingFee} total={inv.total} />
             </div>
           </Card>
-          <Card icon={<Wallet />} title="Pembayaran">
+          <Card title="Pembayaran">
             {inv.payments.length === 0 ? (
               <Empty title="Belum ada pembayaran">{pay ? "Catat DP, cicilan atau pelunasan di formulir samping." : "Pembayaran dicatat oleh Owner/Admin."}</Empty>
             ) : (
@@ -99,7 +99,7 @@ export default async function InvoiceDetail({ params }: { params: Promise<{ id: 
         </div>
         <aside className="min-w-0 space-y-4">
           {pay && (
-            <Card icon={<Wallet />} title="Catat pembayaran">
+            <Card title="Catat pembayaran">
               <ActionForm action={recordPaymentAction} inlineError className="grid grid-cols-2 gap-3 p-4 md:p-5">
                 <input type="hidden" name="id" value={inv.id} />
                 <div className="col-span-2"><label htmlFor="pay-amt" className="label">Jumlah (Rp)</label><input id="pay-amt" name="amount" inputMode="numeric" defaultValue={out} className="input w-full text-right tabular-nums" /></div>

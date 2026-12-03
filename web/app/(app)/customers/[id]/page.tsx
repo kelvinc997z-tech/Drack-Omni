@@ -1,4 +1,4 @@
-import { History, Link2, MapPin, Pencil, Star, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addAddressAction, adjustPointsAction, deleteCustomerAction, linkBuyerAction, removeAddressAction, unlinkBuyerAction, updateCustomerAction } from "@/app/sales-actions";
@@ -67,7 +67,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">
-          <Card icon={<History />} title="Riwayat pembelian" description="Semua channel: pesanan manual, kasir, penawaran, servis, dan pembeli marketplace yang ditautkan.">
+          <Card title="Riwayat pembelian" description="Semua channel: pesanan manual, kasir, penawaran, servis, dan pembeli marketplace yang ditautkan.">
             {history.length === 0 ? (
               <Empty title="Belum ada pesanan">Pesanan manual atau transaksi kasir dengan nomor HP pelanggan ini akan muncul di sini.</Empty>
             ) : (
@@ -119,7 +119,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
             )}
           </Card>
 
-          <Card icon={<Link2 />} title="Pembeli marketplace" description="Marketplace menyamarkan data pembeli. Tautkan nama pembeli yang Anda yakini orang yang sama; tidak ada data tambahan yang disimpan.">
+          <Card title="Pembeli marketplace" description="Marketplace menyamarkan data pembeli. Tautkan nama pembeli yang Anda yakini orang yang sama; tidak ada data tambahan yang disimpan.">
             {(c.marketplaceIds ?? []).length > 0 && (
               <ul className="divide-y divide-border">
                 {c.marketplaceIds!.map((k) => (
@@ -159,7 +159,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
         </div>
 
         <div className="min-w-0 space-y-4">
-          <Card icon={<Pencil />} title="Data pelanggan">
+          <Card title="Data pelanggan">
             <ActionForm action={updateCustomerAction} inlineError className="space-y-3 p-4 md:p-5">
               <input type="hidden" name="id" value={c.id} />
               <fieldset disabled={!manage} className="space-y-3">
@@ -184,7 +184,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
             </ActionForm>
           </Card>
 
-          <Card icon={<MapPin />} title="Alamat" description={`${c.addresses.length} alamat`}>
+          <Card title="Alamat" description={`${c.addresses.length} alamat`}>
             {c.addresses.length === 0 ? (
               <Empty>Belum ada alamat. Alamat dari pesanan manual tersimpan otomatis.</Empty>
             ) : (
@@ -224,7 +224,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
           </Card>
 
           {config && (
-            <Card icon={<Star />} title="Sesuaikan poin" description="Untuk bonus atau koreksi. Poin dari belanja dihitung otomatis.">
+            <Card title="Sesuaikan poin" description="Untuk bonus atau koreksi. Poin dari belanja dihitung otomatis.">
               <ActionForm action={adjustPointsAction} inlineError className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 p-4 md:p-5">
                 <input type="hidden" name="id" value={c.id} />
                 <div><label htmlFor="p-delta" className="label">Poin (+/−)</label><input id="p-delta" name="delta" inputMode="numeric" placeholder="50" className="input w-full" /></div>

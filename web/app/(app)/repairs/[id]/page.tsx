@@ -1,4 +1,4 @@
-import { ClipboardList, History, Package, Printer, Trash2 } from "lucide-react";
+import { Printer, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addRepairPartAction, removeRepairPartAction, setRepairStatusAction, updateRepairAction } from "@/app/sales-actions";
@@ -68,7 +68,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <Card icon={<ClipboardList />} title="Barang & keluhan">
+          <Card title="Barang & keluhan">
             <dl className="grid gap-3 p-4 text-sm sm:grid-cols-2 md:p-5">
               <div><dt className="eyebrow">Barang</dt><dd>{t.productName}{t.productSku && <span className="code block text-muted">{t.productSku}</span>}</dd></div>
               <div><dt className="eyebrow">No. seri</dt><dd className="code">{t.serial || "-"}</dd></div>
@@ -88,7 +88,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
             ) : null}
           </Card>
 
-          <Card icon={<Package />} title="Suku cadang" description={`Diambil dari ${wh?.name ?? t.warehouseId}. ${partsEditable(t) ? "Stok dipotong saat servis selesai." : "Sudah dipotong dari stok."}`}>
+          <Card title="Suku cadang" description={`Diambil dari ${wh?.name ?? t.warehouseId}. ${partsEditable(t) ? "Stok dipotong saat servis selesai." : "Sudah dipotong dari stok."}`}>
             {t.parts.length === 0 ? (
               <Empty>{parts ? "Belum ada suku cadang. Tambahkan bila dipakai." : "Tidak ada suku cadang."}</Empty>
             ) : (
@@ -132,7 +132,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
             )}
           </Card>
 
-          <Card icon={<History />} title="Riwayat">
+          <Card title="Riwayat">
             <ol className="divide-y divide-border">
               {[...t.history].reverse().map((h, i) => (
                 <li key={i} className="flex flex-wrap justify-between gap-2 px-4 py-2.5 text-sm md:px-5">
