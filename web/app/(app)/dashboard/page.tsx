@@ -20,6 +20,7 @@ import { getDB } from "@/lib/data";
 import { stockOf } from "@/lib/erp";
 import { dayKey, number, rupiah } from "@/lib/format";
 import type { OrderChannel } from "@/lib/fulfilment/common";
+import { expiryAlert } from "@/lib/inventory/lots";
 import { payablesSummary } from "@/lib/inventory/payables";
 
 const CHANNEL_BAR: Record<OrderChannel, string> = { shopee: "bg-ch-shopee", tiktok: "bg-ch-tiktok", tokopedia: "bg-ch-tokopedia", manual: "bg-ch-manual" };
@@ -101,6 +102,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // POs waiting for this user's approval: only for approvers, and only when there are some.
   const approvals = access ? pendingFor(db, { userId: access.session.userId, name: access.session.name, role: access.role }) : 0;
   if (approvals) queue.push({ href: "/purchasing/approvals", label: "PO menunggu persetujuan", note: "Belum bisa dipesan ke pemasok sebelum disetujui", n: approvals, tone: "text-warning" });
+  // Lots expired or expiring within 30 days (lot-tracked products only), only when there are any.
+  const expiry = expiryAlert(db);
+  if (expiry.expired) queue.push({ href: "/lots", label: "Lot kedaluwarsa", note: `${number(expiry.expiredUnits)} unit tidak dijual lagi; buang atau retur ke pemasok`, n: expiry.expired, tone: "text-danger" });
+  if (expiry.expiring) queue.push({ href: "/lots", label: "Lot segera kedaluwarsa", note: "Kedaluwarsa dalam 30 hari; jual dulu (FEFO)", n: expiry.expiring, tone: "text-warning" });
 
   return (
     <>

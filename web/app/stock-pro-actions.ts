@@ -10,6 +10,7 @@ import * as ds from "@/lib/inventory/dropship";
 import * as lc from "@/lib/inventory/landed-costs";
 import * as mo from "@/lib/inventory/production";
 import * as ps from "@/lib/inventory/product-settings";
+import * as so from "@/lib/inventory/stocktake";
 import { mutate } from "@/lib/store/snapshot";
 import type { BarcodeType, LandedCostKind, LandedCostMethod } from "@/lib/types";
 
@@ -137,6 +138,13 @@ export async function writeOffLotAction(_: ActionResult, f: FormData) {
     const qty = int(f, "qty", { min: 1, label: "Jumlah" });
     await adjustStock({ sku: str(f, "sku"), warehouseId: str(f, "warehouseId"), mode: "out", qty, lotNo: str(f, "lotNo"), note: str(f, "note") || "Buang barang kedaluwarsa" });
     return `${qty} unit lot ${str(f, "lotNo")} dikeluarkan dari stok`;
+  });
+}
+
+export async function addStocktakeLotAction(_: ActionResult, f: FormData) {
+  return run("inventory.adjust", () => {
+    so.addStocktakeLot(str(f, "id"), str(f, "sku"), str(f, "lotNo"), str(f, "expiry") || null);
+    return `Lot ${str(f, "lotNo").toUpperCase()} ditambahkan ke sesi`;
   });
 }
 

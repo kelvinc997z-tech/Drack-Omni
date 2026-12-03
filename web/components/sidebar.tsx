@@ -2,6 +2,11 @@
 
 import {
   Banknote,
+  Barcode,
+  CalendarClock,
+  Coins,
+  Hammer,
+  Truck,
   Bot,
   Clock,
   Contact,
@@ -81,6 +86,10 @@ export const NAV_HUBS: NavHub[] = [
       { href: "/purchasing", label: "Purchase order", short: "Pembelian", Icon: ShoppingBasket, count: "approvals" },
       { href: "/purchasing/restock", label: "Saran restock", short: "Restock", Icon: PackagePlus },
       { href: "/purchasing/suppliers", label: "Pemasok", short: "Pemasok", Icon: Factory },
+      { href: "/lots", label: "Batch & kedaluwarsa", short: "Kedaluwarsa", Icon: CalendarClock },
+      { href: "/production", label: "Produksi (BoM)", short: "Produksi", Icon: Hammer },
+      { href: "/landed-costs", label: "Biaya tambahan pembelian", short: "Biaya beli", Icon: Coins },
+      { href: "/dropship", label: "Dropship", short: "Dropship", Icon: Truck },
     ],
   },
   {
@@ -90,6 +99,7 @@ export const NAV_HUBS: NavHub[] = [
     items: [
       { href: "/products", label: "Produk (Master SKU)", short: "Produk", Icon: Package },
       { href: "/listings", label: "Listing marketplace", short: "Listing", Icon: Store, count: "unmapped" },
+      { href: "/labels", label: "Label barcode", short: "Label", Icon: Barcode },
     ],
   },
   { id: "pos", label: "Kasir (POS)", Icon: ScanBarcode, items: [{ href: "/pos", label: "Kasir (POS)", short: "Kasir", Icon: ScanBarcode }] },

@@ -1,6 +1,9 @@
-import { Ban, CheckCheck, ClipboardList, Save, ScanBarcode } from "lucide-react";
+import { Ban, CheckCheck, ClipboardList, PackagePlus, Save, ScanBarcode } from "lucide-react";
 import { notFound } from "next/navigation";
 import { cancelStocktakeAction, postStocktakeAction, saveCountsAction, scanCountAction } from "@/app/inventory-actions";
+import { addStocktakeLotAction } from "@/app/stock-pro-actions";
+import { findLot, isTracked } from "@/lib/inventory/lots";
+import { Fragment } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { BinChip, StocktakeBadge } from "@/components/inventory/badges";
 import { Card, PageHeader, Stat, StatRow } from "@/components/ui";
@@ -28,7 +31,9 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
       // While counting the difference is against the live system stock (what posting applies);
       // after posting, against the snapshot taken when the session opened.
       const base = counting ? system : l.snapshot;
-      return { ...l, name: p?.name ?? l.sku, cost: p?.cost ?? 0, bin: binOf(db, l.sku, st.warehouseId), system, reserved: r?.reserved ?? 0, delta: l.counted === null ? null : l.counted - base };
+      // Lot-counted lines: the difference is per counted lot, against the live lot quantity (what posting applies).
+      const lotDelta = counting && l.lots?.some((e) => e.counted !== null) ? l.lots.reduce((a, e) => a + (e.counted === null ? 0 : e.counted - (findLot(db, l.sku, st.warehouseId, e.lotNo)?.qty ?? 0)), 0) : null;
+      return { ...l, name: p?.name ?? l.sku, cost: p?.cost ?? 0, bin: binOf(db, l.sku, st.warehouseId), system, reserved: r?.reserved ?? 0, delta: l.counted === null ? null : lotDelta ?? l.counted - base, byLot: !!l.lots?.length && isTracked(db, l.sku) };
     })
     .sort((a, b) => compareBins(a.bin, b.bin) || a.sku.localeCompare(b.sku));
   const counted = rows.filter((r) => r.counted !== null);
@@ -60,7 +65,7 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
       </StatRow>
 
       {counting && (
-        <Card icon={<ScanBarcode />} title="Scan barang" description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan." className="mt-4">
+        <Card icon={<ScanBarcode />} title="Scan barang" description="Scan barcode atau ketik SKU, lalu Enter. Setiap scan menambah hitungan. Produk berbatch: scan label GS1 yang memuat lot." className="mt-4">
           <ActionForm action={scanCountAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
             <input type="hidden" name="id" value={st.id} />
             <div className="min-w-56 flex-1">
@@ -93,7 +98,8 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
                 {rows.map((r) => {
                   const bad = blocked.includes(r);
                   return (
-                    <tr key={r.sku} className={bad ? "[&>td]:bg-danger-soft/60" : ""}>
+                    <Fragment key={r.sku}>
+                    <tr className={bad ? "[&>td]:bg-danger-soft/60" : ""}>
                       <td className="whitespace-nowrap"><BinChip code={r.bin} /></td>
                       <td className="min-w-52">
                         <span className="block font-medium">{r.name}</span>
@@ -104,7 +110,9 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
                       {counting && <td className="num">{number(r.system)}</td>}
                       {counting && <td className="num text-muted">{number(r.reserved)}</td>}
                       <td className="num">
-                        {counting ? (
+                        {counting && r.byLot ? (
+                          <span className="text-xs text-muted">{r.counted === null ? "Hitung per lot" : <>Total <span className="font-semibold text-fg">{number(r.counted)}</span></>}</span>
+                        ) : counting ? (
                           <>
                             <label className="sr-only" htmlFor={`cnt-${r.sku}`}>Hitungan {r.sku}</label>
                             <input id={`cnt-${r.sku}`} name={`count:${r.sku}`} type="number" inputMode="numeric" min={0} defaultValue={r.counted ?? ""} aria-invalid={bad || undefined} className="input w-24 text-right tabular-nums" />
@@ -113,6 +121,25 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
                       </td>
                       <td className="num">{r.delta === null ? <span className="text-muted">-</span> : <Delta n={r.delta} />}</td>
                     </tr>
+                    {r.byLot && r.lots!.map((e) => (
+                      <tr key={`${r.sku}@${e.lotNo}`} className="[&>td]:bg-surface-2/60">
+                        <td />
+                        <td className="pl-8 text-xs">Lot <span className="code">{e.lotNo}</span> <span className="text-muted">{e.expiry ? `exp ${e.expiry}` : "tanpa tanggal"}</span></td>
+                        <td className="num text-xs">{number(e.snapshot)}</td>
+                        {counting && <td className="num text-xs">{number(findLot(db, r.sku, st.warehouseId, e.lotNo)?.qty ?? 0)}</td>}
+                        {counting && <td />}
+                        <td className="num">
+                          {counting ? (
+                            <>
+                              <label className="sr-only" htmlFor={`cnt-${r.sku}-${e.lotNo}`}>Hitungan {r.sku} lot {e.lotNo}</label>
+                              <input id={`cnt-${r.sku}-${e.lotNo}`} name={`count:${r.sku}@${e.lotNo}`} type="number" inputMode="numeric" min={0} defaultValue={e.counted ?? ""} className="input w-24 text-right tabular-nums" />
+                            </>
+                          ) : e.counted === null ? <span className="text-xs text-muted">Tidak dihitung</span> : number(e.counted)}
+                        </td>
+                        <td className="num text-xs">{e.counted === null ? <span className="text-muted">-</span> : <Delta n={e.counted - (counting ? findLot(db, r.sku, st.warehouseId, e.lotNo)?.qty ?? 0 : e.snapshot)} />}</td>
+                      </tr>
+                    ))}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -125,6 +152,27 @@ export default async function StocktakeDetail({ params }: { params: Promise<{ id
           )}
         </ActionForm>
       </Card>
+
+      {counting && rows.some((r) => isTracked(db, r.sku)) && (
+        <Card icon={<PackagePlus />} title="Lot yang belum ada di daftar" description="Lot ditemukan di rak tapi tidak tercatat. Ditambahkan dengan hitungan 0; isi hitungannya di tabel." className="mt-4">
+          <ActionForm action={addStocktakeLotAction} inlineError className="flex flex-wrap items-end gap-3 p-4 md:p-5">
+            <input type="hidden" name="id" value={st.id} />
+            <div className="min-w-48 flex-1">
+              <label htmlFor="nl-sku" className="label">Produk</label>
+              <select id="nl-sku" name="sku" className="input w-full">{rows.filter((r) => isTracked(db, r.sku)).map((r) => <option key={r.sku} value={r.sku}>{r.sku}: {r.name}</option>)}</select>
+            </div>
+            <div>
+              <label htmlFor="nl-lot" className="label">No. lot</label>
+              <input id="nl-lot" name="lotNo" required autoComplete="off" className="input w-36 font-mono uppercase" />
+            </div>
+            <div>
+              <label htmlFor="nl-exp" className="label">Kedaluwarsa</label>
+              <input id="nl-exp" name="expiry" type="date" className="input w-40" />
+            </div>
+            <SubmitButton className="btn">Tambah lot</SubmitButton>
+          </ActionForm>
+        </Card>
+      )}
 
       {counting && (
         <Card icon={<CheckCheck />} title="Posting penyesuaian" className="mt-4">

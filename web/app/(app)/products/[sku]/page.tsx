@@ -6,6 +6,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { EditBundleForm } from "@/components/inventory/catalog-forms";
 import { ProductForm } from "@/components/product-form";
 import { PriceCompareTable } from "@/components/inventory/price-compare";
+import { ProductStockSettings } from "@/components/inventory/product-stock-settings";
 import { Card, CardLink, ChannelBadge, Empty, PageHeader, ProductCell, ProductThumb, Stat, StatRow } from "@/components/ui";
 import { getAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
@@ -62,6 +63,7 @@ export default async function ProductDetail({ params }: { params: Promise<{ sku:
       </StatRow>
 
       <Card title="Data produk" className="mt-4"><ProductForm product={p} /></Card>
+      <ProductStockSettings db={db} p={p} role={access?.role} />
 
       {offers.length > 0 && (
         <Card title="Harga dari pemasok" description={`Termurah ditandai. HPP saat ini ${rupiah(p.cost)}.`} actions={<CardLink href="/purchasing/restock?all=1">Saran restock</CardLink>} className="mt-4">

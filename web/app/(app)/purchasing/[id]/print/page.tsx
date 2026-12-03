@@ -7,6 +7,7 @@ import { getDB } from "@/lib/data";
 import { dateOnly, number, rupiah } from "@/lib/format";
 import { orderedValueOf, termsOf } from "@/lib/inventory/payables";
 import { list } from "@/lib/inventory/store";
+import { baseUnitOf, describeLineQty, lineInUnit, lineValue, packCostOf } from "@/lib/inventory/uom";
 import { formatNpwp, termsLabel } from "@/lib/inventory/supplier-profile";
 
 /**
@@ -84,9 +85,10 @@ export default async function PoPrintPage({ params }: { params: Promise<{ id: st
               <tr key={l.sku} className="break-inside-avoid border-b border-black/15">
                 <td className="py-2 pr-2 align-top tabular-nums">{i + 1}</td>
                 <td className="py-2 pr-3">{product(l.sku)?.name ?? l.sku}<span className="block font-mono text-xs text-black/70">{l.sku}</span></td>
-                <td className="py-2 text-right tabular-nums">{number(l.qty)}</td>
-                <td className="py-2 text-right whitespace-nowrap tabular-nums">{rupiah(l.unitCost)}</td>
-                <td className="py-2 text-right whitespace-nowrap tabular-nums">{rupiah(l.qty * l.unitCost)}</td>
+                {/* Bought per purchase unit: both units, the price per pack as agreed. */}
+                <td className="py-2 text-right tabular-nums">{lineInUnit(l) ? <>{describeLineQty(db, l).split(" (")[0]}<span className="block text-xs text-black/70">{number(l.qty)} {baseUnitOf(product(l.sku))}</span></> : number(l.qty)}</td>
+                <td className="py-2 text-right whitespace-nowrap tabular-nums">{lineInUnit(l) ? <>{rupiah(packCostOf(l))}/{l.uom}<span className="block text-xs text-black/70">{rupiah(Math.round(l.unitCost))}/{baseUnitOf(product(l.sku))}</span></> : rupiah(l.unitCost)}</td>
+                <td className="py-2 text-right whitespace-nowrap tabular-nums">{rupiah(lineValue(l.qty, l.unitCost))}</td>
               </tr>
             ))}
           </tbody>

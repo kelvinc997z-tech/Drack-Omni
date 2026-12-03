@@ -8,7 +8,7 @@ import { pushQty, stockOf } from "@/lib/erp";
 import { dateTime, number, rupiah } from "@/lib/format";
 import { binOf } from "@/lib/inventory/bins";
 
-const REASON: Record<string, string> = { initial: "Stok awal", adjust_in: "Barang masuk", adjust_out: "Barang keluar", opname: "Stock opname", order_shipped: "Pesanan dikirim", transfer: "Transfer", purchase_in: "Terima PO", return: "Retur" };
+const REASON: Record<string, string> = { initial: "Stok awal", adjust_in: "Barang masuk", adjust_out: "Barang keluar", opname: "Stock opname", order_shipped: "Pesanan dikirim", transfer: "Transfer", purchase_in: "Terima PO", return: "Retur", landed_cost: "Biaya tambahan (HPP)", production: "Produksi" };
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ sku?: string }> }) {
   const { sku: focus = "" } = await searchParams;
@@ -22,6 +22,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const outOfSync = db.listings.filter((l) => l.sku && l.status === "active" && l.stock !== pushQty(db, l.sku)).length;
   const movements = db.movements.slice(-30).reverse();
   const threshold = db.settings.lowStockThreshold;
+  const tracked = products.filter((p) => p.trackLots);
 
   return (
     <>
@@ -131,6 +132,20 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <input id="adj-note" name="note" className="input w-full" placeholder="PO-0012, rusak, dll." />
                 </div>
               </div>
+              {tracked.length > 0 && (
+                <fieldset className="grid grid-cols-2 gap-3 rounded-md border border-border p-3">
+                  <legend className="px-1 text-xs font-semibold text-muted">Produk berbatch ({tracked.length} SKU)</legend>
+                  <div>
+                    <label htmlFor="adj-lot" className="label">No. lot</label>
+                    <input id="adj-lot" name="lotNo" autoComplete="off" className="input w-full font-mono uppercase" placeholder="Kosong: lot MANUAL" />
+                  </div>
+                  <div>
+                    <label htmlFor="adj-exp" className="label">Kedaluwarsa</label>
+                    <input id="adj-exp" name="expiry" type="date" className="input w-full" />
+                  </div>
+                  <p className="hint col-span-2">Untuk SKU yang dilacak per batch saja. Barang keluar tanpa lot diambil FEFO.</p>
+                </fieldset>
+              )}
               <SubmitButton className="btn-primary w-full">Simpan & sinkronkan</SubmitButton>
             </ActionForm>
           </Card>
@@ -154,6 +169,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 <label htmlFor="tr-qty" className="label">Jumlah</label>
                 <input id="tr-qty" name="qty" type="number" inputMode="numeric" min={1} required placeholder="Qty" className="input w-full" />
               </div>
+              {tracked.length > 0 && (
+                <div>
+                  <label htmlFor="tr-lot" className="label">No. lot <span className="font-normal text-muted">(produk berbatch, opsional)</span></label>
+                  <input id="tr-lot" name="lotNo" autoComplete="off" className="input w-full font-mono uppercase" placeholder="Kosong: FEFO" />
+                </div>
+              )}
               <SubmitButton className="btn w-full">Transfer</SubmitButton>
             </ActionForm>
           </Card>

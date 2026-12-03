@@ -1,4 +1,4 @@
-import { Ban, ClipboardList, History, PackageCheck, PackagePlus, Save, Send } from "lucide-react";
+import { Ban, ClipboardList, Coins, History, PackageCheck, PackagePlus, Save, Send, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { poStatusAction, receivePoAction, saveDraftAction } from "@/app/inventory-actions";
@@ -8,6 +8,11 @@ import { PoLineForm } from "@/components/inventory/po-line-form";
 import { canPlace, PoApprovalPanel, PoApprovalTag } from "@/components/inventory/po-approval";
 import { PoPayments } from "@/components/inventory/po-payments";
 import { PoSendButtons } from "@/components/inventory/po-send-buttons";
+import { DropshipOrders } from "@/components/inventory/dropship-panel";
+import { Gs1ReceiveScan } from "@/components/inventory/gs1-receive-scan";
+import { PoLandedCosts } from "@/components/inventory/po-landed-costs";
+import { isTracked } from "@/lib/inventory/lots";
+import { baseUnitOf, describeLineQty, lineValue, packCostOf, purchaseUnitsOf } from "@/lib/inventory/uom";
 import { Card, Empty, PageHeader, ProductCell, Stat, StatRow } from "@/components/ui";
 import { requireAccess } from "@/lib/auth/access";
 import { can } from "@/lib/auth/roles";
@@ -38,6 +43,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
   const placeable = canPlace(db, po);
   const receivable = po.status === "ordered" || po.status === "partial";
   const physical = db.products.filter((p) => !p.bundle?.length);
+  const trackedLines = po.lines.some((l) => isTracked(db, l.sku));
   const preferred = new Set(supplier?.skus ?? []);
   const ordered = [...physical.filter((p) => preferred.has(p.sku)), ...physical.filter((p) => !preferred.has(p.sku))];
   const totalQty = po.lines.reduce((a, l) => a + l.qty, 0);
@@ -50,7 +56,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
   const payable = finance && po.status !== "draft" ? poPayable(db, po) : null;
   const lineOptions = ordered.map((p) => {
     const c = suggestedCost(db, po.supplierId, p.sku);
-    return { sku: p.sku, name: p.name, unitCost: c.unitCost, sourceLabel: PRICE_SOURCE_LABEL[c.source], minQty: supplier?.prices?.find((x) => x.sku === p.sku)?.minQty };
+    return { sku: p.sku, name: p.name, unitCost: c.unitCost, sourceLabel: PRICE_SOURCE_LABEL[c.source], minQty: supplier?.prices?.find((x) => x.sku === p.sku)?.minQty, base: baseUnitOf(p), units: purchaseUnitsOf(p) };
   });
 
   return (
@@ -114,7 +120,9 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
         </Card>
       )}
 
-      {draft ? (
+      {po.dropship ? (
+        <DropshipOrders db={db} po={po} canRecord className="mt-4" icon={<Truck />} />
+      ) : draft ? (
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-3">
           <Card icon={<ClipboardList />} title="Barang & harga beli" description="Ubah jumlah ke 0 untuk menghapus baris. Simpan sebelum memesan." className="xl:col-span-2">
             <ActionForm action={saveDraftAction} inlineError>
@@ -124,21 +132,26 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
               ) : (
                 <div className="overflow-x-auto">
                   <table className="table">
-                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli / unit (Rp)</th><th className="num">Subtotal (Rp)</th><th>Daftar harga</th></tr></thead>
+                    <thead><tr><th>Produk</th><th className="num">Jumlah</th><th className="num">Harga beli per satuan (Rp)</th><th className="num">Subtotal (Rp)</th><th>Daftar harga</th></tr></thead>
                     <tbody>
                       {po.lines.map((l) => {
                         const listed = supplier?.prices?.find((x) => x.sku === l.sku);
                         const below = listed?.minQty && l.qty < listed.minQty;
+                        // Lines bought per purchase unit are edited in that unit (qty and price per karton).
+                        const packed = !!(l.uom && l.uomFactor && l.qty % l.uomFactor === 0);
+                        const unitLabel = packed ? l.uom! : baseUnitOf(product(l.sku));
                         return (
                           <tr key={l.sku}>
                             <td className="min-w-52"><ProductCell name={product(l.sku)?.name ?? l.sku} sku={l.sku} /></td>
                             <td className="num">
                               <label className="sr-only" htmlFor={`q-${l.sku}`}>Jumlah {l.sku}</label>
-                              <input id={`q-${l.sku}`} name={`qty:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.qty} className="input w-24 text-right tabular-nums" />
+                              {packed && <input type="hidden" name={`uom:${l.sku}`} value={l.uom} />}
+                              <input id={`q-${l.sku}`} name={`qty:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={packed ? l.qty / l.uomFactor! : l.qty} className="input w-24 text-right tabular-nums" />
+                              <div className="mt-1 text-xs text-muted">{packed ? describeLineQty(db, l) : unitLabel}</div>
                               {below ? <div className="mt-1 text-xs text-warning">Min. order {number(listed.minQty!)}</div> : null}
                             </td>
-                            <td className="num"><label className="sr-only" htmlFor={`c-${l.sku}`}>Harga beli {l.sku}</label><input id={`c-${l.sku}`} name={`cost:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={l.unitCost} className="input w-32 text-right tabular-nums" /></td>
-                            <td className="num">{number(l.qty * l.unitCost)}</td>
+                            <td className="num"><label className="sr-only" htmlFor={`c-${l.sku}`}>Harga beli {l.sku}</label><input id={`c-${l.sku}`} name={`cost:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={packed ? packCostOf(l) : Math.round(l.unitCost)} className="input w-32 text-right tabular-nums" /><div className="mt-1 text-xs text-muted">per {unitLabel}</div></td>
+                            <td className="num">{number(lineValue(l.qty, l.unitCost))}</td>
                             <td className="min-w-40 text-xs">
                               {listed && listed.unitCost === l.unitCost ? (
                                 <span className="text-muted">Sesuai daftar harga</span>
@@ -190,27 +203,62 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
           description={receivable ? "Isi jumlah yang datang. Stok masuk ke gudang yang dipilih dan HPP dihitung ulang (rata-rata tertimbang)." : undefined}
           className="mt-4"
         >
-          <ActionForm action={receivePoAction}>
+          {receivable && trackedLines && <Gs1ReceiveScan formId="po-receive" items={po.lines.map((l) => ({ sku: l.sku, barcode: product(l.sku)?.barcode }))} />}
+          <ActionForm action={receivePoAction} id="po-receive" inlineError>
             <input type="hidden" name="id" value={po.id} />
             <div className="overflow-x-auto">
               <table className="table">
                 <thead>
-                  <tr><th>Produk</th><th className="num">Dipesan</th><th className="num">Diterima</th><th className="num">Sisa</th><th className="num">Harga beli (Rp)</th>{receivable && <th className="num">Terima sekarang</th>}</tr>
+                  <tr><th>Produk</th><th className="num">Dipesan</th><th className="num">Diterima</th><th className="num">Sisa</th><th className="num">Harga beli (Rp)</th>{receivable && <th className="num">Terima sekarang</th>}{receivable && trackedLines && <th>Lot &amp; kedaluwarsa</th>}</tr>
                 </thead>
                 <tbody>
                   {po.lines.map((l) => {
                     const rest = remainingOf(l);
+                    const base = baseUnitOf(product(l.sku));
+                    const pack = l.uom && l.uomFactor && l.uomFactor > 1 ? { name: l.uom, factor: l.uomFactor } : null;
+                    const restPacks = pack ? Math.floor(rest / pack.factor) : 0;
+                    const tracked = isTracked(db, l.sku);
                     return (
                       <tr key={l.sku}>
                         <td className="min-w-52"><ProductCell name={product(l.sku)?.name ?? l.sku} sku={l.sku} /></td>
-                        <td className="num">{number(l.qty)}</td>
+                        <td className="num whitespace-nowrap">{pack ? describeLineQty(db, l) : number(l.qty)}</td>
                         <td className="num">{number(l.receivedQty)}</td>
                         <td className={`num ${rest ? "font-semibold" : "text-muted"}`}>{number(rest)}</td>
-                        <td className="num">{number(l.unitCost)}</td>
+                        <td className="num whitespace-nowrap">{pack ? <>{number(packCostOf(l))}/{pack.name}<div className="text-xs text-muted">{number(Math.round(l.unitCost))}/{base}</div></> : number(l.unitCost)}</td>
                         {receivable && (
                           <td className="num">
-                            <label className="sr-only" htmlFor={`r-${l.sku}`}>Terima {l.sku}</label>
-                            <input id={`r-${l.sku}`} name={`rcv:${l.sku}`} type="number" inputMode="numeric" min={0} max={rest} defaultValue={rest} disabled={!rest} className="input w-24 text-right tabular-nums" />
+                            {pack ? (
+                              <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                <input type="hidden" name={`fac:${l.sku}`} value={pack.factor} />
+                                <label className="sr-only" htmlFor={`ru-${l.sku}`}>Terima {l.sku} dalam {pack.name}</label>
+                                <input id={`ru-${l.sku}`} name={`rcvu:${l.sku}`} type="number" inputMode="numeric" min={0} max={restPacks} defaultValue={restPacks} disabled={!rest} className="input w-20 text-right tabular-nums" />
+                                <span className="text-xs text-muted">{pack.name} +</span>
+                                <label className="sr-only" htmlFor={`r-${l.sku}`}>Terima {l.sku} dalam {base} lepas</label>
+                                <input id={`r-${l.sku}`} name={`rcv:${l.sku}`} type="number" inputMode="numeric" min={0} defaultValue={rest - restPacks * pack.factor} disabled={!rest} className="input w-20 text-right tabular-nums" />
+                                <span className="text-xs text-muted">{base}</span>
+                              </div>
+                            ) : (
+                              <>
+                                <label className="sr-only" htmlFor={`r-${l.sku}`}>Terima {l.sku}</label>
+                                <input id={`r-${l.sku}`} name={`rcv:${l.sku}`} type="number" inputMode="numeric" min={0} max={rest} defaultValue={rest} disabled={!rest} className="input w-24 text-right tabular-nums" />
+                              </>
+                            )}
+                          </td>
+                        )}
+                        {receivable && trackedLines && (
+                          <td className="min-w-64">
+                            {tracked && rest > 0 ? (
+                              <div className="flex flex-wrap gap-2">
+                                <div>
+                                  <label className="sr-only" htmlFor={`lot-${l.sku}`}>No. lot {l.sku}</label>
+                                  <input id={`lot-${l.sku}`} name={`lot:${l.sku}`} placeholder="No. lot" autoComplete="off" className="input w-32 font-mono uppercase" />
+                                </div>
+                                <div>
+                                  <label className="sr-only" htmlFor={`exp-${l.sku}`}>Kedaluwarsa {l.sku}</label>
+                                  <input id={`exp-${l.sku}`} name={`exp:${l.sku}`} type="date" className="input w-40" />
+                                </div>
+                              </div>
+                            ) : tracked ? null : <span className="text-xs text-muted">Tidak dilacak</span>}
                           </td>
                         )}
                       </tr>
@@ -237,6 +285,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
       )}
 
       {payable && <PoPayments payable={payable} canManage={can(role, "finance.manage")} />}
+      {can(role, "inventory.valuation") && !po.dropship && po.receipts.length > 0 && <PoLandedCosts db={db} po={po} icon={<Coins />} />}
 
       <Card icon={<History />} title="Riwayat penerimaan" className="mt-4">
         {po.receipts.length === 0 ? (
@@ -250,7 +299,7 @@ export default async function PurchaseOrderDetail({ params }: { params: Promise<
                   <tr key={r.id}>
                     <td className="text-xs whitespace-nowrap text-muted">{dateTime(r.at)}</td>
                     <td className="text-xs whitespace-nowrap">{whName(r.warehouseId)}</td>
-                    <td className="text-xs">{r.lines.map((l) => <div key={l.sku}><span className="code">{l.sku}</span> × {number(l.qty)}</div>)}</td>
+                    <td className="text-xs">{r.lines.map((l) => <div key={l.sku}><span className="code">{l.sku}</span> × {number(l.qty)}{l.lotNo ? <span className="text-muted"> · lot <span className="code">{l.lotNo}</span>{l.expiry ? `, exp ${l.expiry}` : ""}</span> : null}</div>)}{r.dropship ? <div className="text-muted">Resi <span className="code">{r.dropship.trackingNo}</span></div> : null}</td>
                     <td className="text-xs text-muted">{r.note || "-"}</td>
                     <td className="num font-semibold text-success">+{number(r.lines.reduce((a, l) => a + l.qty, 0))}</td>
                   </tr>

@@ -9,6 +9,18 @@ import { getDB } from "@/lib/data";
 import { listWaves } from "@/lib/fulfilment/common";
 import { pickList, waveProgress } from "@/lib/fulfilment/waves";
 import { dateTime } from "@/lib/format";
+import { fefoPlan, isTracked } from "@/lib/inventory/lots";
+
+/** FEFO suggestion for a lot-tracked pick line: which lots to take, earliest expiry first. */
+function FefoHint({ plan }: { plan: ReturnType<typeof fefoPlan> }) {
+  return (
+    <div className="mt-1 text-xs">
+      <span className="font-semibold">Ambil (FEFO): </span>
+      {plan.picks.map((p) => `${p.lotNo} × ${p.qty}${p.expiry ? ` (exp ${p.expiry})` : ""}`).join(", ") || "tidak ada lot layak jual"}
+      {plan.short > 0 && <span className="text-danger"> · kurang {plan.short} dari lot layak jual</span>}
+    </div>
+  );
+}
 
 export default async function WaveDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -74,7 +86,7 @@ export default async function WaveDetailPage({ params }: { params: Promise<{ id:
                           </td>
                           <td className="code whitespace-nowrap">{l.bin ?? <span className="font-sans text-muted">-</span>}</td>
                           <td className="code whitespace-nowrap">{l.sku ?? <span className="font-sans text-danger">Belum di-mapping</span>}</td>
-                          <td className="min-w-48">{l.name}<div className="text-xs text-muted">{l.orders.length} pesanan</div></td>
+                          <td className="min-w-48">{l.name}<div className="text-xs text-muted">{l.orders.length} pesanan</div>{l.sku && isTracked(db, l.sku) && <FefoHint plan={fefoPlan(db, l.sku, g.warehouseId, l.qty)} />}</td>
                           <td className="num text-lg font-bold">{l.qty}</td>
                         </tr>
                       );

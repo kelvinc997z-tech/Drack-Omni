@@ -15,7 +15,14 @@ import type { DB, LotPick, Order, StockLot } from "../types";
 
 export const EXPIRY_WINDOWS = [30, 60, 90] as const;
 
-export const today = (now: Date | number = Date.now()) => dayKey(new Date(now));
+// dayKey goes through Intl with a time zone, which is slow on hot paths (stockOf per listing): cache per minute.
+let todayCache = { minute: -1, day: "" };
+export function today(now: Date | number = Date.now()) {
+  const ms = typeof now === "number" ? now : now.getTime();
+  const minute = Math.floor(ms / 60000);
+  if (minute !== todayCache.minute) todayCache = { minute, day: dayKey(new Date(ms)) };
+  return todayCache.day;
+}
 
 export const lotsOf = (db: DB): StockLot[] => (db.lots ??= []);
 export const listLots = (db: DB): StockLot[] => db.lots ?? [];
@@ -55,9 +62,14 @@ export function fefoSort(lots: StockLot[]) {
 }
 
 /** Units in expired lots (not sellable), for one warehouse or all. 0 for untracked products. */
-export function expiredQty(db: DB, sku: string, warehouseId?: string, day = today()) {
-  if (!db.lots?.length || !isTracked(db, sku)) return 0;
-  return lotsFor(db, sku, warehouseId).reduce((a, l) => a + (isExpired(l, day) ? l.qty : 0), 0);
+export function expiredQty(db: DB, sku: string, warehouseId?: string, day?: string) {
+  if (!db.lots?.length) return 0;
+  let n = 0;
+  for (const l of db.lots) {
+    if (l.sku !== sku || l.qty <= 0 || (warehouseId && l.warehouseId !== warehouseId)) continue;
+    if (isExpired(l, day ?? (day = today()))) n += l.qty;
+  }
+  return n && isTracked(db, sku) ? n : 0;
 }
 
 /**
