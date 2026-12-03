@@ -135,7 +135,7 @@ export default async function LotsPage({ searchParams }: { searchParams: Promise
                           {lots.map((l) => (
                             <tr key={`${l.warehouseId}|${l.lotNo}`}>
                               <td className="text-xs whitespace-nowrap">{whName(l.warehouseId)}</td>
-                              <td className="code">{l.lotNo} {isExpired(l, day) && <span className="tag ml-1 bg-danger-soft text-danger">Tidak dijual</span>}</td>
+                              <td><span className="code">{l.lotNo}</span> {isExpired(l, day) && <span className="tag ml-1 bg-danger-soft text-danger">Tidak dijual</span>}</td>
                               <td><ExpiryText lot={l} day={day} /></td>
                               <td className="num">{number(l.qty)}</td>
                             </tr>

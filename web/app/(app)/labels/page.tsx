@@ -25,16 +25,18 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
 
 function Label({ p, showPrice, w, h }: { p: Product; showPrice: boolean; w: number; h: number }) {
+  const code = p.barcode ?? p.sku;
   return (
-    <div className="flex flex-col overflow-hidden bg-white px-[2.5mm] py-[2mm] text-black" style={{ width: `${w}mm`, height: `${h}mm` }}>
-      <p className="line-clamp-2 text-[9pt] leading-tight font-semibold">{p.name}</p>
-      <p className="mt-[0.5mm] flex justify-between gap-2 font-mono text-[7.5pt]">
+    <div className="flex flex-col overflow-hidden bg-white px-[3mm] py-[2.5mm] text-black" style={{ width: `${w}mm`, height: `${h}mm` }}>
+      <p className="line-clamp-2 shrink-0 text-[9pt] leading-tight font-semibold">{p.name}</p>
+      <p className="mt-[0.5mm] flex shrink-0 justify-between gap-2 font-mono text-[7.5pt]">
         <span className="truncate">{p.sku}</span>
         {showPrice && <span className="font-sans text-[9pt] font-bold whitespace-nowrap">{rupiah(p.price)}</span>}
       </p>
-      <div className="mt-auto">
-        <BarcodeSvg value={p.barcode ?? p.sku} type={p.barcode ? p.barcodeType : "code128"} height={Math.max(18, (h - 18) * 2)} className="h-auto max-h-[60%] w-full" />
+      <div className="mt-[1mm] min-h-0 flex-1">
+        <BarcodeSvg value={code} type={p.barcode ? p.barcodeType : "code128"} showText={false} stretch className="h-full w-full" />
       </div>
+      <p className="shrink-0 text-center font-mono text-[7.5pt] leading-none tracking-wider">{code}</p>
     </div>
   );
 }

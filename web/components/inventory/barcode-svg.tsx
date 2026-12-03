@@ -5,7 +5,8 @@ import type { BarcodeType } from "@/lib/types";
  * Barcode as inline SVG (no external service, prints sharp). EAN-13 / UPC-A when the digits validate,
  * else Code 128 of the text. Bars are merged runs of modules; a quiet zone of 10 modules on each side.
  */
-export function BarcodeSvg({ value, type, height = 40, className = "", showText = true }: { value: string; type?: BarcodeType; height?: number; className?: string; showText?: boolean }) {
+/** `stretch`: fill the box (bars scale evenly across the width; use with showText={false} and print the digits as HTML). */
+export function BarcodeSvg({ value, type, height = 40, className = "", showText = true, stretch = false }: { value: string; type?: BarcodeType; height?: number; className?: string; showText?: boolean; stretch?: boolean }) {
   const t = type ?? detectBarcodeType(value);
   const usable = t === "code128" ? isCode128Text(value) : isValidGtin(value);
   const kind: BarcodeType = usable ? t : "code128";
@@ -22,7 +23,7 @@ export function BarcodeSvg({ value, type, height = 40, className = "", showText 
   }
   const textH = showText ? 9 : 0;
   return (
-    <svg viewBox={`0 0 ${width} ${height + textH}`} className={className} role="img" aria-label={`Barcode ${value}`}>
+    <svg viewBox={`0 0 ${width} ${height + textH}`} className={className} role="img" aria-label={`Barcode ${value}`} preserveAspectRatio={stretch ? "none" : undefined} shapeRendering="crispEdges">
       <rect width={width} height={height + textH} fill="#fff" />
       {bars.map((b) => <rect key={b.x} x={b.x} y={0} width={b.w} height={height} fill="#000" />)}
       {showText && (
