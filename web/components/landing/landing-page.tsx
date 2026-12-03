@@ -31,6 +31,7 @@ import { IndonesiaMap } from "./indonesia-map";
 import { PixelWord } from "./pixel-word";
 import { ScrollReveal } from "./scroll-reveal";
 import { TiltTiles } from "./tilt-tiles";
+import { FeatureTabs } from "./feature-tabs";
 
 /*
  * The public landing page, rendered at / (Indonesian) and /en (English) from the same markup
@@ -251,22 +252,30 @@ export function LandingPage({ lang }: { lang: Lang }) {
         {/* Features: every module, compact. */}
         <section aria-labelledby="fitur" className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
           <Heading id="fitur" eyebrow={c.features.eyebrow} title={c.features.title} lead={c.features.lead} />
-          <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-            {c.features.items.map((f, i) => {
-              const Icon = FEATURE_ICONS[i]!;
-              return (
-                <li key={f.title} className="lp-feature flex gap-4 bg-black p-6">
-                  <span aria-hidden className="lp-icon">
-                    <Icon className="size-[18px]" />
-                  </span>
-                  <div>
-                    <h3 className="text-[17px] font-semibold text-white">{f.title}</h3>
-                    <p className="mt-1 text-[15px] leading-relaxed text-[#a3adbd]">{f.body}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <FeatureTabs labels={c.features.groups.map((g) => g.label)} label={c.features.tabsLabel}>
+            {c.features.groups.map((g) => (
+              <div key={g.label}>
+                <p className="text-[16px] text-[#a3adbd]">{g.lead}</p>
+                <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.items.map((i) => {
+                    const f = c.features.items[i]!;
+                    const Icon = FEATURE_ICONS[i]!;
+                    return (
+                      <li key={f.title} className="lp-feature flex gap-4 rounded-2xl border border-white/10 bg-[#0a0d13] p-6">
+                        <span aria-hidden className="lp-icon">
+                          <Icon className="size-[18px]" />
+                        </span>
+                        <div>
+                          <h3 className="text-[17px] font-semibold text-white">{f.title}</h3>
+                          <p className="mt-1 text-[15px] leading-relaxed text-[#a3adbd]">{f.body}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </FeatureTabs>
         </section>
 
         {/* Who it is for. */}

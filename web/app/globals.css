@@ -1253,3 +1253,24 @@ html:has(.lp) body {
   .lp-map-band, .lp-map-trip, .lp-map-ping, .lp-map-hub { animation: none; }
   .lp-map-trip, .lp-map-ping { display: none; }
 }
+
+/* Landing feature category tabs (components/landing/feature-tabs.tsx) */
+.lp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lp-tab {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #0a0d13;
+  color: #a3adbd;
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.lp-tab:hover { color: #ffffff; border-color: rgb(255 255 255 / 0.32); }
+.lp-tab[aria-selected="true"] { background: #ffffff; color: #05070b; border-color: #ffffff; }
+.lp-tab:focus-visible { outline: 2px solid #7fb0ff; outline-offset: 3px; }

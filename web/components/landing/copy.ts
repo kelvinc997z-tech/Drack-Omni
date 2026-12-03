@@ -30,7 +30,7 @@ export type LandingCopy = {
     chipBody: string;
     readout: string[];
   };
-  features: { eyebrow: string; title: Title; lead: string; items: Item[] };
+  features: { eyebrow: string; title: Title; lead: string; tabsLabel: string; items: Item[]; groups: { label: string; lead: string; items: number[] }[] };
   roles: { eyebrow: string; title: Title; lead: string; items: { role: string; does: string; sees: string }[] };
   steps: { eyebrow: string; title: Title; lead: string; stepLabel: string; items: Item[] };
   faq: { eyebrow: string; title: Title; items: { q: string; a: string }[] };
@@ -138,6 +138,13 @@ const id: LandingCopy = {
       { title: "AI Agent", body: "Mengusulkan proses pesanan, pasangan SKU, ramalan stok, ringkasan penjualan, dan judul listing. Tidak ada yang dijalankan tanpa persetujuan Anda." },
       { title: "Absensi dan gaji tim", body: "Absen di aplikasi atau lewat kiosk PIN di tablet gudang, rekap bulanan, kasbon, slip gaji." },
       { title: "Persetujuan PO", body: "PO di atas nominal yang Anda tentukan menunggu persetujuan Owner sebelum dipesan ke pemasok." },
+    ],
+    tabsLabel: "Kategori fitur",
+    groups: [
+      { label: "Pesanan & pengiriman", lead: "Dari pesanan masuk sampai paket diserahkan ke kurir.", items: [0, 1, 2, 11] },
+      { label: "Stok & pembelian", lead: "Satu angka stok untuk semua toko, dan barang masuk yang tercatat.", items: [3, 5, 6, 4, 14] },
+      { label: "Kasir & keuangan", lead: "Penjualan offline dan laporan laba memakai data yang sama.", items: [7, 8, 10] },
+      { label: "Tim & AI", lead: "Siapa mengerjakan apa, dan bantuan AI yang menunggu persetujuan Anda.", items: [12, 13, 9] },
     ],
   },
   roles: {
@@ -300,6 +307,13 @@ const en: LandingCopy = {
       { title: "AI Agent", body: "Suggests how to process orders, SKU matches, stock forecasts, sales summaries and listing titles. Nothing runs until you approve it." },
       { title: "Team attendance and pay", body: "Clock in from the app or a PIN kiosk on a warehouse tablet, monthly summaries, advances, payslips." },
       { title: "PO approvals", body: "Purchase orders above an amount you set wait for the Owner's approval before they are placed." },
+    ],
+    tabsLabel: "Feature categories",
+    groups: [
+      { label: "Orders & shipping", lead: "From the moment an order arrives until the parcel reaches the courier.", items: [0, 1, 2, 11] },
+      { label: "Stock & purchasing", lead: "One stock number for every store, and every delivery recorded.", items: [3, 5, 6, 4, 14] },
+      { label: "POS & finance", lead: "Offline sales and profit reports work on the same data.", items: [7, 8, 10] },
+      { label: "Team & AI", lead: "Who does what, and AI help that waits for your approval.", items: [12, 13, 9] },
     ],
   },
   roles: {
