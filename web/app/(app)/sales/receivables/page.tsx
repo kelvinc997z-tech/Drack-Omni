@@ -50,7 +50,7 @@ export default async function ReceivablesPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.invoiceId}>
-                    <td><Link href={`/sales/invoices/${r.invoiceId}`} className="code text-primary hover:underline">{r.number}</Link></td>
+                    <td><Link href={`/sales/invoices/${r.invoiceId}`} className="code whitespace-nowrap text-primary hover:underline">{r.number}</Link></td>
                     <td className="min-w-40">{r.customerId ? <Link href={`/customers/${r.customerId}`} className="hover:underline">{r.customer}</Link> : r.customer}</td>
                     <td className="text-xs whitespace-nowrap">{d(r.dueDate)}</td>
                     <td className={`text-sm whitespace-nowrap ${r.daysOverdue ? "font-semibold text-danger" : "text-muted"}`}>{r.daysOverdue ? `Lewat ${r.daysOverdue} hari` : AGING_LABEL.current}</td>

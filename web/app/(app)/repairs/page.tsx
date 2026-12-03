@@ -60,7 +60,7 @@ export default async function RepairsPage({ searchParams }: { searchParams: Prom
               <tbody>
                 {rows.map((t) => (
                   <tr key={t.id}>
-                    <td><Link href={`/repairs/${t.id}`} className="code text-primary hover:underline">{t.number}</Link></td>
+                    <td><Link href={`/repairs/${t.id}`} className="code whitespace-nowrap text-primary hover:underline">{t.number}</Link></td>
                     <td className="min-w-48">{t.productName}{t.serial && <span className="code block text-muted">SN {t.serial}</span>}</td>
                     <td className="min-w-36">{t.customerName}<span className="block text-xs text-muted">{t.customerPhone ? (full ? `0${t.customerPhone.replace(/^62/, "")}` : maskPhone(t.customerPhone)) : ""}</span></td>
                     <td className="text-xs whitespace-nowrap">{dateOnly(`${t.receivedDate}T12:00:00+07:00`)}</td>

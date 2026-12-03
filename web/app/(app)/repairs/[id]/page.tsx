@@ -22,10 +22,10 @@ const STEPS = [
   { label: "Diagnosis", hint: "Cek kerusakan, tulis temuan dan biaya jasa." },
   { label: "Tunggu suku cadang", hint: "Gudang menyiapkan suku cadang; stok dicek saat ditambahkan." },
   { label: "Selesai", hint: "Suku cadang dipotong dari stok, faktur jasa dibuat bila ada biaya." },
-  { label: "Dikembalikan", hint: "Barang diserahkan kembali ke pelanggan." },
+  { label: "Diserahkan", hint: "Barang diserahkan kembali ke pelanggan." },
 ];
 
-const ACTION_LABEL: Record<string, string> = { diagnosis: "Mulai diagnosis", waiting_parts: "Tunggu suku cadang", repaired: "Tandai selesai diperbaiki", returned: "Serahkan ke pelanggan", rejected: "Tolak servis" };
+const ACTION_LABEL: Record<string, string> = { diagnosis: "Diagnosis", waiting_parts: "Tunggu suku cadang", repaired: "Tandai selesai diperbaiki", returned: "Serahkan ke pelanggan", rejected: "Tolak servis" };
 
 export default async function RepairDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -73,7 +73,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
               <div><dt className="eyebrow">Barang</dt><dd>{t.productName}{t.productSku && <span className="code block text-muted">{t.productSku}</span>}</dd></div>
               <div><dt className="eyebrow">No. seri</dt><dd className="code">{t.serial || "-"}</dd></div>
               <div><dt className="eyebrow">Pelanggan</dt><dd>{t.customerName}<span className="block text-muted">{t.customerPhone ? (full ? displayPhone(t.customerPhone) : maskPhone(t.customerPhone)) : "-"}</span></dd></div>
-              <div><dt className="eyebrow">Diterima</dt><dd>{dateOnly(`${t.receivedDate}T12:00:00+07:00`)}{origin && <> · dari <Link href={`/orders/${origin.id}`} className="code text-primary hover:underline">{origin.externalOrderId}</Link></>}</dd></div>
+              <div><dt className="eyebrow">Diterima</dt><dd>{dateOnly(`${t.receivedDate}T12:00:00+07:00`)}{origin && <> · dari <Link href={`/orders/${origin.id}`} className="code whitespace-nowrap text-primary hover:underline">{origin.externalOrderId}</Link></>}</dd></div>
               <div className="sm:col-span-2"><dt className="eyebrow">Keluhan</dt><dd>{t.complaint}</dd></div>
             </dl>
             {manage && partsEditable(t) ? (
@@ -120,7 +120,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
             {parts && (
               <ActionForm action={addRepairPartAction} inlineError className="flex flex-wrap items-end gap-3 border-t border-border p-4 md:p-5">
                 <input type="hidden" name="id" value={t.id} />
-                <div className="min-w-0 flex-1">
+                <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                   <label htmlFor="rp-sku" className="label">Tambah suku cadang</label>
                   <select id="rp-sku" name="sku" className="input w-full">
                     {physical.map((p) => <option key={p.sku} value={p.sku}>{p.sku} · {p.name} (stok {free(p.sku)})</option>)}
@@ -154,7 +154,7 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
             </dl>
             {t.invoiceId && (
               <p className="border-t border-border px-4 py-3 text-sm md:px-5">
-                Faktur: {can(role, "invoices.manage") ? <Link href={`/sales/invoices/${t.invoiceId}`} className="code text-primary hover:underline">{salesList(db, "invoices").find((i) => i.id === t.invoiceId)?.number}</Link> : salesList(db, "invoices").find((i) => i.id === t.invoiceId)?.number}
+                Faktur: {can(role, "invoices.manage") ? <Link href={`/sales/invoices/${t.invoiceId}`} className="code whitespace-nowrap text-primary hover:underline">{salesList(db, "invoices").find((i) => i.id === t.invoiceId)?.number}</Link> : salesList(db, "invoices").find((i) => i.id === t.invoiceId)?.number}
               </p>
             )}
           </Card>
@@ -164,9 +164,16 @@ export default async function RepairDetail({ params }: { params: Promise<{ id: s
                 <input type="hidden" name="id" value={t.id} />
                 <div><label htmlFor="rp-note" className="label">Catatan <span className="font-normal text-muted">(opsional)</span></label><input id="rp-note" name="note" className="input w-full" /></div>
                 <div className="flex flex-col gap-2">
-                  {NEXT_STATUS[t.status].map((s) => (
-                    <SubmitButton key={s} name="status" value={s} className={s === "rejected" ? "btn-ghost" : s === NEXT_STATUS[t.status][0] || s === "repaired" ? "btn-primary" : "btn"}>{ACTION_LABEL[s]}</SubmitButton>
-                  ))}
+                  {NEXT_STATUS[t.status].map((s) => {
+                    // One primary button: the step forward in the flow. Going back or rejecting stays quiet.
+                    const forward = NEXT_STATUS[t.status].filter((x) => x !== "rejected").sort((a, b) => REPAIR_FLOW.indexOf(b) - REPAIR_FLOW.indexOf(a))[0];
+                    const back = REPAIR_FLOW.indexOf(s) < REPAIR_FLOW.indexOf(t.status);
+                    return (
+                      <SubmitButton key={s} name="status" value={s} className={s === "rejected" ? "btn-ghost" : s === forward ? "btn-primary" : "btn"}>
+                        {back ? `Kembali ke ${ACTION_LABEL[s]!.toLowerCase()}` : s === "diagnosis" ? "Mulai diagnosis" : ACTION_LABEL[s]}
+                      </SubmitButton>
+                    );
+                  })}
                 </div>
                 {NEXT_STATUS[t.status].includes("repaired") && <p className="hint">Selesai: {t.parts.length ? `${t.parts.length} suku cadang dipotong dari stok` : "tanpa suku cadang"}{ch.total > 0 ? `, faktur ${rupiah(ch.total)} dibuat` : ""}.</p>}
               </ActionForm>

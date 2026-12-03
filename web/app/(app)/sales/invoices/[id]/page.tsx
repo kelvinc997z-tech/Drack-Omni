@@ -37,7 +37,7 @@ export default async function InvoiceDetail({ params }: { params: Promise<{ id: 
           <span className="inline-flex flex-wrap items-center gap-2">
             <Tag tone={INVOICE_STATUS_TONE[st]}>{INVOICE_STATUS_LABEL[st]}</Tag>
             {inv.customerId ? <Link href={`/customers/${inv.customerId}`} className="text-primary hover:underline">{inv.customerName}</Link> : inv.customerName}
-            {order && <>· Pesanan <Link href={`/orders/${order.id}`} className="code text-primary hover:underline">{order.externalOrderId}</Link></>}
+            {order && <>· Pesanan <Link href={`/orders/${order.id}`} className="code whitespace-nowrap text-primary hover:underline">{order.externalOrderId}</Link></>}
           </span>
         }
         back={{ href: "/sales/invoices", label: "Semua faktur" }}

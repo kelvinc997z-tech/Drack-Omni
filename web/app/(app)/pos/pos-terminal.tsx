@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, Minus, Plus, Printer, ScanBarcode, Search, ShoppingBasket, Trash2 } from "lucide-react";
+import { ChevronDown, CircleCheck, Minus, Plus, Printer, ScanBarcode, Search, ShoppingBasket, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -296,10 +296,11 @@ export function PosTerminal({ products, warehouses, defaultWarehouseId, today, c
             </div>
           </div>
 
-          <details className="rounded-md border border-border" open={!!(customerId || phone || voucher)}>
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold">
+          <details className="group rounded-md border border-border" open={!!(customerId || phone || voucher)}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
               Pelanggan, voucher & poin
               {priced && priced.discountTotal > 0 && <span className="text-xs font-normal text-success">Hemat {rupiah(priced.discountTotal)}</span>}
+              <ChevronDown aria-hidden className="ml-auto size-4 shrink-0 transition-transform duration-150 group-open:rotate-180" />
             </summary>
             <div className="space-y-3 border-t border-border p-3">
               {customers.length > 0 && (

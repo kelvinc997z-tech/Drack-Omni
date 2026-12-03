@@ -54,7 +54,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               <tbody>
                 {rows.map(({ q, v }) => (
                   <tr key={q.id}>
-                    <td><Link href={`/sales/quotes/${q.id}`} className="code text-primary hover:underline">{q.number}</Link></td>
+                    <td><Link href={`/sales/quotes/${q.id}`} className="code whitespace-nowrap text-primary hover:underline">{q.number}</Link></td>
                     <td className="min-w-40">{customers.get(q.customerId) ?? "(pelanggan dihapus)"}</td>
                     <td className="text-xs whitespace-nowrap text-muted">{dateOnly(q.createdAt)}</td>
                     <td className="text-xs whitespace-nowrap">{dateOnly(`${q.validUntil}T12:00:00+07:00`)}</td>

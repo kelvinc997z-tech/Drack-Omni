@@ -50,7 +50,7 @@ export function OrderBilling({ db, o, role }: { db: DB; o: Order; role: Role }) 
       <div className="space-y-2 p-4 text-sm md:px-5">
         {billing && invoices.map((i) => (
           <p key={i.id} className="flex justify-between gap-2">
-            <Link href={`/sales/invoices/${i.id}`} className="code text-primary hover:underline">{i.number}</Link>
+            <Link href={`/sales/invoices/${i.id}`} className="code whitespace-nowrap text-primary hover:underline">{i.number}</Link>
             <span className="text-muted">{INVOICE_STATUS_LABEL[invoiceStatus(i, today)]} · sisa {rupiah(outstandingOf(i))}</span>
           </p>
         ))}

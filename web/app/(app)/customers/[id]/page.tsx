@@ -80,7 +80,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
                       return (
                         <tr key={o.id}>
                           <td className="text-xs whitespace-nowrap text-muted">{dateOnly(o.createdAt)}</td>
-                          <td><Link href={`/orders/${o.id}`} className="code text-primary hover:underline">{o.externalOrderId}</Link></td>
+                          <td><Link href={`/orders/${o.id}`} className="code whitespace-nowrap text-primary hover:underline">{o.externalOrderId}</Link></td>
                           <td className="text-sm whitespace-nowrap">{ch && <ChannelBadge channel={ch} compact />} {orderStoreName(db, o)}</td>
                           <td><StatusBadge status={o.status} /></td>
                           <td className="num">{number(o.total)}</td>
@@ -105,7 +105,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
                       const st = invoiceStatus(i, today);
                       return (
                         <tr key={i.id}>
-                          <td>{billing ? <Link href={`/sales/invoices/${i.id}`} className="code text-primary hover:underline">{i.number}</Link> : <span className="code">{i.number}</span>}</td>
+                          <td>{billing ? <Link href={`/sales/invoices/${i.id}`} className="code whitespace-nowrap text-primary hover:underline">{i.number}</Link> : <span className="code">{i.number}</span>}</td>
                           <td className="text-xs whitespace-nowrap">{dateOnly(`${i.dueDate}T12:00:00+07:00`)}</td>
                           <td><Tag tone={INVOICE_STATUS_TONE[st]}>{INVOICE_STATUS_LABEL[st]}</Tag></td>
                           <td className="num">{number(i.total)}</td>

@@ -53,7 +53,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               <tbody>
                 {rows.map(({ i, s }) => (
                   <tr key={i.id}>
-                    <td><Link href={`/sales/invoices/${i.id}`} className="code text-primary hover:underline">{i.number}</Link></td>
+                    <td><Link href={`/sales/invoices/${i.id}`} className="code whitespace-nowrap text-primary hover:underline">{i.number}</Link></td>
                     <td className="min-w-40">{i.customerId ? <Link href={`/customers/${i.customerId}`} className="hover:underline">{i.customerName}</Link> : i.customerName}</td>
                     <td><Link href={`/orders/${i.orderId}`} className="code text-xs hover:underline">{order(i.orderId)?.externalOrderId ?? "-"}</Link></td>
                     <td className="text-xs whitespace-nowrap text-muted">{d(i.issueDate)}</td>

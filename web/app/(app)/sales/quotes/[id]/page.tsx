@@ -99,10 +99,10 @@ export default async function QuoteDetail({ params }: { params: Promise<{ id: st
             <div className="space-y-3 p-4 md:p-5 text-sm">
               {order ? (
                 <>
-                  <p>Sudah jadi pesanan <Link href={`/orders/${order.id}`} className="code text-primary hover:underline">{order.externalOrderId}</Link>.</p>
+                  <p>Sudah jadi pesanan <Link href={`/orders/${order.id}`} className="code whitespace-nowrap text-primary hover:underline">{order.externalOrderId}</Link>.</p>
                   {can(role, "invoices.manage") ? (
                     invoices.length ? (
-                      <ul className="space-y-1">{invoices.map((i) => <li key={i.id}><Link href={`/sales/invoices/${i.id}`} className="code text-primary hover:underline">{i.number}</Link></li>)}</ul>
+                      <ul className="space-y-1">{invoices.map((i) => <li key={i.id}><Link href={`/sales/invoices/${i.id}`} className="code whitespace-nowrap text-primary hover:underline">{i.number}</Link></li>)}</ul>
                     ) : (
                       <Link href={`/sales/invoices/new?order=${order.id}`} className="btn-primary w-full">3. Buat faktur</Link>
                     )
