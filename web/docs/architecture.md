@@ -227,6 +227,58 @@ Halaman `/ai` (Agent pesanan), `/ai/mapping`, `/ai/forecast`, `/ai/insight`, `/a
 
 **Tanpa kunci** halaman AI menampilkan "AI belum diaktifkan (GEMINI_API_KEY)", tombol AI nonaktif, tidak ada request dan kuota tidak terpakai. **`AI_MOCK=1`** memberi jawaban contoh tetap untuk uji UI di `next dev`; di build production `NODE_ENV` di-inline sebagai `production` sehingga mock tidak bisa dinyalakan. Test: `tests/ai.test.ts` (fetch di-mock).
 
+### 1.10 Pembaruan 3 Desember 2026: absensi & gaji tim, persetujuan PO
+
+Dua fitur baru, dengan konsep yang terinspirasi modul HR/absensi/pembelian Odoo tetapi implementasinya sendiri (tidak ada kode Odoo). Semua data adalah field **opsional** di dokumen tenant, dibaca dengan nilai bawaan, jadi dokumen lama jalan tanpa migrasi; semua baca/tulis lewat `readDB()`/`writeDB()` di konteks tenant.
+
+**Modul**
+
+| File | Isi |
+| --- | --- |
+| `lib/team/types.ts`, `store.ts` | `DB.team` (opsional): karyawan, absen, penggajian, kasbon, aturan jam kerja, log audit (500 terakhir), status kunci kiosk |
+| `lib/team/time.ts` (murni) | jam dinding Asia/Jakarta (UTC+7 tanpa DST) dengan aritmetika biasa, sama di server UTC, test, dan Cloudflare |
+| `lib/team/attendance.ts` (murni) | absen masuk/pulang, status hari ini, rekap bulanan, tambah/koreksi/hapus oleh Owner/Admin (teraudit) |
+| `lib/team/pin.ts`, `kiosk.ts` | hash PIN kiosk dan rate limit; satu ketukan kiosk |
+| `lib/team/payroll.ts` (murni) | hitung gaji, baris manual, kasbon, status draft → disetujui → dibayar, pengeluaran gaji, CSV |
+| `lib/team/employees.ts` | validasi dan simpan karyawan, PIN, aturan jam kerja |
+| `lib/team/seed.ts` | data demo dan "Hapus data demo" untuk tim |
+| `lib/approvals.ts` (murni) | aturan persetujuan PO |
+| `app/team-actions.ts`, `app/approval-actions.ts` | server action (cek sesi, izin, tenant) |
+
+**Halaman.** Hub Admin mendapat Absensi (`/team/attendance`), Karyawan (`/team`, `/team/[id]`) dan Gaji tim (`/team/payroll`, `/team/payroll/[id]`, slip `/team/payroll/[id]/slip/[employeeId]`, CSV `/team/payroll/[id]/export`). Kiosk `/kiosk` ada di luar shell aplikasi (tanpa navigasi) untuk tablet gudang. Persetujuan PO: kartu di detail PO, tag di daftar PO, halaman `/purchasing/approvals` (antrean, riwayat, aturan), jumlah di notifikasi top bar, tab Stok, dan Antrian kerja Dashboard (hanya untuk yang boleh menyetujui).
+
+**Izin.** `team.attendance` (semua peran): absen sendiri, rekap sendiri, kiosk. `team.manage` (Owner, Admin): karyawan, tarif, PIN, absensi semua orang, koreksi, kasbon, penggajian. Gudang dan CS tidak pernah melihat tarif atau gaji; `PATH_PERMISSION` urut `/team/attendance` → `/team` → `/kiosk`, jadi `/team/payroll/...` tertutup bagi mereka, dan route CSV mengecek izin sendiri.
+
+**Aturan absensi**
+
+- Satu shift terbuka per karyawan. Absen masuk kedua saat shift masih terbuka ditolak ("sudah absen masuk pukul 07:55"). Shift yang terbuka lebih lama dari `maxShiftHours` (bawaan 16 jam) dianggap **lupa absen pulang**: tetap terbuka, ditandai di layar, dihitung hadir dengan 0 jam sampai dikoreksi, dan absen masuk baru diizinkan. Absen pulang untuk shift seperti itu ditolak dengan pesan minta koreksi.
+- Shift milik tanggal Jakarta saat absen masuk, jadi shift malam 22:00–06:00 adalah satu hari 8 jam. Karyawan bisa punya jam mulai shift sendiri (`Employee.shiftStart`).
+- Terlambat: absen masuk pertama hari itu dibanding jam mulai shift + toleransi (bawaan 08:00, 10 menit), dihitung di lingkaran 24 jam (masuk sampai 12 jam sebelum mulai = tidak telat). Lembur: menit kerja per hari di atas `shiftHours` (bawaan 8). Jam kerja hanya dari shift yang sudah ditutup.
+- Hari yang ditandai cuti/sakit/izin menolak absen masuk. Hanya Owner/Admin yang menandai.
+- Koreksi butuh alasan; nilai sebelum/sesudah disimpan di `AttendanceEntry.edits` dan di log audit tim, begitu juga tambah dan hapus. Jam pulang lebih awal dari jam masuk dibaca sebagai hari berikutnya.
+
+**Kiosk.** Tablet login dengan akun apa pun yang punya `team.attendance` (disarankan akun Gudang/CS khusus tablet, bukan akun Owner, karena sesi tablet bisa membuka menu lain sesuai perannya). Karyawan memilih nama lalu memasukkan PIN 4–6 angka; kiosk hanya menampilkan nama, posisi dan status hari ini. PIN disimpan sebagai `scrypt$salt$hash` atas HMAC-SHA256(`AUTH_SECRET`, tenant, id karyawan, PIN), jadi dokumen tenant yang bocor saja tidak cukup untuk menebak PIN, dan hash tidak berlaku di tenant lain. PIN sama semua atau berurutan ditolak. Rate limit di dokumen tenant: 5 PIN salah per karyawan dalam 15 menit mengunci karyawan itu 15 menit; 20 PIN salah di seluruh tenant dalam 15 menit mengunci kiosk. Percobaan salah dikembalikan sebagai hasil (bukan exception) supaya tetap tersimpan. Data demo: PIN semua karyawan demo `2468`, ditampilkan di kiosk hanya di tenant demo.
+
+**Penggajian (per bulan kalender)**
+
+- Gaji pokok: bulanan = tarif, pro rata hari kalender bila mulai kerja di tengah bulan; harian = tarif × hari hadir (cuti/sakit/izin tidak dibayar otomatis; tambahkan tunjangan bila perlu); per jam = tarif × jam normal. Lembur = tarif lembur × jam lembur (per jam tidak dibayar dua kali).
+- Baris manual: tunjangan, bonus (+), potongan (−), bayar kasbon (−, maksimal sisa kasbon yang belum dipotong di penggajian lain). **Tidak ada perhitungan PPh21 atau BPJS**; UI dan slip menulis "Potongan PPh21/BPJS dimasukkan manual".
+- `gaji bersih = kotor − potongan − kasbon` (di slip); `biaya gaji = kotor − potongan` (ke keuangan). Kasbon adalah uang dipinjamkan, bukan biaya; sisa kasbon = kasbon − potongan kasbon di penggajian yang sudah dibayar.
+- Draft (hitung ulang dari absensi, baris manual tetap) → disetujui (angka dikunci, bisa dibuka lagi) → dibayar. Satu penggajian per periode. Gaji bersih negatif ditolak.
+
+**Gaji ke laba rugi (keputusan).** "Tandai dibayar" membuat **satu** pengeluaran kategori `gaji` sebesar biaya gaji, bertanggal tanggal bayar, dengan `Expense.payrollRunId`. Penggajian yang sudah dibayar tidak bisa dibayar atau dihapus lagi, jadi tidak ada pengeluaran ganda dari sistem. Risiko yang tersisa adalah Owner yang juga mencatat gaji manual: bila ada pengeluaran `gaji` tanpa `payrollRunId` di bulan periode atau bulan bayar, pembayaran ditolak dengan daftar pengeluaran itu sampai Owner menghapus yang sama di Pengeluaran atau mencentang "bukan gaji periode ini" (konfirmasi tercatat di riwayat penggajian). Data demo sengaja punya satu pengeluaran gaji manual, jadi peringatan ini terlihat di demo.
+
+**Persetujuan PO**
+
+- Aturan di `Settings.purchaseApproval` (tidak ada = mati, bawaan untuk semua tenant kecuali tenant demo): wajib persetujuan untuk PO dengan total **di atas** batas Rp, opsional semua PO buatan staf Gudang, opsional Admin boleh menyetujui. Hanya Owner yang mengubah aturan.
+- PO tetap berstatus `draft` selama menunggu; persetujuan ada di `PurchaseOrder.approval` (state, pengaju, penyetuju, alasan, log), jadi daftar PO, hutang pemasok dan laporan tidak berubah. `PurchaseOrder.createdBy` dicatat oleh action pembuatan (manual dan saran restock).
+- Alur: draft → Ajukan → **menunggu persetujuan** → disetujui → Pesan (`placePurchaseOrder` memanggil `assertPlaceable`), atau ditolak dengan alasan wajib → ubah → ajukan lagi.
+- Penyetuju: Owner, atau Admin bila diizinkan. Admin tidak bisa menyetujui PO yang ia buat atau ajukan sendiri; Owner bisa.
+- Persetujuan mengikat isi PO (`poKey`: pemasok, gudang, setiap SKU/qty/harga). `updateDraft` dan `addPoLine` memanggil `onPoEdited`, yang mengembalikan PO yang sudah disetujui ke menunggu dengan catatan di riwayat; `effectiveState` juga menganggap persetujuan basi bila isi berubah, sebagai pengaman kedua.
+- Saat aturan dimatikan tidak ada yang diblokir, PO yang tadinya menunggu bisa langsung dipesan, dan jumlah antrean 0. PO lama tanpa `createdBy` hanya kena aturan batas nilai.
+
+**Test.** `tests/team-attendance.test.ts` (absen, lembur/telat, koreksi, PIN, rate limit kiosk), `tests/team-payroll.test.ts` (hitung bulanan/harian/per jam, kasbon, siklus, pengeluaran + peringatan duplikat, CSV, seed), `tests/approvals.test.ts` (aturan, penyetuju, persetujuan ulang, mati, alur lewat action, isolasi tenant), `tests/team-actions.test.ts` (izin, absen sendiri, kiosk, koreksi teraudit, bayar, isolasi tenant).
+
 ## 2. Domain model, bounded context, dan skema produksi
 
 ### 2.1 Bounded context
