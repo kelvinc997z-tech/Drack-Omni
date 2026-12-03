@@ -15,6 +15,9 @@ import {
   Users,
   Warehouse,
   UserPlus,
+  Bot,
+  Clock,
+  BadgeCheck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -35,7 +38,7 @@ import { TiltTiles } from "./tilt-tiles";
  * motion controller (BoardLive) and the board readout.
  */
 
-const FEATURE_ICONS = [ClipboardList, Printer, Undo2, Warehouse, ShoppingBasket, Link2, RefreshCw, ScanBarcode, ChartColumn, Users, FileSpreadsheet, Plug];
+const FEATURE_ICONS = [ClipboardList, Printer, Undo2, Warehouse, ShoppingBasket, Link2, RefreshCw, ScanBarcode, ChartColumn, Users, FileSpreadsheet, Plug, Bot, Clock, BadgeCheck];
 const ART = [ParcelsArt, BarcodeArt, ShelvesArt, ChartArt];
 const SHOTS = ["/landing/dashboard.webp", "/landing/stok.webp", "/landing/laba.webp"];
 const PRODUCT_IDS = ["produk-dashboard", "produk-stok", "produk-laba"];
