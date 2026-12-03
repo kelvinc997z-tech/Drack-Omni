@@ -18,6 +18,19 @@ import {
   Bot,
   Clock,
   BadgeCheck,
+  Package,
+  CalendarClock,
+  Ship,
+  Gauge,
+  Send,
+  Factory,
+  Barcode,
+  Contact,
+  TicketPercent,
+  Tags,
+  FileText,
+  Wrench,
+  Receipt,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -39,7 +52,7 @@ import { FeatureTabs } from "./feature-tabs";
  * motion controller (BoardLive) and the board readout.
  */
 
-const FEATURE_ICONS = [ClipboardList, Printer, Undo2, Warehouse, ShoppingBasket, Link2, RefreshCw, ScanBarcode, ChartColumn, Users, FileSpreadsheet, Plug, Bot, Clock, BadgeCheck];
+const FEATURE_ICONS = [ClipboardList, Printer, Undo2, Warehouse, ShoppingBasket, Link2, RefreshCw, ScanBarcode, ChartColumn, Users, FileSpreadsheet, Plug, Bot, Clock, BadgeCheck, Package, CalendarClock, Ship, Gauge, Send, Factory, Barcode, Contact, TicketPercent, Tags, FileText, Wrench, Receipt];
 const ART = [ParcelsArt, BarcodeArt, ShelvesArt, ChartArt];
 const SHOTS = ["/landing/dashboard.webp", "/landing/stok.webp", "/landing/laba.webp"];
 const PRODUCT_IDS = ["produk-dashboard", "produk-stok", "produk-laba"];
