@@ -21,18 +21,41 @@ data class DailyStockPoint(
 )
 
 /**
- * In-app ERP state with the same stock rules as the web app (web/lib/erp.ts):
- *  - paid (Perlu Diproses / Siap Kirim): stock is reserved
- *  - handed to courier (Dalam Pengiriman / Selesai): on-hand is deducted, reservation released
- *  - cancelled before shipping: reservation released
+ * In-app ERP state with the same stock rules as the web app (web/lib/erp.ts), see [StockRules].
  * After every change, listing stock on each store is re-synced to the sellable quantity.
+ * Order and stock operations go through [commit], so a failed check leaves the state unchanged.
  */
 class ErpStore(
     initial: ErpState = Seed.build(),
     private val automationStorage: AlertAndAgentStorage? = null,
+    private val random: Random = Random.Default,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val lock = Any()
+
     var state by mutableStateOf(initial)
         private set
+
+    /** Current time for operations, injectable for tests. */
+    fun now(): Long = clock()
+
+    /**
+     * Applies one operation atomically: [block] gets the current state and returns the next state
+     * plus a result, or throws [OpError] (returned as a failure, state unchanged).
+     */
+    internal fun <T> commit(stockChanged: Boolean = true, block: (ErpState) -> Pair<ErpState, T>): Result<T> {
+        val result = synchronized(lock) {
+            try {
+                val (next, value) = block(state)
+                state = StockRules.synced(next)
+                Result.success(value)
+            } catch (e: OpError) {
+                Result.failure(e)
+            }
+        }
+        if (result.isSuccess && stockChanged) cloudSink?.syncStockLevels(state.stock)
+        return result
+    }
 
     private var cloudSink: ErpCloudSink? = null
 
@@ -45,7 +68,7 @@ class ErpStore(
         return StockSummary(rows.sumOf { it.onHand }, rows.sumOf { it.reserved })
     }
 
-    fun pushQty(sku: String): Int = stockOf(sku).available * state.stockPushPercent / 100
+    fun pushQty(sku: String): Int = StockRules.pushQty(state, sku)
 
     fun storeOf(order: Order): Store? = state.stores.firstOrNull { it.id == order.storeId }
 
@@ -91,45 +114,53 @@ class ErpStore(
 
     // ---- Orders -------------------------------------------------------------
 
-    /** Simulates pulling new orders from the marketplaces (demo mode). Returns how many arrived. */
-    fun pullOrders(): Int {
-        val rnd = Random(System.currentTimeMillis())
-        var s = state
+    /**
+     * Simulates pulling new orders from the marketplaces (demo mode). Buyers can only order what a
+     * listing advertises, and each order is fulfilled from one warehouse that has the full quantity.
+     * Returns how many arrived.
+     */
+    fun pullOrders(): Int = commit { start ->
+        var s = start
         var created = 0
+        val now = clock()
         for (store in s.stores) {
-            repeat(1 + rnd.nextInt(2)) {
-                val pool = s.listings.filter { it.storeId == store.id && it.sku != null && available(s, it.sku!!) > 0 }
+            repeat(1 + random.nextInt(2)) {
+                val pool = s.listings.filter { it.storeId == store.id && it.sku != null && it.stock > 0 }
                 if (pool.isEmpty()) return@repeat
-                val l = pool.random(rnd)
-                val qty = minOf(if (rnd.nextDouble() < 0.8) 1 else 2, available(s, l.sku!!))
-                val (buyer, city) = Seed.buyer(rnd)
-                val seq = System.currentTimeMillis() / 1000 % 100_000 + created
+                val l = pool.random(random)
+                val sku = l.sku ?: return@repeat
+                val wanted = minOf(if (random.nextDouble() < 0.8) 1 else 2, l.stock)
+                val qty = (wanted downTo 1).firstOrNull { StockRules.fulfilWarehouse(s, sku, it) != null } ?: return@repeat
+                val warehouseId = StockRules.fulfilWarehouse(s, sku, qty) ?: return@repeat
+                val (buyer, city) = Seed.buyer(random)
+                val (seq, afterSeq) = StockRules.nextSeq(s)
                 val order = Order(
-                    id = "od_new_${System.nanoTime()}",
-                    externalId = Seed.orderNumber(store.channel, 900_000 + seq),
+                    // "n" prefix and the offset keep pulled orders apart from the seeded od_1.. and their numbers.
+                    id = "od_n$seq",
+                    externalId = Seed.orderNumber(store.channel, PULLED_ORDER_OFFSET + seq),
                     storeId = store.id,
-                    createdAt = System.currentTimeMillis(),
+                    createdAt = now,
                     buyer = buyer,
                     city = city,
-                    items = listOf(OrderItem(l.sku, l.title, qty, l.price, note = Seed.itemNote(rnd))),
-                    shippingFee = 9_000L + rnd.nextInt(4) * 3_000L,
+                    items = listOf(OrderItem(sku, l.title, qty, l.price, note = Seed.itemNote(random))),
+                    shippingFee = 9_000L + random.nextInt(4) * 3_000L,
                     status = OrderStatus.UNPAID,
-                    courier = Seed.courier(rnd, store.channel),
+                    courier = Seed.courier(random, store.channel),
                     trackingNo = null,
-                    warehouseId = bestWarehouse(s, l.sku, qty),
+                    warehouseId = warehouseId,
                     stockReserved = false,
                     stockDeducted = false,
-                    buyerPhone = Seed.buyerPhone(rnd),
-                    buyerAddress = Seed.buyerAddress(rnd, city),
+                    buyerPhone = Seed.buyerPhone(random),
+                    buyerAddress = Seed.buyerAddress(random, city),
                 )
-                s = s.copy(orders = listOf(order) + s.orders)
-                s = applyStatus(s, order.id, OrderStatus.TO_PROCESS)
+                s = afterSeq.copy(orders = listOf(order) + afterSeq.orders)
+                // Marketplace orders arrive already paid in demo mode; re-sync so the next pick sees the new listing stock.
+                s = StockRules.synced(StockRules.applyStatus(s, order.id, OrderStatus.TO_PROCESS, now))
                 created++
             }
         }
-        state = synced(s)
-        return created
-    }
+        s to created
+    }.getOrDefault(0)
 
     data class BatchTransitionResult(
         val updatedIds: Set<String>,
@@ -149,18 +180,17 @@ class ErpStore(
     /** Dalam Pengiriman → Selesai. */
     fun complete(ids: Set<String>): Int = transition(ids, OrderStatus.SHIPPED, OrderStatus.COMPLETED)
 
-    fun cancel(ids: Set<String>): Int {
-        var s = state
+    /** Cancels orders that have not been handed to the courier yet. */
+    fun cancel(ids: Set<String>): Int = commit { start ->
+        var s = start
         var n = 0
-        for (o in s.orders) {
-            if (o.id in ids && o.status in setOf(OrderStatus.UNPAID, OrderStatus.TO_PROCESS, OrderStatus.READY_TO_SHIP)) {
-                s = applyStatus(s, o.id, OrderStatus.CANCELLED); n++
+        for (o in start.orders) {
+            if (o.id in ids && o.status in CANCELLABLE) {
+                s = StockRules.applyStatus(s, o.id, OrderStatus.CANCELLED, clock()); n++
             }
         }
-        state = synced(s)
-        cloudSink?.syncStockLevels(state.stock)
-        return n
-    }
+        s to n
+    }.getOrDefault(0)
 
     fun canBatchTransition(order: Order, target: OrderStatus): Boolean = when (target) {
         OrderStatus.TO_PROCESS -> order.status == OrderStatus.UNPAID
@@ -193,23 +223,18 @@ class ErpStore(
         )
     }
 
-    private fun transition(ids: Set<String>, from: OrderStatus, to: OrderStatus): Int {
-        var s = state
+    private fun transition(ids: Set<String>, from: OrderStatus, to: OrderStatus): Int = commit { start ->
+        var s = start
         var n = 0
-        for (o in s.orders) {
+        for (o in start.orders) {
             if (o.id in ids && o.status == from) {
-                s = applyStatus(s, o.id, to)
-                if (to == OrderStatus.READY_TO_SHIP) {
-                    val tracking = o.courier.take(3).uppercase().filter { it.isLetter() } + (System.currentTimeMillis() % 1_000_000_000).toString() + n
-                    s = s.copy(orders = s.orders.map { if (it.id == o.id) it.copy(trackingNo = tracking) else it })
-                }
+                s = StockRules.applyStatus(s, o.id, to, clock())
+                if (to == OrderStatus.READY_TO_SHIP) s = StockRules.assignTracking(s, o.id)
                 n++
             }
         }
-        state = synced(s)
-        if (n > 0) cloudSink?.syncStockLevels(state.stock)
-        return n
-    }
+        s to n
+    }.getOrDefault(0)
 
     // ---- Inventory ----------------------------------------------------------
 
@@ -217,41 +242,45 @@ class ErpStore(
 
     /** Returns null on success or an error message. */
     fun adjustStock(sku: String, warehouseId: String, mode: AdjustMode, qty: Int, note: String = ""): String? {
-        if (qty < 0) return "Jumlah tidak boleh negatif"
-        val row = state.stock.firstOrNull { it.sku == sku && it.warehouseId == warehouseId }
-            ?: return "Stok tidak ditemukan"
-        val newOnHand = when (mode) {
-            AdjustMode.IN -> row.onHand + qty
-            AdjustMode.OUT -> row.onHand - qty
-            AdjustMode.SET -> qty
-        }
-        if (newOnHand < row.reserved) return "Stok fisik tidak boleh di bawah stok yang sudah dipesan (${row.reserved})"
-        val delta = newOnHand - row.onHand
-        val reason = when (mode) {
-            AdjustMode.IN -> MovementReason.ADJUST_IN
-            AdjustMode.OUT -> MovementReason.ADJUST_OUT
-            AdjustMode.SET -> MovementReason.OPNAME
-        }
-        val movement = StockMovement(
-            id = "mv_${System.nanoTime()}",
-            at = System.currentTimeMillis(),
-            sku = sku,
-            warehouseId = warehouseId,
-            delta = delta,
-            reason = reason,
-            note = note.ifBlank { reason.label },
-        )
-        val s = state.copy(
-            stock = state.stock.map { if (it === row) it.copy(onHand = newOnHand) else it },
-            movements = if (delta != 0) state.movements + movement else state.movements,
-        )
-        state = synced(s)
-        if (delta != 0) {
-            state.stock.firstOrNull { it.sku == sku && it.warehouseId == warehouseId }?.let { updatedRow ->
-                cloudSink?.syncStockLevels(listOf(updatedRow))
+        var updatedRow: StockRow? = null
+        val result = commit(stockChanged = false) { s ->
+            if (qty < 0) throw OpError("Jumlah tidak boleh negatif")
+            if (qty > MAX_QTY) throw OpError("Jumlah maksimal $MAX_QTY_LABEL")
+            if (qty == 0 && mode != AdjustMode.SET) throw OpError("Jumlah harus lebih dari 0")
+            if (s.products.none { it.sku == sku }) throw OpError("Produk tidak ditemukan")
+            if (s.warehouses.none { it.id == warehouseId }) throw OpError("Gudang tidak ditemukan")
+            // A warehouse that never stocked this SKU starts at zero.
+            val row = s.stock.firstOrNull { it.sku == sku && it.warehouseId == warehouseId } ?: StockRow(sku, warehouseId, 0, 0)
+            val newOnHand = when (mode) {
+                AdjustMode.IN -> row.onHand.toLong() + qty
+                AdjustMode.OUT -> row.onHand.toLong() - qty
+                AdjustMode.SET -> qty.toLong()
             }
+            if (newOnHand < 0) throw OpError("Stok fisik hanya ${row.onHand}")
+            if (newOnHand < row.reserved) throw OpError("Stok fisik tidak boleh di bawah stok yang sudah dipesan (${row.reserved})")
+            if (newOnHand > MAX_QTY) throw OpError("Stok fisik maksimal $MAX_QTY_LABEL")
+            val delta = (newOnHand - row.onHand).toInt()
+            val reason = when (mode) {
+                AdjustMode.IN -> MovementReason.ADJUST_IN
+                AdjustMode.OUT -> MovementReason.ADJUST_OUT
+                AdjustMode.SET -> MovementReason.OPNAME
+            }
+            val (seq, afterSeq) = StockRules.nextSeq(s)
+            val movement = StockMovement(
+                id = "mv_n$seq",
+                at = clock(),
+                sku = sku,
+                warehouseId = warehouseId,
+                delta = delta,
+                reason = reason,
+                note = note.ifBlank { reason.label },
+            )
+            val stock = StockRules.change(afterSeq.stock, sku, warehouseId) { it.copy(onHand = newOnHand.toInt()) }
+            updatedRow = stock.first { it.sku == sku && it.warehouseId == warehouseId }.takeIf { delta != 0 }
+            afterSeq.copy(stock = stock, movements = if (delta != 0) afterSeq.movements + movement else afterSeq.movements) to Unit
         }
-        return null
+        updatedRow?.let { cloudSink?.syncStockLevels(listOf(it)) }
+        return result.exceptionOrNull()?.message
     }
 
     fun setStockPushPercent(percent: Int) {
@@ -796,7 +825,7 @@ class ErpStore(
                 } else {
                     val moveNote = entry.note.trim().ifBlank { "Audit opname ($cleanNote)" }
                     StockMovement(
-                        id = "mv_${System.nanoTime()}",
+                        id = "mv_audit_${now}_${entry.sku}",
                         at = now,
                         sku = entry.sku,
                         warehouseId = warehouseId,
@@ -914,69 +943,18 @@ class ErpStore(
 
     // ---- Internals ----------------------------------------------------------
 
-    private fun available(s: ErpState, sku: String): Int =
-        s.stock.filter { it.sku == sku }.sumOf { it.onHand - it.reserved }.coerceAtLeast(0)
-
-    private fun bestWarehouse(s: ErpState, sku: String, qty: Int): String {
-        val preferredWhId = s.products.firstOrNull { it.sku == sku }?.defaultWarehouseId
-        if (preferredWhId != null) {
-            val preferredRow = s.stock.firstOrNull { it.sku == sku && it.warehouseId == preferredWhId }
-            if (preferredRow != null && preferredRow.onHand - preferredRow.reserved >= qty) {
-                return preferredWhId
-            }
-        }
-        return s.stock.filter { it.sku == sku && it.onHand - it.reserved >= qty }
-            .maxByOrNull { it.onHand - it.reserved }?.warehouseId
-            ?: preferredWhId
-            ?: s.warehouses.first().id
-    }
-
-    private fun applyStatus(s: ErpState, orderId: String, status: OrderStatus): ErpState {
-        val order = s.orders.first { it.id == orderId }
-        var stock = s.stock
-        var movements = s.movements
-        var o = order
-        fun change(sku: String, wh: String, f: (StockRow) -> StockRow) {
-            stock = stock.map { if (it.sku == sku && it.warehouseId == wh) f(it) else it }
-        }
-        val paid = status == OrderStatus.TO_PROCESS || status == OrderStatus.READY_TO_SHIP
-        val out = status == OrderStatus.SHIPPED || status == OrderStatus.COMPLETED
-        if ((paid || out) && !o.stockReserved && !o.stockDeducted) {
-            o.items.forEach { it.sku?.let { sku -> change(sku, o.warehouseId) { r -> r.copy(reserved = r.reserved + it.qty) } } }
-            o = o.copy(stockReserved = true)
-        }
-        if (out && !o.stockDeducted) {
-            val now = System.currentTimeMillis()
-            o.items.forEach { item ->
-                item.sku?.let { sku ->
-                    change(sku, o.warehouseId) { r -> r.copy(onHand = r.onHand - item.qty, reserved = maxOf(0, r.reserved - item.qty)) }
-                    movements = movements + StockMovement(
-                        id = "mv_${System.nanoTime()}",
-                        at = now,
-                        sku = sku,
-                        warehouseId = o.warehouseId,
-                        delta = -item.qty,
-                        reason = MovementReason.ORDER_SHIPPED,
-                        note = "Pesanan ${o.externalId}",
-                    )
-                }
-            }
-            o = o.copy(stockReserved = false, stockDeducted = true)
-        }
-        if (status == OrderStatus.CANCELLED && o.stockReserved) {
-            o.items.forEach { it.sku?.let { sku -> change(sku, o.warehouseId) { r -> r.copy(reserved = maxOf(0, r.reserved - it.qty)) } } }
-            o = o.copy(stockReserved = false)
-        }
-        o = o.copy(status = status)
-        return s.copy(stock = stock, orders = s.orders.map { if (it.id == orderId) o else it }, movements = movements)
-    }
+    private fun available(s: ErpState, sku: String): Int = StockRules.available(s, sku)
 
     /** Push the sellable quantity to every mapped listing (auto stock sync). */
-    private fun synced(s: ErpState): ErpState = s.copy(
-        listings = s.listings.map { l ->
-            if (l.sku == null) l else l.copy(stock = available(s, l.sku) * s.stockPushPercent / 100)
-        }
-    )
+    private fun synced(s: ErpState): ErpState = StockRules.synced(s)
+
+    companion object {
+        const val MAX_QTY = 1_000_000
+        private const val MAX_QTY_LABEL = "1.000.000"
+        private const val PULLED_ORDER_OFFSET = 900_000L
+
+        val CANCELLABLE = setOf(OrderStatus.UNPAID, OrderStatus.TO_PROCESS, OrderStatus.READY_TO_SHIP)
+    }
 
     init {
         val loaded = automationStorage?.load()
@@ -1073,9 +1051,11 @@ class ErpStore(
 
     fun applyCloudStockLevels(cloudRows: List<StockRow>) {
         val cloudMap = cloudRows.associateBy { "${it.sku}__${it.warehouseId}" }
+        // Reservations belong to the local open orders, so only on-hand comes from the cloud,
+        // and never below what those orders hold (reserved <= onHand).
         val nextStock = state.stock.map { row ->
             val override = cloudMap["${row.sku}__${row.warehouseId}"]
-            override ?: row
+            if (override == null) row else row.copy(onHand = maxOf(override.onHand, row.reserved))
         }
         state = synced(state.copy(stock = nextStock))
     }

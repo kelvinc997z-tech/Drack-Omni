@@ -268,6 +268,8 @@ data class ErpState(
     val reportTemplates: List<ReportTemplate> = emptyList(),
     val auditSchedule: StockAuditSchedule = StockAuditSchedule(),
     val auditHistory: List<StockAuditSession> = emptyList(),
+    /** Next number for generated ids, order numbers and tracking numbers (no clock-based ids). */
+    val nextSeq: Long = 1,
 )
 
 data class StockSummary(val onHand: Int, val reserved: Int) {
