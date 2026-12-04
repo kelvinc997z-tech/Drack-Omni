@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.example.ui.components.ControlShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -9,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +95,7 @@ import com.example.data.Order
 import com.example.data.OrderStatus
 import com.example.ui.components.successColor
 import com.example.ui.components.AppCard
+import com.example.ui.components.softSurface
 import com.example.ui.components.CardShape
 import com.example.ui.components.ChannelBadge
 import com.example.ui.components.CodeText
@@ -279,6 +282,7 @@ fun OrdersScreen(
                     )
                     if (visibleCap.isNotEmpty()) {
                         FilledTonalButton(
+                            shape = ControlShape,
                             onClick = {
                                 val capIds = visibleCap.map { it.id }
                                 selectedIds = if (allVisibleSelected) {
@@ -302,6 +306,7 @@ fun OrdersScreen(
                         }
                     }
                     Button(
+                        shape = ControlShape,
                         onClick = { onMessage("${store.pullOrders()} pesanan baru ditarik") },
                         modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp)
@@ -493,6 +498,7 @@ private fun BulkActionDock(
                         else -> "${primaryTarget.label} ($primaryEligibleCount)"
                     }
                     Button(
+                        shape = ControlShape,
                         onClick = { onPrimaryTransition(primaryTarget) },
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -595,6 +601,7 @@ private fun BatchStatusSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = { confirmCancelCount = null },
                                 modifier = Modifier
                                     .weight(1f)
@@ -603,6 +610,7 @@ private fun BatchStatusSheet(
                                 Text("Kembali")
                             }
                             Button(
+                                shape = ControlShape,
                                 onClick = { onSelectTransition(OrderStatus.CANCELLED) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = scheme.error,
@@ -707,6 +715,7 @@ private fun PillOutlined(
 ) {
     val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     OutlinedButton(
+        shape = ControlShape,
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = color),
@@ -720,12 +729,12 @@ private fun OrderCard(store: ErpStore, order: Order, checked: Boolean, onChecked
     val shop = store.storeOf(order)
     val warehouse = store.state.warehouses.firstOrNull { it.id == order.warehouseId }
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = CardShape,
-        color = if (checked) scheme.primaryContainer else scheme.surface,
-        border = BorderStroke(if (checked) 1.5.dp else 1.dp, if (checked) scheme.primary else scheme.outlineVariant),
-        modifier = Modifier
+    // Raised soft panel like the web order card; selected = blue outline on the primary-soft fill.
+    Box(
+        Modifier
             .fillMaxWidth()
+            .softSurface(20.dp, fill = if (checked) scheme.primaryContainer else null)
+            .then(if (checked) Modifier.border(1.5.dp, scheme.primary, CardShape) else Modifier)
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .testTag("order_card_${order.id}")
     ) {
@@ -787,8 +796,8 @@ private fun OrderAgentBannerCard(
 
     val bannerBrush = Brush.linearGradient(
         colors = listOf(
-            if (config.enabled || running != null) scheme.primaryContainer.copy(alpha = 0.85f) else scheme.surfaceVariant.copy(alpha = 0.45f),
-            scheme.surface,
+            if (config.enabled || running != null) scheme.primaryContainer else scheme.surface,
+            if (config.enabled || running != null) scheme.primaryContainer else scheme.surface,
         )
     )
 

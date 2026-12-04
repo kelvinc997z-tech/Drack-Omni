@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.ClipData
+import com.example.ui.components.ControlShape
 import android.content.ClipboardManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -164,6 +165,7 @@ fun ListingSeoSection(
 
         val isLoading = seoState is ListingSeoUiState.Loading
         Button(
+            shape = ControlShape,
             onClick = { onGenerate(selectedTarget, selectedTone, highlights) },
             enabled = !isLoading,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
@@ -350,6 +352,7 @@ private fun SeoResultView(
                 }
             }
             OutlinedButton(
+                shape = ControlShape,
                 onClick = { onCopy("Judul SEO", activeTitle) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -399,6 +402,7 @@ private fun SeoResultView(
                 modifier = Modifier.testTag("seo_generated_description_text")
             )
             OutlinedButton(
+                shape = ControlShape,
                 onClick = { onCopy("Deskripsi SEO", result.seoDescription) },
                 modifier = Modifier
                     .fillMaxWidth()

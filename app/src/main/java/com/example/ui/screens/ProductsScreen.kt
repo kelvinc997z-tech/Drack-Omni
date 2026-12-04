@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.ui.components.ControlShape
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,6 +89,8 @@ import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.SearchField
 import com.example.ui.components.isDarkTheme
+import com.example.ui.components.SoftTab
+import com.example.ui.components.SoftTabs
 import com.example.ui.components.rupiah
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -386,6 +389,7 @@ fun ProductsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = {
                                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                                     pendingExportSkus = products.map { it.sku }
@@ -405,6 +409,7 @@ fun ProductsScreen(
                             }
                             if (products.isNotEmpty()) {
                                 FilledTonalButton(
+                                    shape = ControlShape,
                                     onClick = {
                                         val shownSkus = products.map { it.sku }
                                         if (allShownSelected) {
@@ -476,6 +481,7 @@ fun ProductsScreen(
                                 )
                             }
                             Button(
+                                shape = ControlShape,
                                 onClick = { activeSubTab = 1 },
                                 contentPadding = PaddingValues(horizontal = 14.dp),
                                 modifier = Modifier
@@ -524,6 +530,7 @@ fun ProductsScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Button(
+                                shape = ControlShape,
                                 onClick = onOpenSkuMappingAgent,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -769,106 +776,16 @@ private fun ProductsSectionTabs(
     unmappedCount: Int,
     onSelectTab: (Int) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkTheme()
-    val trackColor = if (dark) scheme.surfaceVariant else androidx.compose.ui.graphics.Color(0xFFE5E5EA)
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = trackColor,
-        border = BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            ProductsSectionTabItem(
-                label = "Produk SKU ($productCount)",
-                icon = Icons.Rounded.Sell,
-                selected = activeTab == 0,
-                badge = 0,
-                onClick = { onSelectTab(0) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("products_tab_sku"),
-            )
-            ProductsSectionTabItem(
-                label = "Listing ($listingCount)",
-                icon = Icons.Rounded.Storefront,
-                selected = activeTab == 1,
-                badge = unmappedCount,
-                onClick = { onSelectTab(1) },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("products_tab_listings"),
-            )
-        }
-    }
+    SoftTabs(
+        tabs = listOf(
+            SoftTab("Produk SKU", count = productCount, testTag = "products_tab_sku"),
+            SoftTab("Listing", count = listingCount, alert = unmappedCount, alertDescription = "belum di-mapping", testTag = "products_tab_listings"),
+        ),
+        selectedIndex = activeTab,
+        onSelect = onSelectTab,
+    )
 }
 
-@Composable
-private fun ProductsSectionTabItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    badge: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkTheme()
-    val thumbColor = if (dark) androidx.compose.ui.graphics.Color(0xFF3A3A3C) else scheme.surface
-    Surface(
-        shape = RoundedCornerShape(11.dp),
-        color = if (selected) thumbColor else scheme.surface.copy(alpha = 0f),
-        shadowElevation = if (selected) 2.dp else 0.dp,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (badge > 0) {
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .background(scheme.error, CircleShape)
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                ) {
-                    Text(
-                        badge.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onError,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun BulkProductActionDock(
@@ -918,6 +835,7 @@ private fun BulkProductActionDock(
                 Text(if (allShownSelected) "Hapus" else "Semua")
             }
             Button(
+                shape = ControlShape,
                 onClick = onOpenBulkEditor,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier
@@ -986,6 +904,7 @@ private fun BulkListingMappingDock(
                 Text(if (allUnmappedSelected) "Hapus" else "Semua")
             }
             Button(
+                shape = ControlShape,
                 onClick = onOpenSkuPicker,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier

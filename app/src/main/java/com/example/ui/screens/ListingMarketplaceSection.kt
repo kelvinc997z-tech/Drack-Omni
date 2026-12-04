@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.example.ui.components.ControlShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -113,11 +114,11 @@ fun ListingMarketplaceBulkHeader(
     val scheme = MaterialTheme.colorScheme
     val isBatchRunning = batchProgress != null
     val heroBrush = Brush.linearGradient(
-        colors = listOf(scheme.primaryContainer.copy(alpha = 0.8f), scheme.surface)
+        colors = listOf(scheme.primaryContainer, scheme.primaryContainer)
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.3f)),
         modifier = Modifier
@@ -160,6 +161,7 @@ fun ListingMarketplaceBulkHeader(
                     )
                 }
                 OutlinedButton(
+                    shape = ControlShape,
                     onClick = onOpenAgentHistory,
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -243,6 +245,7 @@ fun ListingMarketplaceBulkHeader(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         OutlinedButton(
+                            shape = ControlShape,
                             onClick = onToggleSelectionMode,
                             enabled = !isBatchRunning,
                             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -261,6 +264,7 @@ fun ListingMarketplaceBulkHeader(
                             )
                         }
                         OutlinedButton(
+                            shape = ControlShape,
                             onClick = onSelectAllUnmappedToggle,
                             enabled = !isBatchRunning,
                             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -564,6 +568,7 @@ fun ListingMarketplaceCard(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = onPickManualSku,
                                 modifier = Modifier
                                     .weight(1f)
@@ -576,6 +581,7 @@ fun ListingMarketplaceCard(
                             val targetSku = suggestion.suggestedSku
                             if (targetSku != null) {
                                 Button(
+                                    shape = ControlShape,
                                     onClick = { onApplySuggestion(targetSku) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -597,6 +603,7 @@ fun ListingMarketplaceCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Button(
+                    shape = ControlShape,
                     onClick = onSuggestMapping,
                     enabled = !isProcessingNow && batchStatus != ListingProcessingStatus.QUEUED,
                     contentPadding = PaddingValues(horizontal = 12.dp),
@@ -621,6 +628,7 @@ fun ListingMarketplaceCard(
                 }
                 if (suggestion == null) {
                     OutlinedButton(
+                        shape = ControlShape,
                         onClick = onPickManualSku,
                         enabled = !isProcessingNow,
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -823,6 +831,7 @@ fun BulkListingToSingleSkuDialog(
         },
         confirmButton = {
             Button(
+                shape = ControlShape,
                 onClick = { if (chosenSku.isNotBlank()) onConfirmMap(chosenSku) },
                 enabled = chosenSku.isNotBlank(),
                 modifier = Modifier

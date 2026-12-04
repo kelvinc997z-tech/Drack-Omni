@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import com.example.ui.components.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -584,6 +585,7 @@ fun ReportTemplatesAndFiltersCard(
         ) {
             if (isModified) {
                 OutlinedButton(
+                    shape = ControlShape,
                     onClick = onResetFilters,
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -594,6 +596,7 @@ fun ReportTemplatesAndFiltersCard(
                 }
             }
             Button(
+                shape = ControlShape,
                 onClick = { showSaveDialog = true },
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 modifier = Modifier
@@ -999,6 +1002,7 @@ private fun SaveReportTemplateDialog(
         },
         confirmButton = {
             Button(
+                shape = ControlShape,
                 onClick = {
                     val trimmed = nameInput.trim()
                     if (trimmed.isEmpty()) {

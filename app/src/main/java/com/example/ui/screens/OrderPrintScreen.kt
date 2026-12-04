@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import com.example.ui.components.ControlShape
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
@@ -214,6 +215,7 @@ fun OrderPrintScreen(
                         )
                     }
                     Button(
+                        shape = ControlShape,
                         onClick = ::triggerPrint,
                         enabled = orders.isNotEmpty(),
                         modifier = Modifier

@@ -243,6 +243,7 @@ fun StockAlertSubscribeSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 if (existing != null) {
                     OutlinedButton(
+                        shape = ControlShape,
                         onClick = {
                             store.removeAlertSubscription(product.sku)
                             onSaved("Langganan alert ${product.sku} dihapus")
@@ -257,6 +258,7 @@ fun StockAlertSubscribeSheet(
                     }
                 }
                 Button(
+                    shape = ControlShape,
                     onClick = {
                         val trimmedEmail = email.trim()
                         val trimmedPhone = phone.trim()
@@ -409,6 +411,7 @@ fun StockAlertsOverviewSheet(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (dispatch.channel != AlertChannel.SMS && dispatch.email.isNotBlank()) {
                                         OutlinedButton(
+                                            shape = ControlShape,
                                             onClick = {
                                                 runCatching {
                                                     context.startActivity(StockAlertNotifier.buildEmailIntent(dispatch))
@@ -425,6 +428,7 @@ fun StockAlertsOverviewSheet(
                                     }
                                     if (dispatch.channel != AlertChannel.EMAIL && dispatch.phone.isNotBlank()) {
                                         OutlinedButton(
+                                            shape = ControlShape,
                                             onClick = {
                                                 runCatching {
                                                     context.startActivity(StockAlertNotifier.buildSmsIntent(dispatch))

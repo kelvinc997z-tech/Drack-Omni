@@ -114,10 +114,10 @@ fun SkuMappingAgentSheet(
         ) {
             // Hero Header Card
             val heroBrush = Brush.linearGradient(
-                colors = listOf(scheme.primaryContainer.copy(alpha = 0.85f), scheme.surface)
+                colors = listOf(scheme.primaryContainer, scheme.primaryContainer)
             )
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth(),
@@ -405,6 +405,7 @@ fun SkuMappingAgentSheet(
                                 if (!isApplied) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         OutlinedButton(
+                                            shape = ControlShape,
                                             onClick = { pickingForSuggestion = sug },
                                             modifier = Modifier
                                                 .weight(1f)
@@ -417,6 +418,7 @@ fun SkuMappingAgentSheet(
                                         val targetSku = sug.suggestedSku
                                         if (targetSku != null) {
                                             Button(
+                                                shape = ControlShape,
                                                 onClick = { onApplySingle(sug.listingId, targetSku) },
                                                 modifier = Modifier
                                                     .weight(1f)

@@ -386,6 +386,7 @@ fun BulkProductEditorDialog(
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
+                        shape = ControlShape,
                         onClick = {
                             if (!editCategory && !editCost && !editPrice) {
                                 validationError = "Aktifkan minimal satu bidang (Kategori, HPP, atau Harga Jual) untuk diubah."

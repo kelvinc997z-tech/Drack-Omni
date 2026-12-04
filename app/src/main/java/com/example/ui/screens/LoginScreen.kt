@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,13 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.example.ui.components.AccentTile
+import com.example.ui.components.LogoMark
+import com.example.ui.theme.Drack
+import com.example.ui.theme.OnAccent
+import com.example.ui.theme.OnAccentMuted
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.auth.attemptAutoSignIn
@@ -76,91 +84,68 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
     }
 
     val scheme = MaterialTheme.colorScheme
+    val year = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
     Box(
         Modifier
             .fillMaxSize()
             .background(scheme.background)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .background(scheme.primary, RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "D",
-                        color = scheme.onPrimary,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
+        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // Navy-to-blue brand column from the web login, as a tile on phones.
+            AccentTile(Modifier.fillMaxWidth(), contentPadding = 24.dp) {
                 Column {
-                    Text("Drack Omni", style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LogoMark(
+                            size = 52.dp,
+                            modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(13.dp)),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text("Drack Omni", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = OnAccent)
+                            Text("ERP omnichannel", style = MaterialTheme.typography.bodySmall, color = OnAccentMuted)
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
                     Text(
-                        "Omnichannel Commerce · Cloud Sync",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
+                        "Pesanan dan stok Shopee, TikTok Shop dan Tokopedia dalam satu tempat.",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = OnAccent,
                     )
+                    Spacer(Modifier.height(16.dp))
+                    listOf(
+                        "Stok dipesan saat pesanan dibayar, berkurang saat diserahkan ke kurir.",
+                        "Stok di marketplace ikut stok fisik secara otomatis.",
+                        "Data tersimpan per akun Google di Cloud Firestore.",
+                    ).forEach { line ->
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        Text(line, style = MaterialTheme.typography.bodyMedium, color = OnAccentMuted, modifier = Modifier.padding(vertical = 10.dp))
+                    }
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            Text("Masuk ke Workspace", style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Kelola pesanan, audit stok berkala, dan sinkronisasi data toko Shopee, TikTok Shop & Tokopedia secara aman di cloud.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(22.dp))
+
             AppCard(contentPadding = PaddingValues(20.dp), spacing = 14.dp) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Surface(
-                        color = scheme.primary.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.CloudDone,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                            modifier = Modifier.padding(10.dp).size(22.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Firebase Cloud Firestore",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "Data template laporan, audit opname, & stok gudang tersimpan otomatis per akun.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                Text("Masuk", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Gunakan akun Google Anda. Data demo bawaan langsung bisa dicoba.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
 
                 error?.let { errMsg ->
-                    Surface(
-                        color = scheme.errorContainer.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.5.dp, scheme.error.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Drack.colors.dangerSoft, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        Text(
-                            errMsg,
-                            color = scheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(12.dp),
-                        )
+                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = Drack.colors.danger, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(errMsg, color = Drack.colors.danger, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -186,7 +171,7 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                         )
                     },
                     enabled = !isLoading,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
@@ -199,7 +184,7 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                             strokeWidth = 2.dp,
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(if (isCheckingSilent) "Memeriksa sesi Google..." else "Menghubungkan ke Google...")
+                        Text(if (isCheckingSilent) "Memeriksa sesi Google" else "Menghubungkan ke Google")
                     } else {
                         Icon(
                             Icons.Rounded.AccountCircle,
@@ -207,35 +192,28 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Masuk dengan Google", fontWeight = FontWeight.SemiBold)
+                        Text("Masuk dengan Google")
                     }
                 }
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Data tiap akun terpisah oleh aturan keamanan Firestore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
             }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(scheme.primaryContainer.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    Icons.Rounded.VerifiedUser,
-                    contentDescription = null,
-                    tint = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "Autentikasi aman dengan Google Sign-In & isolasi data per akun menggunakan aturan keamanan Firestore.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onPrimaryContainer
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 Channel.entries.forEach { ChannelBadge(it) }
             }
+            Text(
+                "© $year PT Drack Things Indonesia",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
         }
     }
 }

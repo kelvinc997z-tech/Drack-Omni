@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import com.example.ui.components.ControlShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -196,6 +197,7 @@ fun LazyListScope.inventoryForecastContent(
                 }
             }
             Button(
+                shape = ControlShape,
                 onClick = onGenerateForecast,
                 enabled = forecastState !is InventoryForecastUiState.Loading,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),

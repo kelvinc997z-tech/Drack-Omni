@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.ui.components.ControlShape
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -106,6 +107,8 @@ import com.example.ui.components.StockAuditDetailSheet
 import com.example.ui.components.StockProductCard
 import com.example.ui.components.StockStatusFilter
 import com.example.ui.components.isDarkTheme
+import com.example.ui.components.SoftTab
+import com.example.ui.components.SoftTabs
 import com.example.ui.components.number
 import com.example.ui.components.rememberAnimatedLong
 import com.example.ui.components.rupiah
@@ -502,6 +505,7 @@ fun StockScreen(
                             }
                             if (products.isNotEmpty()) {
                                 FilledTonalButton(
+                                    shape = ControlShape,
                                     onClick = {
                                         val shownSkus = products.map { it.sku }
                                         if (allShownSelected) {
@@ -532,6 +536,7 @@ fun StockScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = { showAlertsOverview = true },
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = if (activeSubs > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
@@ -547,6 +552,7 @@ fun StockScreen(
                                 Text(if (activeSubs > 0) "Alert ($activeSubs)" else "Alert Stok")
                             }
                             OutlinedButton(
+                                shape = ControlShape,
                                 onClick = {
                                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                                     pendingAuditExportSession = null
@@ -755,102 +761,16 @@ private fun StockSectionTabs(
     auditDue: Boolean,
     onSelectTab: (Int) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkTheme()
-    val trackColor = if (dark) scheme.surfaceVariant else Color(0xFFE5E5EA)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(trackColor)
-            .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        StockSectionTabItem(
-            label = "Daftar Stok",
-            icon = Icons.Rounded.Inventory2,
-            selected = activeTab == 0,
-            showDueBadge = false,
-            onClick = { onSelectTab(0) },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("stock_tab_inventory"),
-        )
-        StockSectionTabItem(
-            label = "Audit Berkala",
-            icon = Icons.Rounded.FactCheck,
-            selected = activeTab == 1,
-            showDueBadge = auditDue,
-            onClick = { onSelectTab(1) },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("stock_tab_audit"),
-        )
-    }
-}
-
-@Composable
-private fun StockSectionTabItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    showDueBadge: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkTheme()
-    val thumbColor = if (dark) Color(0xFF3A3A3C) else scheme.surface
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) thumbColor else Color.Transparent,
-        label = "stock_tab_bg_$label",
+    SoftTabs(
+        tabs = listOf(
+            SoftTab("Daftar stok", testTag = "stock_tab_inventory"),
+            SoftTab("Audit berkala", marker = auditDue, alertDescription = "audit jatuh tempo", testTag = "stock_tab_audit"),
+        ),
+        selectedIndex = activeTab,
+        onSelect = onSelectTab,
     )
-
-    Surface(
-        color = bgColor,
-        shape = RoundedCornerShape(11.dp),
-        shadowElevation = if (selected) 2.dp else 0.dp,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (showDueBadge) {
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(warningColor(), CircleShape)
-                )
-            }
-        }
-    }
 }
+
 
 @Composable
 private fun BulkStockWarehouseDock(
@@ -900,6 +820,7 @@ private fun BulkStockWarehouseDock(
                 Text(if (allShownSelected) "Hapus" else "Semua")
             }
             Button(
+                shape = ControlShape,
                 onClick = onOpenBulkWarehouse,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier

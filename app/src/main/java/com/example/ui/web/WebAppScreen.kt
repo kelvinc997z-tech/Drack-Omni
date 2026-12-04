@@ -1,6 +1,7 @@
 package com.example.ui.web
 
 import android.annotation.SuppressLint
+import com.example.ui.components.ControlShape
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
@@ -268,6 +269,7 @@ private fun WebErrorScreen(
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
+                shape = ControlShape,
                 onClick = onBack,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -276,6 +278,7 @@ private fun WebErrorScreen(
                 Text(stringResource(R.string.action_back))
             }
             Button(
+                shape = ControlShape,
                 onClick = onRetry,
                 modifier = Modifier
                     .heightIn(min = 48.dp)

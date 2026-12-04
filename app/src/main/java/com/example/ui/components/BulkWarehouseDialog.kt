@@ -179,6 +179,7 @@ fun BulkWarehouseDialog(
         },
         confirmButton = {
             Button(
+                shape = ControlShape,
                 onClick = {
                     val targetWh = warehouses.firstOrNull { it.id == chosenWarehouseId } ?: return@Button
                     val skus = selectedProducts.map { it.sku }.toSet()

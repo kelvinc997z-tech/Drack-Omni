@@ -245,13 +245,13 @@ private fun AgentHeroHeader(
 
     val heroBrush = Brush.linearGradient(
         colors = listOf(
-            scheme.primaryContainer.copy(alpha = 0.85f),
-            scheme.surface,
+            scheme.primaryContainer,
+            scheme.primaryContainer,
         )
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, scheme.primary.copy(alpha = if (config.enabled) 0.4f else 0.18f)),
         modifier = Modifier.fillMaxWidth(),
@@ -858,6 +858,7 @@ private fun AgentLogsTab(
                 }
             }
             OutlinedButton(
+                shape = ControlShape,
                 onClick = onRunNow,
                 enabled = !isRunning,
                 modifier = Modifier
@@ -1030,6 +1031,7 @@ private fun AgentRunResultCard(
                                 StatusPill("Selesai", successColor())
                             } else if (stillActionable) {
                                 OutlinedButton(
+                                    shape = ControlShape,
                                     onClick = {
                                         if (store.applyAgentActionDirect(act)) {
                                             onMessage("${act.externalId}: ${act.decision.label} diterapkan")

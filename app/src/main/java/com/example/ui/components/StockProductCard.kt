@@ -476,6 +476,7 @@ fun StockProductCard(
                 )
             }
             OutlinedButton(
+                shape = ControlShape,
                 onClick = onAlertClick,
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(

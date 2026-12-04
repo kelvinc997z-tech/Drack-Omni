@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import com.example.ui.components.ControlShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,8 @@ import com.example.ui.components.IconBubble
 import com.example.ui.components.StatCard
 import com.example.ui.components.dateTime
 import com.example.ui.components.isDarkTheme
+import com.example.ui.components.SoftTab
+import com.example.ui.components.SoftTabs
 import com.example.ui.components.rupiah
 import com.example.ui.components.successColor
 import com.example.ui.components.warningColor
@@ -70,95 +73,14 @@ fun ReportsSubTabRow(
     activeSubTab: Int,
     onSelectTab: (Int) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkTheme()
-    val trackColor = if (dark) scheme.surfaceVariant else Color(0xFFE5E5EA)
-    val activeThumbColor = if (dark) Color(0xFF3A3A3C) else scheme.surface
-
-    val overviewSelected = activeSubTab == 0
-    val overviewBg by animateColorAsState(
-        targetValue = if (overviewSelected) activeThumbColor else Color.Transparent,
-        label = "reports_tab_0",
+    SoftTabs(
+        tabs = listOf(
+            SoftTab("Laporan", testTag = "reports_overview_tab"),
+            SoftTab("Analitik AI", testTag = "reports_ai_analytics_tab"),
+        ),
+        selectedIndex = activeSubTab,
+        onSelect = onSelectTab,
     )
-    val aiSelected = activeSubTab == 1
-    val aiBg by animateColorAsState(
-        targetValue = if (aiSelected) activeThumbColor else Color.Transparent,
-        label = "reports_tab_1",
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(trackColor)
-            .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Surface(
-            color = overviewBg,
-            shape = RoundedCornerShape(11.dp),
-            shadowElevation = if (overviewSelected) 2.dp else 0.dp,
-            modifier = Modifier.weight(1f),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .selectable(selected = overviewSelected, role = Role.Tab, onClick = { onSelectTab(0) })
-                    .padding(horizontal = 10.dp)
-                    .testTag("reports_overview_tab"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    "Laporan & Akun",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (overviewSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (overviewSelected) scheme.onSurface else scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Surface(
-            color = aiBg,
-            shape = RoundedCornerShape(11.dp),
-            shadowElevation = if (aiSelected) 2.dp else 0.dp,
-            modifier = Modifier.weight(1f),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .selectable(selected = aiSelected, role = Role.Tab, onClick = { onSelectTab(1) })
-                    .padding(horizontal = 10.dp)
-                    .testTag("reports_ai_analytics_tab"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "AI Analytics",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (aiSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (aiSelected) scheme.onSurface else scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
 }
 
 fun LazyListScope.performanceAnalyticsContent(
@@ -203,6 +125,7 @@ fun LazyListScope.performanceAnalyticsContent(
                 }
             }
             Button(
+                shape = ControlShape,
                 onClick = onAnalyze,
                 enabled = state !is PerformanceAnalyticsUiState.Loading,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),

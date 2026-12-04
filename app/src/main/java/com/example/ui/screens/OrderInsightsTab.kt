@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import com.example.ui.components.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +94,7 @@ fun LazyListScope.orderInsightsContent(
                 }
             }
             Button(
+                shape = ControlShape,
                 onClick = onAnalyze,
                 enabled = state !is OrderInsightsUiState.Loading,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
@@ -343,6 +345,7 @@ private fun PickingWaveCard(
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
+                    shape = ControlShape,
                     onClick = { onPrint(wave.orderIds, OrderPrintType.PICKING_LIST) },
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
@@ -355,6 +358,7 @@ private fun PickingWaveCard(
                     Text("Picking List")
                 }
                 OutlinedButton(
+                    shape = ControlShape,
                     onClick = { onPrint(wave.orderIds, OrderPrintType.PACKING_SLIP) },
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier

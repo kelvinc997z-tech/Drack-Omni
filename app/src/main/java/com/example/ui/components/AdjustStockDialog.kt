@@ -87,7 +87,7 @@ fun AdjustStockDialog(
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         confirmButton = {
-            Button(onClick = {
+            Button(shape = ControlShape, onClick = {
                 val qty = qtyText.toIntOrNull()
                 if (qty == null) { error = "Isi jumlah"; return@Button }
                 val err = store.adjustStock(product.sku, warehouseId, mode, qty)

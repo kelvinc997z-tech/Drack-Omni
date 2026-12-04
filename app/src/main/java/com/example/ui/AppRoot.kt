@@ -2,8 +2,25 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.SpaceDashboard
+import androidx.compose.material.icons.rounded.Warehouse
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import com.example.ui.components.CountTag
+import com.example.ui.components.LocalUserInitials
+import com.example.ui.components.cappedSp
+import com.example.ui.theme.Drack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,22 +28,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +96,6 @@ import com.example.ui.components.LocalBottomBarInset
 import com.example.ui.components.OrderAgentSheet
 import com.example.ui.components.PushNotificationsSheet
 import com.example.ui.components.SkuMappingAgentSheet
-import com.example.ui.components.isDarkTheme
 import com.example.ui.components.rememberFloatingNotificationController
 import com.example.ui.notifications.StockAlertNotifier
 import com.example.ui.screens.DashboardScreen
@@ -99,25 +107,27 @@ import com.example.ui.screens.OrdersScreen
 import com.example.ui.screens.ProductDetailScreen
 import com.example.ui.screens.ProductsScreen
 import com.example.ui.screens.StockScreen
-import com.example.ui.theme.NavBar
-import com.example.ui.theme.NavBarDarkTheme
-import com.example.ui.theme.NavIcon
-import com.example.ui.theme.White
 import com.example.ui.web.WebAppScreen
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 
+/**
+ * Hubs as on the web (web/components/sidebar.tsx NAV_HUBS): the four daily hubs in the bottom bar,
+ * and "Lainnya" for Laporan, AI, Pengaturan, the web version and Tentang.
+ */
 private enum class Tab(val label: String, val icon: ImageVector) {
-    DASHBOARD("Dashboard", Icons.Rounded.GridView),
+    DASHBOARD("Dashboard", Icons.Rounded.SpaceDashboard),
     ORDERS("Pesanan", Icons.AutoMirrored.Rounded.ReceiptLong),
-    STOCK("Stok", Icons.Rounded.Inventory2),
-    PRODUCTS("Produk", Icons.Rounded.Sell),
-    MORE("Lainnya", Icons.Rounded.MoreHoriz),
+    STOCK("Stok", Icons.Rounded.Warehouse),
+    CATALOG("Katalog", Icons.Rounded.Inventory2),
+    MORE("Lainnya", Icons.Rounded.Menu),
 }
 
-private val BarHeight = 68.dp
-private val BarBottomMargin = 14.dp
+private val BarHeight = 60.dp
+
+private fun initialsOf(name: String): String =
+    name.split(' ', '.', '_').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "DO" }
 
 @Composable
 fun AppRoot(
@@ -327,7 +337,7 @@ private fun AuthenticatedAppContent(
     }
 
     if (showWeb) {
-        WebAppScreen(baseUrl = webUrl, startPath = "/dashboard", onExit = { showWeb = false })
+        WebAppScreen(baseUrl = webUrl, startPath = "/", onExit = { showWeb = false })
         return
     }
 
@@ -368,9 +378,14 @@ private fun AuthenticatedAppContent(
     }
 
     val toProcess = s.orders.count { it.status == OrderStatus.TO_PROCESS }
+    val unmappedListings = s.listings.count { it.sku == null }
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalBottomBarInset provides if (!showingSecondary) BarHeight + BarBottomMargin else 0.dp) {
+            CompositionLocalProvider(
+                LocalBottomBarInset provides if (!showingSecondary) BarHeight + navInset else 0.dp,
+                LocalUserInitials provides initialsOf(displayName),
+            ) {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     val activePrintIds = printOrderIds
                     val detailSku = selectedProductSku
@@ -413,6 +428,8 @@ private fun AuthenticatedAppContent(
                                 onAnalyzePerformance = { analyticsViewModel.analyzePerformance(store) },
                                 pushUnreadCount = fcmState.unreadCount,
                                 onOpenPushCenter = { showPushCenterSheet = true },
+                                onOpenListings = { tab = Tab.CATALOG },
+                                onOpenStock = { tab = Tab.STOCK },
                             )
                             Tab.ORDERS -> OrdersScreen(
                                 store = store,
@@ -429,7 +446,7 @@ private fun AuthenticatedAppContent(
                                 onAnalyzeInsights = { insightsViewModel.generateInsights(store) },
                             )
                             Tab.STOCK -> StockScreen(store, userEmailHint = email, onMessage = message)
-                            Tab.PRODUCTS -> ProductsScreen(
+                            Tab.CATALOG -> ProductsScreen(
                                 store = store,
                                 onSelectProduct = { sku -> selectedProductSku = sku },
                                 onOpenSkuMappingAgent = { showSkuMappingSheet = true },
@@ -489,6 +506,8 @@ private fun AuthenticatedAppContent(
                                 onAnalyzePerformance = { analyticsViewModel.analyzePerformance(store) },
                                 onOpenProduct = { sku -> selectedProductSku = sku },
                                 onOpenPushCenter = { showPushCenterSheet = true },
+                                onOpenOrderAgent = { showOrderAgentSheet = true },
+                                onOpenSkuMapping = { showSkuMappingSheet = true },
                             )
                         }
                     }
@@ -499,9 +518,10 @@ private fun AuthenticatedAppContent(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (!showingSecondary) {
-                FloatingNavBar(
+                SoftBottomBar(
                     selected = tab,
-                    ordersBadge = toProcess,
+                    ordersCount = toProcess,
+                    catalogCount = unmappedListings,
                     onSelect = { tab = it },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
@@ -588,36 +608,52 @@ private fun AuthenticatedAppContent(
     }
 }
 
+/**
+ * Phone bottom bar like the web's MobileNav: on the soft base with a faint upward shadow; the
+ * current hub is blue and bold with a 2dp bar on its top edge. Counts sit on Pesanan (to process)
+ * and Katalog (listings not mapped) as square tags.
+ */
 @Composable
-private fun FloatingNavBar(selected: Tab, ordersBadge: Int, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val dark = isDarkTheme()
-    val barColor = if (dark) NavBarDarkTheme else NavBar
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = barColor,
-        shape = RoundedCornerShape(32.dp),
-        border = BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.85f)),
-        shadowElevation = 14.dp,
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = BarBottomMargin)
-            .widthIn(max = 500.dp)
+private fun SoftBottomBar(
+    selected: Tab,
+    ordersCount: Int,
+    catalogCount: Int,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Drack.colors
+    Column(
+        modifier
             .fillMaxWidth()
-            .height(BarHeight)
+            .drawBehind {
+                val h = 12.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, c.softShade.copy(alpha = 0.55f)), startY = -h, endY = 0f),
+                    topLeft = Offset(0f, -h),
+                    size = Size(size.width, h),
+                )
+            }
+            .background(c.base)
+            .border(width = 1.dp, color = c.softEdge, shape = RectangleShape)
+            .navigationBarsPadding()
     ) {
         Row(
             Modifier
-                .fillMaxSize()
-                .padding(horizontal = 6.dp)
+                .fillMaxWidth()
+                .height(BarHeight)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Tab.entries.forEach { t ->
+                val count = when (t) {
+                    Tab.ORDERS -> ordersCount
+                    Tab.CATALOG -> catalogCount
+                    else -> 0
+                }
                 NavItem(
                     tab = t,
                     selected = t == selected,
-                    badge = if (t == Tab.ORDERS) ordersBadge else 0,
+                    count = count,
                     onClick = { onSelect(t) },
                     modifier = Modifier.weight(1f),
                 )
@@ -630,56 +666,65 @@ private fun FloatingNavBar(selected: Tab, ordersBadge: Int, onSelect: (Tab) -> U
 private fun NavItem(
     tab: Tab,
     selected: Boolean,
-    badge: Int,
+    count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val pillColor by animateColorAsState(
-        targetValue = if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent,
-        label = "navBg",
-    )
-    val tintColor by animateColorAsState(
-        targetValue = if (selected) scheme.primary else NavIcon,
+    val c = Drack.colors
+    val tint by animateColorAsState(
+        targetValue = if (selected) scheme.primary else scheme.onSurfaceVariant,
         label = "navTint",
     )
-    val description = if (badge > 0) "${tab.label}, $badge perlu diproses" else tab.label
+    val countNote = when (tab) {
+        Tab.ORDERS -> "perlu diproses"
+        Tab.CATALOG -> "listing belum di-mapping"
+        else -> ""
+    }
+    val description = if (count > 0) "${tab.label}, $count $countNote" else tab.label
     Box(
         modifier
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(pillColor)
+            .fillMaxHeight()
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .semantics { contentDescription = description; this.selected = selected; role = Role.Tab }
-            .padding(vertical = 6.dp),
+            .semantics { contentDescription = description; this.selected = selected; role = Role.Tab },
         contentAlignment = Alignment.Center
     ) {
+        if (selected) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 12.dp)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(scheme.primary)
+            )
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Icon(tab.icon, contentDescription = null, tint = tintColor, modifier = Modifier.size(21.dp))
+            Box {
+                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                if (count > 0) {
+                    val bg = if (tab == Tab.ORDERS) c.warning else scheme.error
+                    CountTag(
+                        count,
+                        container = bg,
+                        content = scheme.onError,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = 14.dp, y = (-6).dp)
+                    )
+                }
+            }
             Text(
                 tab.label,
-                color = tintColor,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                color = tint,
+                fontSize = cappedSp(12f),
+                lineHeight = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
-            )
-        }
-        if (badge > 0) {
-            Text(
-                if (badge > 99) "99+" else badge.toString(),
-                color = White,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 6.dp)
-                    .background(scheme.error, CircleShape)
-                    .padding(horizontal = 5.dp, vertical = 0.dp)
-                    .clearAndSetSemantics { }
+                modifier = Modifier.clearAndSetSemantics { },
             )
         }
     }

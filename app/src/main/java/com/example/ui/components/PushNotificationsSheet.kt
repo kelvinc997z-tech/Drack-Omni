@@ -166,6 +166,7 @@ fun PushNotificationsSheet(
                             color = scheme.onSurfaceVariant,
                         )
                         Button(
+                            shape = ControlShape,
                             onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -318,6 +319,7 @@ fun PushNotificationsSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 FilledTonalButton(
+                    shape = ControlShape,
                     onClick = {
                         val sample = store.state.products
                             .minByOrNull { store.stockOf(it.sku).available }
@@ -348,6 +350,7 @@ fun PushNotificationsSheet(
                     Text("Tes Stok Menipis", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(
+                    shape = ControlShape,
                     onClick = {
                         val firstStore = store.state.stores.firstOrNull()
                         val sampleOrder = store.state.orders.firstOrNull()
@@ -398,6 +401,7 @@ fun PushNotificationsSheet(
                 }
                 if (fcmState.history.isNotEmpty()) {
                     OutlinedButton(
+                        shape = ControlShape,
                         onClick = { FcmPushManager.clearHistory(context) },
                         contentPadding = PaddingValues(horizontal = 10.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
