@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drack Omni logo, from web/public/logo.svg: three lines feeding a "D" on a navy-to-blue rounded square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path android:pathData="M16,0h32a16,16 0,0 1,16 16v32a16,16 0,0 1,-16 16h-32a16,16 0,0 1,-16 -16v-32a16,16 0,0 1,16 -16z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="64"
+                android:endY="64">
+                <item android:offset="0" android:color="#FF17357A" />
+                <item android:offset="1" android:color="#FF1E4FC2" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M27,15h6a17,17 0,0 1,0 34h-6z"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12,22h15M12,32h15M12,42h15"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8,22a3,3 0,1 0,6 0a3,3 0,1 0,-6 0zM8,32a3,3 0,1 0,6 0a3,3 0,1 0,-6 0zM8,42a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path
+        android:fillColor="#FF7FB0FF"
+        android:pathData="M31,32a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0z" />
+</vector>
