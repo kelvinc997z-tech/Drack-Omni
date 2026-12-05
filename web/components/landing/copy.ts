@@ -1,6 +1,7 @@
 /*
  * Landing page copy, Indonesian (/) and English (/en). One typed dictionary per language so the
- * two pages always have the same sections. Highlighted heading words are { pre, hl, post }.
+ * two pages always have the same sections. Headings are one colour; { pre, hl, post } is kept so
+ * a phrase can be emphasised again later without changing the data shape.
  */
 export type Lang = "id" | "en";
 type Title = { pre: string; hl: string; post: string };
@@ -9,114 +10,68 @@ type Item = { title: string; body: string };
 export type LandingCopy = {
   meta: { title: string; description: string; ogAlt: string };
   nav: { features: string; how: string; faq: string; signIn: string; signUp: string; skip: string; pageNav: string; footerNav: string; langLabel: string };
-  hero: { line1: string; pixel: string; lead: string; primary: string; secondary: string; haveAccount: string };
-  map: { title: string; caption: string };
-  intro: string;
-  advantages: [Item, Item, Item, Item];
-  productsLabel: string;
-  products: { eyebrow: string; title: Title; body: string; points: string[]; alt: string; cards: [Card, Card] }[];
-  shotCaption: string;
-  how: { eyebrow: string; title: Title; lead: string };
-  board: {
-    header: string;
-    inLabel: string;
-    outLabel: string;
-    rev: string;
-    inputs: [string, string, string, string];
-    inputDisplays: [string, string, string, string];
-    outputs: [string, string, string];
-    outputDisplays: [string, string, string];
-    chipRole: string;
-    chipBody: string;
-    readout: string[];
-  };
+  hero: { line1: string; pixel: string; lead: string; primary: string; secondary: string; channels: string; webAlt: string; phoneAlt: string; caption: string };
+  problems: { eyebrow: string; title: Title; before: string; after: string; items: { pain: string; fix: string }[] };
+  flow: { eyebrow: string; title: Title; lead: string; stepLabel: string; steps: { title: string; body: string; alt: string }[]; caption: string };
   features: { eyebrow: string; title: Title; lead: string; tabsLabel: string; items: Item[]; groups: { label: string; lead: string; items: number[] }[] };
-  roles: { eyebrow: string; title: Title; lead: string; items: { role: string; does: string; sees: string }[] };
-  steps: { eyebrow: string; title: Title; lead: string; stepLabel: string; items: Item[] };
-  faq: { eyebrow: string; title: Title; items: { q: string; a: string }[] };
-  cta: { title: Title; lead: string; primary: string; contact: string; haveAccount: string };
+  ai: { eyebrow: string; title: Title; lead: string; points: string[]; alt: string; caption: string };
+  mobile: { eyebrow: string; title: Title; lead: string; points: string[]; alts: [string, string]; caption: string };
+  faq: { eyebrow: string; title: Title; more: string; top: number[]; items: { q: string; a: string }[] };
+  cta: { title: Title; lead: string; primary: string; contact: string };
   footer: { tagline: string; privacy: string; terms: string };
 };
-type Card = { label: string; value: string; note: string };
 
 const id: LandingCopy = {
   meta: {
     title: "Drack Omni: satu back office untuk Shopee, TikTok Shop & Tokopedia",
     description:
-      "Pesanan, stok multi-gudang, packing, kasir, dan laporan laba dari Shopee, TikTok Shop, dan Tokopedia dalam satu back office. Stok dihitung dari gudang yang sama dan dikirim ke setiap listing.",
-    ogAlt: "Dashboard Drack Omni dalam mode demo",
+      "Pesanan Shopee, TikTok Shop, dan Tokopedia dalam satu antrean, stok dari satu gudang yang dikirim ke semua listing, dan laba per toko. Di web dan Android.",
+    ogAlt: "Dashboard Drack Omni dengan data demo",
   },
-  nav: { features: "Fitur", how: "Cara kerja", faq: "FAQ", signIn: "Masuk", signUp: "Daftar", skip: "Lewati ke konten", pageNav: "Navigasi halaman", footerNav: "Tautan footer", langLabel: "Bahasa" },
+  nav: { features: "Fitur", how: "Alur kerja", faq: "FAQ", signIn: "Masuk", signUp: "Daftar", skip: "Lewati ke konten", pageNav: "Navigasi halaman", footerNav: "Tautan footer", langLabel: "Bahasa" },
   hero: {
     line1: "Tiga marketplace,",
     pixel: "satu back office.",
-    lead: "Drack Omni menarik pesanan Shopee, TikTok Shop, dan Tokopedia ke satu antrean, menghitung stok dari gudang yang sama, lalu mengirim angka terbaru ke setiap listing. Packing, kasir, dan laporan laba ada di tempat yang sama.",
+    lead: "Pesanan dari semua toko masuk ke satu antrean. Stok dihitung dari gudang Anda dan dikirim ke setiap listing. Laba dihitung per toko, bukan ditebak.",
     primary: "Daftar sekarang",
-    haveAccount: "Sudah punya akun? Masuk",
-    secondary: "Lihat semua fitur",
+    secondary: "Masuk",
+    channels: "Shopee lewat Open Platform · TikTok Shop dan Tokopedia lewat API resmi TikTok Shop",
+    webAlt: "Dashboard Drack Omni di web dengan data demo: omzet harian 30 hari dan antrian kerja.",
+    phoneAlt: "Dashboard aplikasi Android Drack Omni dengan data demo: omzet 30 hari dan antrian kerja.",
+    caption: "Web dan aplikasi Android, data demo.",
   },
-  map: { title: "Untuk seller di seluruh Indonesia", caption: "Pesanan dari kota mana pun, diproses dari gudang Anda" },
-  intro: "ERP omnichannel untuk seller marketplace: pesanan, stok, gudang, dan laba di satu tempat.",
-  advantages: [
-    { title: "Pesanan", body: "Semua toko dalam satu antrean, diproses sekaligus." },
-    { title: "Stok", body: "Satu angka stok untuk setiap listing di setiap toko." },
-    { title: "Gudang", body: "Rak, picking, scan packing, dan opname yang tercatat." },
-    { title: "Laba", body: "Laba per toko dan per produk setelah semua biaya." },
-  ],
-  productsLabel: "Tampilan aplikasi",
-  products: [
-    {
-      eyebrow: "Dashboard",
-      title: { pre: "Pekerjaan hari ini, ", hl: "dalam satu layar", post: "." },
-      body: "Omzet harian, pesanan yang perlu diproses, listing yang belum dipetakan, dan stok yang menipis. Angka berasal dari pesanan di Drack Omni, bukan input manual.",
-      points: ["Antrian kerja dengan jumlah per status", "Omzet, laba kotor, dan pesanan 30 hari", "Produk terlaris dan stok menipis"],
-      alt: "Dashboard Drack Omni dalam mode demo: grafik omzet harian 30 hari, antrian kerja, dan angka omzet, laba kotor dan pesanan.",
-      cards: [
-        { label: "Perlu diproses", value: "6", note: "Pesanan, data demo" },
-        { label: "Omzet 30 hari", value: "Rp 55.020.000", note: "Data demo" },
-      ],
-    },
-    {
-      eyebrow: "Stok & gudang",
-      title: { pre: "Stok yang ", hl: "tetap benar", post: " di setiap listing." },
-      body: "Tersedia = fisik dikurangi dipesan, dijumlah dari semua gudang. Setiap pesanan dibayar, dikirim, atau dibatalkan, angka barunya dikirim ke semua listing yang terhubung.",
-      points: ["Stok per gudang dan lokasi rak", "Buffer persen untuk pesanan yang masuk bersamaan", "Transfer, penyesuaian, dan opname masuk log mutasi"],
-      alt: "Halaman Stok & Gudang dalam mode demo: total unit, nilai persediaan, dan tabel stok per SKU per gudang.",
-      cards: [
-        { label: "Total unit", value: "1.081", note: "Di semua gudang, data demo" },
-        { label: "Nilai persediaan", value: "Rp 58.540.000", note: "HPP, data demo" },
-      ],
-    },
-    {
-      eyebrow: "Keuangan",
-      title: { pre: "Laba per toko, ", hl: "bukan cuma omzet", post: "." },
-      body: "Laba rugi memotong HPP, biaya marketplace, selisih pencairan, refund retur, dan pengeluaran. Owner melihat toko mana yang benar-benar menghasilkan.",
-      points: ["Laba rugi per toko dan per bulan", "Pencairan dicocokkan dengan perhitungan per pesanan", "Export CSV untuk Excel atau Google Sheets"],
-      alt: "Halaman Laba rugi dalam mode demo: omzet, laba kotor, pengeluaran dan laba bersih, grafik per bulan, dan tabel per toko.",
-      cards: [
-        { label: "Laba bersih", value: "Rp 3.660.604", note: "Periode demo" },
-        { label: "Margin", value: "6,7%", note: "Data demo" },
-      ],
-    },
-  ],
-  shotCaption: "Tangkapan layar dalam mode demo, angka dari data contoh.",
-  how: {
-    eyebrow: "Cara kerja",
-    title: { pre: "Satu papan, ", hl: "semua kanal", post: "." },
-    lead: "Pesanan masuk dari setiap kanal, diproses di satu tempat, lalu keluar sebagai stok yang benar, label pengiriman, dan laporan laba.",
+  problems: {
+    eyebrow: "Kenapa pindah",
+    title: { pre: "Yang biasanya dikerjakan manual, ", hl: "dikerjakan sistem", post: "." },
+    before: "Tanpa Drack Omni",
+    after: "Dengan Drack Omni",
+    items: [
+      {
+        pain: "Tiga seller center terbuka sekaligus, pesanan disalin ke spreadsheet satu per satu.",
+        fix: "Satu antrean untuk semua toko. Atur pengiriman, cetak label, dan picking list untuk banyak pesanan sekaligus.",
+      },
+      {
+        pain: "Stok diubah manual di setiap toko. Unit terakhir terjual dua kali dan pesanan terpaksa dibatalkan.",
+        fix: "Stok dihitung dari gudang dan dikirim otomatis ke setiap listing tiap kali pesanan dibayar, dikirim, atau dibatalkan.",
+      },
+      {
+        pain: "Omzet kelihatan, labanya ditebak. Biaya admin, ongkir, dan HPP tercecer di banyak file.",
+        fix: "Laba per toko dan per produk setelah HPP, biaya marketplace, refund, dan pengeluaran.",
+      },
+    ],
   },
-  board: {
-    header: "DRACK OMNI · DO-1 · BACK OFFICE BOARD",
-    inLabel: "IN · KANAL PENJUALAN",
-    outLabel: "OUT · OPERASI",
-    rev: "REV 2026.11 · ID",
-    inputs: ["Shopee", "TikTok Shop", "Tokopedia", "Manual & kasir"],
-    inputDisplays: ["OPEN PLATFORM", "PARTNER API", "VIA TIKTOK SHOP", "WA · IG · POS"],
-    outputs: ["Gudang & stok", "Label & resi", "Laporan laba"],
-    outputDisplays: ["STOK TERSEDIA", "SIAP KIRIM", "LABA PER TOKO"],
-    chipRole: "Back office omnichannel",
-    chipBody: "Satu sumber angka untuk pesanan dan stok. Yang masuk dari setiap kanal diproses di sini, lalu keluar sebagai stok yang benar, label, dan laporan.",
-    readout: ["PESANAN MASUK", "STOK DISINKRONKAN", "LABEL DICETAK", "DISERAHKAN KE KURIR", "LABA DIHITUNG"],
+  flow: {
+    eyebrow: "Alur kerja",
+    title: { pre: "Satu alur dari pesanan ", hl: "sampai laba", post: "." },
+    lead: "Empat langkah yang dikerjakan setiap hari, di aplikasi yang sama.",
+    stepLabel: "Langkah",
+    steps: [
+      { title: "Pesanan masuk ke satu antrean", body: "Tab status dengan jumlah, filter toko, dan aksi massal untuk pesanan dari semua kanal.", alt: "Halaman Pesanan dengan tab status dan daftar pesanan Shopee, TikTok Shop, dan manual, data demo." },
+      { title: "Label, picking, dan scan packing", body: "Cetak label dan picking list per rak, lalu scan setiap barang sebelum paket ditutup.", alt: "Halaman Scan packing dengan kolom scan dan antrean packing, data demo." },
+      { title: "Stok tersinkron ke setiap listing", body: "Fisik dikurangi dipesan, per gudang. Angka barunya dikirim ke semua listing yang terhubung.", alt: "Halaman Stok & Gudang dengan total unit, nilai persediaan, dan stok per SKU, data demo." },
+      { title: "Laba per toko terlihat jelas", body: "Laba rugi per toko dan per bulan, pencairan dicocokkan dengan perhitungan per pesanan.", alt: "Halaman Laba rugi dengan omzet, laba kotor, laba bersih, dan tabel per toko, data demo." },
+    ],
+    caption: "Tangkapan layar aplikasi web dengan data demo.",
   },
   features: {
     eyebrow: "Fitur",
@@ -162,32 +117,35 @@ const id: LandingCopy = {
       { label: "Tim & AI", lead: "Siapa mengerjakan apa, dan bantuan AI yang menunggu persetujuan Anda.", items: [12, 13, 9] },
     ],
   },
-  roles: {
-    eyebrow: "Untuk siapa",
-    title: { pre: "Satu aplikasi, ", hl: "empat pekerjaan", post: "." },
-    lead: "Setiap anggota tim membuka aplikasi yang sama, dengan menu sesuai perannya.",
-    items: [
-      { role: "Owner", does: "Melihat laba per toko, mencocokkan pencairan, menyetujui PO, menjalankan gaji tim.", sees: "Semua menu" },
-      { role: "Admin", does: "Memproses pesanan, menghubungkan toko, mengatur katalog dan stok.", sees: "Semua kecuali kelola pengguna" },
-      { role: "Gudang", does: "Picking, scan packing, opname, menerima retur dan barang masuk, absen di kiosk.", sees: "Pesanan, stok, packing, retur" },
-      { role: "CS", does: "Menjawab pembeli dengan status pesanan, mencatat retur, melayani kasir.", sees: "Pesanan, retur, stok, kasir" },
+  ai: {
+    eyebrow: "AI Agent",
+    title: { pre: "AI mengusulkan, ", hl: "Anda yang memutuskan", post: "." },
+    lead: "AI membaca antrean pesanan dan stok di gudang, lalu menyusun usulan langkah untuk setiap pesanan beserta alasannya.",
+    points: [
+      "Usulan per pesanan: konfirmasi bayar, atur pengiriman, serahkan ke kurir, atau tahan dulu.",
+      "Anda mencentang mana yang dijalankan. Tidak ada yang berubah tanpa persetujuan.",
+      "AI tidak bisa membatalkan pesanan atau mengubah harga. Nama, telepon, dan alamat pembeli tidak dikirim ke AI.",
     ],
+    alt: "Halaman Agent pesanan, langkah Tinjau usulan: daftar usulan atur pengiriman per pesanan dengan alasan, tiga dicentang dan tombol Jalankan 3 pesanan.",
+    caption: "Contoh usulan dengan data demo.",
   },
-  steps: {
-    eyebrow: "Cara mulai",
-    title: { pre: "Dari toko terhubung ", hl: "sampai paket dikirim", post: "." },
-    lead: "Tiga langkah pertama cukup sekali. Setelah itu yang tersisa adalah pekerjaan harian.",
-    stepLabel: "Langkah",
-    items: [
-      { title: "Sambungkan toko", body: "Masuk ke seller center lewat halaman otorisasi resmi marketplace dan izinkan akses pesanan dan stok." },
-      { title: "Petakan listing ke SKU", body: "Hubungkan setiap listing ke satu SKU. Listing yang belum dipetakan ditandai dan tidak ikut sinkron." },
-      { title: "Atur stok dan buffer", body: "Isi stok awal per gudang dan rak, lalu tentukan persen stok yang dikirim ke marketplace." },
-      { title: "Proses pesanan harian", body: "Tarik pesanan, atur pengiriman, cetak label dan picking list. Yang tersisa setiap hari hanya langkah ini." },
+  mobile: {
+    eyebrow: "Web dan Android",
+    title: { pre: "Bisa dari ", hl: "HP", post: "." },
+    lead: "Aplikasi Android memakai data yang sama dengan web. Cek antrian, proses pesanan, dan lihat stok dari gudang atau di jalan.",
+    points: [
+      "Dashboard, Pesanan, Stok, Katalog, dan menu Lainnya, sama seperti di web.",
+      "Ubah status pesanan, cetak label dan picking list langsung dari HP.",
+      "Notifikasi saat ada pesanan baru masuk atau stok menipis.",
     ],
+    alts: ["Aplikasi Android Drack Omni: Dashboard dengan omzet 30 hari dan antrian kerja, data demo.", "Aplikasi Android Drack Omni: daftar Pesanan berstatus Perlu Diproses, data demo."],
+    caption: "Tampilan aplikasi Android dengan data demo.",
   },
   faq: {
     eyebrow: "FAQ",
-    title: { pre: "Sebelum ", hl: "mulai", post: "" },
+    title: { pre: "Pertanyaan yang ", hl: "sering muncul", post: "" },
+    more: "Lihat semua pertanyaan",
+    top: [0, 1, 2, 6, 8, 9],
     items: [
       {
         q: "Marketplace apa saja yang didukung?",
@@ -215,9 +173,8 @@ const id: LandingCopy = {
   },
   cta: {
     title: { pre: "Antrean pesanan hari ini ", hl: "sudah menunggu", post: "." },
-    lead: "Daftar dengan email dalam beberapa menit, atau masuk kalau sudah punya akun.",
+    lead: "Daftar dengan email, dashboard bisnis Anda siap dalam beberapa menit.",
     primary: "Daftar sekarang",
-    haveAccount: "Sudah punya akun? Masuk",
     contact: "Hubungi kami",
   },
   footer: { tagline: "ERP omnichannel untuk seller Shopee, TikTok Shop, dan Tokopedia.", privacy: "Kebijakan Privasi", terms: "Syarat Layanan" },
@@ -227,80 +184,53 @@ const en: LandingCopy = {
   meta: {
     title: "Drack Omni: one back office for Shopee, TikTok Shop & Tokopedia",
     description:
-      "Orders, multi-warehouse stock, packing, point of sale and profit reports for Shopee, TikTok Shop and Tokopedia sellers in one back office. Stock is counted from the same warehouses and pushed to every listing.",
-    ogAlt: "Drack Omni dashboard in demo mode",
+      "Shopee, TikTok Shop and Tokopedia orders in one queue, stock from one warehouse pushed to every listing, and profit per store. On the web and Android.",
+    ogAlt: "Drack Omni dashboard with demo data",
   },
-  nav: { features: "Features", how: "How it works", faq: "FAQ", signIn: "Sign in", signUp: "Sign up", skip: "Skip to content", pageNav: "Page navigation", footerNav: "Footer links", langLabel: "Language" },
+  nav: { features: "Features", how: "Workflow", faq: "FAQ", signIn: "Sign in", signUp: "Sign up", skip: "Skip to content", pageNav: "Page navigation", footerNav: "Footer links", langLabel: "Language" },
   hero: {
     line1: "Three marketplaces,",
     pixel: "one back office.",
-    lead: "Drack Omni pulls Shopee, TikTok Shop and Tokopedia orders into one queue, counts stock from the same warehouses, and pushes the latest number to every listing. Packing, point of sale and profit reports live in the same place.",
+    lead: "Orders from every store land in one queue. Stock is counted from your warehouse and pushed to every listing. Profit is calculated per store, not guessed.",
     primary: "Create an account",
-    haveAccount: "Already have an account? Sign in",
-    secondary: "See all features",
+    secondary: "Sign in",
+    channels: "Shopee via its Open Platform · TikTok Shop and Tokopedia via the official TikTok Shop API",
+    webAlt: "Drack Omni web dashboard with demo data: 30-day daily revenue and the work queue.",
+    phoneAlt: "Drack Omni Android app dashboard with demo data: 30-day revenue and the work queue.",
+    caption: "Web and Android app, demo data.",
   },
-  map: { title: "Built for sellers across Indonesia", caption: "Orders from any city, shipped from your own warehouse" },
-  intro: "An omnichannel back office for marketplace sellers: orders, stock, warehouse and profit in one place.",
-  advantages: [
-    { title: "Orders", body: "Every store in one queue, processed in bulk." },
-    { title: "Stock", body: "One stock number for every listing in every store." },
-    { title: "Warehouse", body: "Bins, picking, scan packing and stock counts, all logged." },
-    { title: "Profit", body: "Profit per store and per product, after every cost." },
-  ],
-  productsLabel: "The app",
-  products: [
-    {
-      eyebrow: "Dashboard",
-      title: { pre: "Today's work, ", hl: "on one screen", post: "." },
-      body: "Daily revenue, orders waiting to be processed, unmapped listings and low stock. The numbers come from orders in Drack Omni, not from manual entry.",
-      points: ["Work queue with counts per status", "Revenue, gross profit and orders over 30 days", "Best sellers and low stock"],
-      alt: "Drack Omni dashboard in demo mode: 30-day daily revenue chart, work queue, and revenue, gross profit and order figures.",
-      cards: [
-        { label: "To process", value: "6", note: "Orders, demo data" },
-        { label: "Revenue, 30 days", value: "Rp 55.020.000", note: "Demo data" },
-      ],
-    },
-    {
-      eyebrow: "Stock & warehouse",
-      title: { pre: "Stock that ", hl: "stays right", post: " on every listing." },
-      body: "Available = on hand minus reserved, summed across warehouses. Whenever an order is paid, shipped or cancelled, the new number goes to every linked listing.",
-      points: ["Stock per warehouse and bin location", "A percentage buffer for orders that arrive at the same time", "Transfers, adjustments and counts go into the movement log"],
-      alt: "Stock & Warehouse page in demo mode: total units, inventory value, and stock per SKU per warehouse.",
-      cards: [
-        { label: "Total units", value: "1.081", note: "All warehouses, demo data" },
-        { label: "Inventory value", value: "Rp 58.540.000", note: "At cost, demo data" },
-      ],
-    },
-    {
-      eyebrow: "Finance",
-      title: { pre: "Profit per store, ", hl: "not just revenue", post: "." },
-      body: "The profit and loss statement takes off cost of goods, marketplace fees, payout differences, refunds and expenses. Owners see which store actually makes money.",
-      points: ["Profit and loss per store and per month", "Payouts matched against each order's expected amount", "CSV export for Excel or Google Sheets"],
-      alt: "Profit and loss page in demo mode: revenue, gross profit, expenses and net profit, a monthly chart, and a table per store.",
-      cards: [
-        { label: "Net profit", value: "Rp 3.660.604", note: "Demo period" },
-        { label: "Margin", value: "6,7%", note: "Demo data" },
-      ],
-    },
-  ],
-  shotCaption: "Screenshot in demo mode, figures from sample data.",
-  how: {
-    eyebrow: "How it works",
-    title: { pre: "One board, ", hl: "every channel", post: "." },
-    lead: "Orders come in from every channel, get processed in one place, and leave as correct stock, shipping labels and profit reports.",
+  problems: {
+    eyebrow: "Why switch",
+    title: { pre: "The manual work, ", hl: "done by the system", post: "." },
+    before: "Without Drack Omni",
+    after: "With Drack Omni",
+    items: [
+      {
+        pain: "Three seller centers open at once, orders copied into a spreadsheet one by one.",
+        fix: "One queue for every store. Arrange shipping, print labels and pick lists for many orders at once.",
+      },
+      {
+        pain: "Stock edited by hand in each store. The last unit sells twice and an order gets cancelled.",
+        fix: "Stock is counted from the warehouse and pushed to every listing whenever an order is paid, shipped or cancelled.",
+      },
+      {
+        pain: "Revenue is visible, profit is a guess. Fees, shipping and cost of goods sit in different files.",
+        fix: "Profit per store and per product after cost of goods, marketplace fees, refunds and expenses.",
+      },
+    ],
   },
-  board: {
-    header: "DRACK OMNI · DO-1 · BACK OFFICE BOARD",
-    inLabel: "IN · SALES CHANNELS",
-    outLabel: "OUT · OPERATIONS",
-    rev: "REV 2026.11 · EN",
-    inputs: ["Shopee", "TikTok Shop", "Tokopedia", "Manual & POS"],
-    inputDisplays: ["OPEN PLATFORM", "PARTNER API", "VIA TIKTOK SHOP", "WA · IG · POS"],
-    outputs: ["Warehouse & stock", "Labels & tracking", "Profit reports"],
-    outputDisplays: ["STOCK AVAILABLE", "READY TO SHIP", "PROFIT BY STORE"],
-    chipRole: "Omnichannel back office",
-    chipBody: "One source of truth for orders and stock. Everything that comes in from a channel is processed here and goes out as correct stock, labels and reports.",
-    readout: ["ORDER RECEIVED", "STOCK SYNCED", "LABEL PRINTED", "HANDED TO COURIER", "PROFIT CALCULATED"],
+  flow: {
+    eyebrow: "Workflow",
+    title: { pre: "One flow from order ", hl: "to profit", post: "." },
+    lead: "The four steps your team does every day, in one app.",
+    stepLabel: "Step",
+    steps: [
+      { title: "Orders land in one queue", body: "Status tabs with counts, store filters and bulk actions for orders from every channel.", alt: "Orders page with status tabs and Shopee, TikTok Shop and manual orders, demo data." },
+      { title: "Labels, picking and scan packing", body: "Print labels and pick lists by bin, then scan every item before the parcel is sealed.", alt: "Scan packing page with the scan field and packing queue, demo data." },
+      { title: "Stock synced to every listing", body: "On hand minus reserved, per warehouse. The new number goes to every linked listing.", alt: "Stock & Warehouse page with total units, inventory value and stock per SKU, demo data." },
+      { title: "Profit per store, in plain view", body: "Profit and loss per store and per month, with payouts matched against each order.", alt: "Profit and loss page with revenue, gross profit, net profit and a table per store, demo data." },
+    ],
+    caption: "Screenshots of the web app with demo data.",
   },
   features: {
     eyebrow: "Features",
@@ -346,32 +276,35 @@ const en: LandingCopy = {
       { label: "Team & AI", lead: "Who does what, and AI help that waits for your approval.", items: [12, 13, 9] },
     ],
   },
-  roles: {
-    eyebrow: "Who it's for",
-    title: { pre: "One app, ", hl: "four jobs", post: "." },
-    lead: "Everyone on the team opens the same app and sees the menus their role needs.",
-    items: [
-      { role: "Owner", does: "Checks profit per store, reconciles payouts, approves POs, runs team pay.", sees: "Every menu" },
-      { role: "Admin", does: "Processes orders, connects stores, manages the catalog and stock.", sees: "All except user management" },
-      { role: "Warehouse", does: "Picking, scan packing, stock counts, receiving returns and deliveries, clocking in at the kiosk.", sees: "Orders, stock, packing, returns" },
-      { role: "CS", does: "Answers buyers with order status, logs returns, runs the till.", sees: "Orders, returns, stock, POS" },
+  ai: {
+    eyebrow: "AI Agent",
+    title: { pre: "The AI suggests, ", hl: "you decide", post: "." },
+    lead: "The AI reads the order queue and warehouse stock, then drafts a step for each order with its reason.",
+    points: [
+      "A suggestion per order: confirm payment, arrange shipping, hand to courier, or hold.",
+      "You tick the ones to run. Nothing changes without your approval.",
+      "It cannot cancel orders or change prices. Buyer names, phone numbers and addresses are never sent to it.",
     ],
+    alt: "Order Agent page, Review step: suggested shipping steps per order with reasons, three ticked and a Run 3 orders button.",
+    caption: "Example suggestions with demo data.",
   },
-  steps: {
-    eyebrow: "Getting started",
-    title: { pre: "From connected store ", hl: "to shipped parcel", post: "." },
-    lead: "The first three steps happen once. After that, only the daily work is left.",
-    stepLabel: "Step",
-    items: [
-      { title: "Connect your stores", body: "Sign in to the seller center on the marketplace's official authorization page and allow access to orders and stock." },
-      { title: "Map listings to SKUs", body: "Link each listing to one SKU. Unmapped listings are flagged and left out of the sync." },
-      { title: "Set stock and buffer", body: "Enter opening stock per warehouse and bin, then choose what share of available stock goes to the marketplaces." },
-      { title: "Process orders daily", body: "Pull orders, arrange shipping, print labels and pick lists. This is the only step left each day." },
+  mobile: {
+    eyebrow: "Web and Android",
+    title: { pre: "Run it from ", hl: "your phone", post: "." },
+    lead: "The Android app uses the same data as the web app. Check the queue, process orders and look up stock from the warehouse floor or on the road.",
+    points: [
+      "Dashboard, Orders, Stock, Catalog and More, the same as on the web.",
+      "Change order status, print labels and pick lists straight from your phone.",
+      "Notifications for new orders and low stock.",
     ],
+    alts: ["Drack Omni Android app: Dashboard with 30-day revenue and the work queue, demo data.", "Drack Omni Android app: Orders list filtered to To Process, demo data."],
+    caption: "Android app views with demo data.",
   },
   faq: {
     eyebrow: "FAQ",
-    title: { pre: "Before you ", hl: "start", post: "" },
+    title: { pre: "Common ", hl: "questions", post: "" },
+    more: "See all questions",
+    top: [0, 1, 2, 6, 8, 9],
     items: [
       {
         q: "Which marketplaces are supported?",
@@ -399,9 +332,8 @@ const en: LandingCopy = {
   },
   cta: {
     title: { pre: "Today's order queue ", hl: "is waiting", post: "." },
-    lead: "Sign up with your email in a few minutes, or sign in if you already have an account.",
+    lead: "Sign up with your email; your business dashboard is ready in a few minutes.",
     primary: "Create an account",
-    haveAccount: "Already have an account? Sign in",
     contact: "Contact us",
   },
   footer: { tagline: "Omnichannel back office for Shopee, TikTok Shop and Tokopedia sellers.", privacy: "Privacy Policy", terms: "Terms of Service" },
