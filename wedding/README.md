@@ -9,3 +9,11 @@ Buat tamu lalu salin tautan khusus. Siapa pun yang menerima tautan itu bisa mere
 Periksa tanggal ramah tamah, informasi rekening, alamat, QR dan tautan sebelum membagikan. Ubah tanggal tertulis pada setiap bagian secara terpisah dari hitung mundur. Periksa pratinjau untuk teks panjang pada desain berukuran tetap.
 
 Uji regresi lokal saat Wrangler berjalan di port 8787 dengan WEDDING_KEY_FILE=/path/ke/berkas-kunci node test-local.mjs. Pengujian membuat dan mencabut tautan uji untuk tiap pilihan acara. Pratinjau admin tidak mengirim RSVP, ucapan, atau foto.
+
+## Paper Atelier
+
+Di /admin#theme pilih Paper Atelier lalu Simpan tema. Tema Premiere tetap aktif hingga pilihan disimpan. Enam palet dan mode tanpa foto dapat diuji di pratinjau tanpa mengubah undangan tamu. Nama, acara, kisah, foto, ucapan dan hadiah menggunakan Editor undangan yang sudah ada. Lihat undangan dari dashboard untuk membuka tema yang tersimpan.
+
+Tanggal kalender akad menggunakan hitung mundur. Atur waktu ramah tamah terpisah di Tema & fitur. Waktu mengikuti WIB dan kalender diunduh sebagai .ics. Batas orang per RSVP berlaku pada Paper Atelier. Angka pada daftar menunjukkan jumlah orang yang tercatat di tiap tautan. Audio opsional menerima MP3 milik pengguna hingga 8 MB dan baru diputar setelah sampul dibuka.
+
+Ilustrasi kebun dibuat dari SVG. Font Great Vibes disertakan dengan lisensi OFL di public/assets/vibes-license.txt.

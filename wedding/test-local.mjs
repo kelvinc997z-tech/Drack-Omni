@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-const base='http://localhost:8787/api/'
+const base='http://localhost:'+(Number(process.env.TEST_PORT)||8787)+'/api/'
 const headers={'X-Hari':'1','Content-Type':'application/json'}
 const post=(path,d,h=headers)=>fetch(base+path,{headers:h,body:JSON.stringify(d),method:'POST'})
 const login=await post('auth',{password:readFileSync(process.env.WEDDING_KEY_FILE,'utf8').trim()})
@@ -11,7 +11,13 @@ for (const scope of ['akad','ramah','all']){
  assert.equal(guest.scope,scope)
  assert.equal(!!config.values[40],scope!=='ramah')
  assert.equal(!!config.values[45],scope!=='akad')
- assert.equal((await post('respond?i='+id,{rsvp:'yes'})).status,200)
+ const limit=config.theme?.limit||2
+ assert.equal((await post('respond?i='+id,{rsvp:'yes',count:limit+1})).status,400)
+ assert.equal((await post('respond?i='+id,{rsvp:'yes',count:limit})).status,200)
+ const updated=await (await fetch(base+'invite?i='+id)).json()
+ assert.equal(updated.guest.count,limit)
+ assert.equal((await post('respond?i='+id,{rsvp:'no'})).status,200)
+ assert.equal((await (await fetch(base+'invite?i='+id)).json()).guest.count,0)
  assert.equal((await post('items/guests',{id,remove:true},admin)).status,200)
  assert.equal((await post('respond?i='+id,{rsvp:'yes'})).status,403)
  console.log(scope,'ok')

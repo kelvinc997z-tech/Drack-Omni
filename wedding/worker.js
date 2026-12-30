@@ -1,3 +1,4 @@
+import {paperPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
 import {DurableObject} from 'cloudflare:workers';import html from './index.html';import fields from './fields.json';import hash from './admin-hash.js';
 
@@ -59,19 +60,26 @@ class Wedding extends DurableObject{
   let guest=this.get('guests',id)
   if(p==='/'){
    const landing='<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
-   return new Response(guest||admin?html:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'DENY'}})
+   const layout=admin&&u.searchParams.has('theme')?u.searchParams.get('theme'):this.get('config','config').theme?.layout
+   const view=layout==='paper'?paperPage:html
+   return new Response(guest||admin?view:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'SAMEORIGIN'}})
   }
   if(!admin&&!guest)fail(p==='/api/admin'?401:403)
+  if(p==='/api/music')return music(req,this,admin,fail,json)
   if(p.startsWith('/media/')){
    const r=this.sql('SELECT owner,data FROM images WHERE src=?',p)[0]
    if(!r||(!admin&&r.owner!=='public'))fail(404)
    return new Response(r.data,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
   }
+  if(p==='/gift-qr'&&!admin&&this.get('config','config').theme?.gifts===false&&this.get('config','config').theme.layout==='paper')fail(404)
   if(p==='/gift-qr'&&this.get('config','config').values[113])fail(404)
   if(p==='/gift-qr')return new Response(Uint8Array.from(atob(gift),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private,no-store'}})
   const config=this.get('config','config')
   if(p==='/api/invite'){
    const values=Object.fromEntries(fields.map((f,i)=>[i,config.values[i]??f.value]))
+   if(guest&&config.theme?.layout==='paper'&&!config.theme.gifts){
+    for(let i=93;i<=105;i++)values[i]=''
+   }
    if(guest){
     values[6]=guest.name
     for(const i of (guest.scope==='akad'?[45,46,47,48,49,55]:guest.scope==='ramah'?[40,41,42,43,44,54]:[]))values[i]=''
@@ -97,7 +105,9 @@ class Wedding extends DurableObject{
    guest=this.get('guests',id)||fail(403)
    if(d.rsvp){
     if(!['yes','no'].includes(d.rsvp))fail()
-    this.put('guests',{...guest,rsvp:d.rsvp},id)
+    const count=d.rsvp==='no'?0:(d.count??1)
+    if(!Number.isInteger(count)||count<0||(d.rsvp==='yes'&&count<1)||count>(this.get('config','config').theme?.limit||2))fail()
+    this.put('guests',{...guest,rsvp:d.rsvp,count},id)
    }else{
     const message=str(d.message,1000)||fail()
     this.put('book',{name:guest.name,guest:id,address:str(d.address||'',300),message,approved:false},'msg-'+id)
@@ -110,6 +120,7 @@ class Wedding extends DurableObject{
   }
   if(p==='/api/config')return this.ctx.storage.transactionSync(()=>{
    const latest=this.get('config','config')
+   if(d.theme)latest.theme=validateTheme(d.theme,fail)
    if(d.date){
     if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.date)||!Number.isFinite(Date.parse(d.date)))fail()
     latest.date=d.date
