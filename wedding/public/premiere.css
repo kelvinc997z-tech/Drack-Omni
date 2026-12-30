@@ -1,0 +1,24 @@
+html.intro-playing,html.intro-playing body{overflow:hidden!important;overscroll-behavior:none}
+#premiere{position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:#020102;color:white;overflow:hidden;padding:0;border:0;border-radius:0}
+#premiere::backdrop{background:black}
+#premiere[open]{display:grid;place-items:center;animation:premiere-end 3.45s linear both}
+.cinema-halo{position:absolute;inset:0;background:radial-gradient(ellipse 42% 56%,#81001366,transparent);animation:halo 3s both}
+.cinema-emblem{width:min(66vw,330px,52vh);position:relative;animation:rush 2.6s both;transform-origin:44% 50%}
+.cinema-emblem svg{width:100%;height:auto;display:block;animation:unfold .8s cubic-bezier(.27,.74,.17,1) both;filter:drop-shadow(0 0 16px #e5091429)}
+.cinema-emblem .shimmer{animation:glint 1.25s .35s both}
+.cinema-couple{position:absolute;top:100%;left:50%;width:min(88vw,420px);text-align:center;text-transform:uppercase;font:600 clamp(11px,3.3vw,15px) Archivo,sans-serif;letter-spacing:.32em;overflow-wrap:anywhere;animation:billing 1.6s .38s both}
+.cinema-lights{position:absolute;inset:0;animation:prism 1.4s 1.93s both;background:linear-gradient(90deg,#100103,#e50914 25%,#fe4d14 38%,#3b0017 49%,#000 51%,#290270 62%,#03347b 70%,#4b0000 90%,#100103)}
+.cinema-lights i{position:absolute;top:0;bottom:0;background:currentColor;box-shadow:0 0 12px currentColor;animation:scatter 1.15s 2.12s ease-in both}
+#premiere .skip-intro{position:absolute;top:auto;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;width:auto;height:44px;padding:0 19px;border:1px solid #ffffff55;border-radius:6px;background:#111a;color:white;font:500 14px Archivo,sans-serif;cursor:pointer}
+.skip-intro span{font:22px sans-serif}
+#premiere-controls{position:absolute;display:flex;gap:8px;top:max(16px,env(safe-area-inset-top));right:max(16px,calc(50% - 220px));z-index:10}
+#premiere-controls button{display:grid;place-items:center;cursor:pointer;width:44px;height:44px;color:white;background:#0008;border:1px solid #fff6;font:18px sans-serif;border-radius:50%}
+#premiere-controls svg{width:19px}
+@keyframes premiere-end{0%{opacity:0}5%,100%{opacity:1}}
+@keyframes halo{0%,100%{opacity:0}40%,65%{opacity:1}}
+@keyframes unfold{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes rush{0%{transform:scale(.74)}68%{transform:scale(1);animation-timing-function:cubic-bezier(.76,0,1,.64)}88%{opacity:1}100%{transform:scale(10);opacity:0}}
+@keyframes glint{from{transform:translateX(-50px)}to{transform:translateX(395px)}}
+@keyframes billing{0%{opacity:0;transform:translate(-50%,10px)}30%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,0)}}
+@keyframes prism{0%{opacity:0;transform:scaleX(.002)}26%{opacity:1;transform:scaleX(.16)}58%{opacity:1;transform:scaleX(1.18)}100%{opacity:0;transform:scaleX(1.8)}}
+@keyframes scatter{from{transform:translateX(0)}to{transform:translateX(var(--drift))}}

@@ -3,7 +3,7 @@ export function invitationPage(layout){
  return `<!doctype html><html lang="id" data-layout="${embun?'embun':'paper'}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><title>Undangan Pernikahan</title>
-<link rel="stylesheet" href="/paper.css">${embun?'<link rel="stylesheet" href="/embun.css">':''}<script src="/photo.js" defer></script>
+<link rel="stylesheet" href="/paper.css">${embun?'<link rel="stylesheet" href="/embun.css">':''}<link rel="stylesheet" href="/artwork.css"><script src="/artwork.js" defer></script><script src="/photo.js" defer></script>
 ${embun?'<script src="/embun.js" defer></script>':'<script src="/garden.js" defer></script>'}<script src="/paper.js" defer></script>
 </head><body><main>Memuat undangan…</main><output role="status"></output></body></html>`
 }
@@ -21,6 +21,10 @@ export function validateTheme(input,fail){
  for(const field of ['heading','open','dear','attire','familyList','colors','reception']){
   if(typeof input[field]!=='string'||input[field].length>(field==='familyList'?1500:250))fail()
   result[field]=input[field].trim()
+ }
+ for(const key of ['intro','introSound']){
+  if(key in input&&typeof input[key]!=='boolean')fail()
+  result[key]=input[key]!==false
  }
  if(!result.open||!result.heading)fail()
  if(result.reception&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(result.reception)||!Number.isFinite(Date.parse(result.reception))))fail()

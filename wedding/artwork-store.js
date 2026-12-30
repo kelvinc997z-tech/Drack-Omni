@@ -1,0 +1,40 @@
+// Only store bounded design properties. No arbitrary HTML, selectors or CSS.
+const ranges={
+ x:[-1500,1500],y:[-2000,2000],scale:[10,400],angle:[-180,180],opacity:[0,100],
+ size:[6,180],spacing:[-5,30],leading:[.6,4],z:[0,99],width:[5,100],top:[0,100]
+}
+const choices={
+ font:['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial'],
+ align:['left','center','right'],bold:[true,false],italic:[true,false],hidden:[true,false]
+}
+export function saveArtwork(latest,design,publish,discard,fail){
+ const {layout,layers}=design
+ if(!['classic','paper','embun'].includes(layout)||!layers||typeof layers!=='object'||Array.isArray(layers)||Object.keys(layers).length>350||JSON.stringify(layers).length>150000)fail()
+ const previous=latest.artwork?.[layout]||{}
+ for(const [id,props] of Object.entries(layers)){
+  if(!/^(text|photo|link|option|label|decor|album|extra)-[A-Za-z0-9_-]{1,90}$/.test(id)||!props||typeof props!=='object'||Array.isArray(props))fail()
+  const extra=id.startsWith('extra-')
+  if(extra&&(!props.anchor||(!props.src&&typeof props.content!=='string')))fail()
+  for(const [key,value] of Object.entries(props)){
+   if(Object.hasOwn(ranges,key)){
+    const [min,max]=ranges[key]
+    if(!Number.isFinite(value)||value<min||value>max)fail()
+   }else if(Object.hasOwn(choices,key)){
+    if(!choices[key].includes(value))fail()
+   }else if(key==='color'||key==='fill'){
+    if(typeof value!=='string'||!/^#[a-f0-9]{6}$/i.test(value))fail()
+   }else if(key==='content'&&(extra||id.startsWith('label-'))){
+    if(typeof value!=='string'||value.length>3000)fail()
+   }else if(key==='anchor'&&extra){
+    if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,95}$/.test(value))fail()
+   }else if(key==='src'&&(extra||id.startsWith('decor-'))){
+    if(typeof value!=='string'||!/^\/media\/[0-9a-f-]{36}\.(jpg|webp)$/.test(value))fail()
+    if(previous[id]?.src!==value)publish(value)
+   }else fail()
+  }
+ }
+ for(const [id,item] of Object.entries(previous)){
+  if(item.src&&layers[id]?.src!==item.src)discard(item.src)
+ }
+ latest.artwork={...latest.artwork,[layout]:layers}
+}

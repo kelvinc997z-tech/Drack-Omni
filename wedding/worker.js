@@ -1,3 +1,4 @@
+import {saveArtwork} from './artwork-store.js'
 import {invitationPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
 import {DurableObject} from 'cloudflare:workers';import html from './index.html';import fields from './fields.json';import hash from './admin-hash.js';
@@ -69,7 +70,7 @@ class Wedding extends DurableObject{
   if(p.startsWith('/media/')){
    const r=this.sql('SELECT owner,data FROM images WHERE src=?',p)[0]
    if(!r||(!admin&&r.owner!=='public'))fail(404)
-   return new Response(r.data,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
+   return new Response(r.data,{headers:{'Content-Type':p.endsWith('.webp')?'image/webp':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
   }
   if(p==='/gift-qr'&&!admin&&this.get('config','config').theme?.gifts===false&&this.get('config','config').theme.layout!=='classic')fail(404)
   if(p==='/gift-qr'&&this.get('config','config').values[113])fail(404)
@@ -85,18 +86,24 @@ class Wedding extends DurableObject{
     for(const i of (guest.scope==='akad'?[45,46,47,48,49,55]:guest.scope==='ramah'?[40,41,42,43,44,54]:[]))values[i]=''
    }
    const visitor=guest&&{name:guest.name,scope:guest.scope,rsvp:guest.rsvp,count:guest.count}
-   return json({config:{...config,values},guest:visitor,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+   const layout=admin&&!guest&&u.searchParams.has('theme')?u.searchParams.get('theme'):config.theme?.layout||'classic'
+   const artwork=admin&&!guest?config.artwork:{[layout]:config.artwork?.[layout]}
+   return json({config:{...config,artwork,values},guest:visitor,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
   }
   if(p==='/api/admin'&&admin)return json({fields,config,...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
   if(!post)fail(405)
   if(p==='/api/upload'){
    const file=(await req.formData()).get('file')
-   if(!file||file.type!=='image/jpeg'||file.size>1800000||file.size<4)fail(413)
+   const webp=admin&&!guest&&file?.type==='image/webp'
+   if(!file||(!webp&&file.type!=='image/jpeg')||file.size>1800000||file.size<4)fail(413)
    const bytes=await file.arrayBuffer()
    if(guest)guest=this.get('guests',id)||fail(403)
-   if(new Uint8Array(bytes,0,2).join()!=='255,216')fail()
+   if(webp){
+    const header=new DataView(bytes)
+    if(bytes.byteLength<16||header.getUint32(0)!==0x52494646||header.getUint32(8)!==0x57454250||header.getUint32(12)>>>8!==0x565038)fail()
+   }else if(new Uint8Array(bytes,0,2).join()!=='255,216')fail()
    if(guest&&this.list('photos').filter(x=>x.guest===id).length>=12)fail(429)
-   const src='/media/'+crypto.randomUUID()+'.jpg'
+   const src='/media/'+crypto.randomUUID()+(webp?'.webp':'.jpg')
    this.sql('INSERT INTO images VALUES (?,?,?)',src,bytes,guest?id:'admin')
    if(guest)this.put('photos',{src,guest:id,name:guest.name,approved:false})
    return json({src})
@@ -127,6 +134,14 @@ class Wedding extends DurableObject{
   }
   if(p==='/api/config')return this.ctx.storage.transactionSync(()=>{
    const latest=this.get('config','config')
+   const discard=src=>this.sql('DELETE FROM images WHERE src=?',src)
+   if(d.design)saveArtwork(latest,d.design,publish,discard,fail)
+   for(const [albumId,src] of Object.entries(d.albumUpdates||{})){
+    const photo=this.get('album',albumId)||fail()
+    publish(src)
+    discard(photo.src)
+    this.put('album',{...photo,src},albumId)
+   }
    if(d.theme)latest.theme=validateTheme(d.theme,fail)
    if(d.date){
     if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.date)||!Number.isFinite(Date.parse(d.date)))fail()

@@ -33,3 +33,19 @@ for (const scope of ['akad','ramah','all']){
  assert.equal((await post('respond?i='+id,{rsvp:'yes'})).status,403)
  console.log(scope,'ok')
 }
+
+// Reject malformed designs atomically, including attempts to bind remote images.
+for(const layers of [
+ {'text-2':{color:'url(https://example.org/)'}},
+ {'text-2':{x:5000}},
+ {'text-2':{content:'Teks tidak boleh mengganti nama lewat format'}},
+ {'extra-pic':{anchor:'cover',src:'https://example.org/image.jpg'}},
+ {'decor-cover':{src:'/media/00000000-0000-0000-0000-000000000000.jpg'}},
+ {'photo-8':{html:'<script>'}}
+]){
+ assert.equal((await post('config',{design:{layout:'classic',layers}},admin)).status,400)
+}
+for(const file of ['artwork.js','studio.js','premiere.css','premiere.js']){
+ assert.equal((await fetch(new URL('/'+file,base))).status,200)
+}
+console.log('editor validation ok')

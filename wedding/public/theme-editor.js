@@ -3,7 +3,7 @@ const palettes={
  garden:['Garden Confetti','#e9a8b3'],white:['Putih','#f7f8f9'],blue:['Blue Reverie','#a6c5e3'],
  burgundy:['Burgundy Whisper','#8c3a55'],ivory:['Ivory Aurelia','#e5c98a'],midnight:['Midnight Gilded','#162849']
 }
-const defaults={layout:'classic',color:'garden',heading:'The Wedding Of',open:'Buka Undangan',dear:'Kepada Yth.\nBapak/Ibu/Saudara/i',photos:true,calendar:true,dress:false,attire:'',colors:'#e7b2b7,#afbc97,#f3dbaf',family:true,familyList:'',story:true,gifts:true,wishes:true,uploads:true,sound:false,limit:2,reception:''}
+const defaults={layout:'classic',intro:true,introSound:true,color:'garden',heading:'The Wedding Of',open:'Buka Undangan',dear:'Kepada Yth.\nBapak/Ibu/Saudara/i',photos:true,calendar:true,dress:false,attire:'',colors:'#e7b2b7,#afbc97,#f3dbaf',family:true,familyList:'',story:true,gifts:true,wishes:true,uploads:true,sound:false,limit:2,reception:''}
 function themePanel(config){
  const t={...defaults,...config.theme}
  const checkbox=(k,label)=>`<label class="toggle"><input type="checkbox" name="${k}" ${t[k]?'checked':''}>${label}</label>`
@@ -11,11 +11,12 @@ function themePanel(config){
  return `<form id="atelier"><div class="spread title"><div><h2>Desain undangan</h2><p>Perubahan berlaku untuk semua tautan setelah disimpan.</p></div><button type="submit">${icon('save')} Simpan tema</button></div>
  <div class="theme-grid"><div>
  <div class="box"><h2>Tema untuk tamu</h2><label><select name="layout" aria-label="Tema untuk tamu">
- <option value="classic" ${t.layout==='classic'?'selected':''}>Premiere · tema lama</option>
+ <option value="classic" ${t.layout==='classic'?'selected':''}>Premiere · sinematik</option>
  <option value="paper" ${t.layout==='paper'?'selected':''}>Paper Atelier</option>
  <option value="embun" ${t.layout==='embun'?'selected':''}>Embun Pagi</option></select></label>
  <p id="theme-help"></p>
  <div class="swatches">${Object.entries(palettes).map(([k,[name,c]])=>`<label><input type="radio" name="color" value="${k}" ${k===t.color?'checked':''}><span><i style="background:${c}"></i>${name}</span></label>`).join('')}</div>
+ <div class="premiere-settings">${checkbox('intro','Tampilkan intro sinematik')}${checkbox('introSound','Efek suara intro')}</div>
  ${checkbox('photos','Tampilkan foto dan galeri')}${checkbox('uploads','Terima foto tamu saat foto aktif')}
  </div>
  <div class="box"><h2>Sampul & acara</h2>${textField('heading','Judul sampul')}<label>Sapaan<textarea name="dear" maxlength="250">${esc(t.dear)}</textarea></label>${textField('open','Teks tombol pembuka')}
@@ -29,7 +30,7 @@ function themePanel(config){
  ${checkbox('family','Turut mengundang')}<label>Nama keluarga, satu per baris<textarea name="familyList" maxlength="1500" placeholder="Kosongkan untuk memakai nama orang tua">${esc(t.familyList)}</textarea></label>
  ${checkbox('story','Kisah cinta')}${checkbox('gifts','Hadiah, rekening & alamat')}${checkbox('wishes','Buku tamu & ucapan')}
  </div>
- <div class="box"><h2>Musik latar</h2>${checkbox('sound','Putar setelah undangan dibuka')}
+ <div class="box music-settings"><h2>Musik latar</h2>${checkbox('sound','Putar setelah undangan dibuka')}
  <label>Unggah MP3 milikmu, maksimal 8 MB<input type="file" name="mp3" accept="audio/mpeg,.mp3"></label>
  ${config.music?'<audio src="/api/music" controls preload="none"></audio>'+checkbox('remove','Hapus musik saat disimpan'):'<p>Belum ada musik yang diunggah.</p>'}</div></div>
  <div class="paper-preview"><div class="spread"><b id="theme-title"></b><button type="button" id="restart" class="ghost" aria-label="Putar ulang">${icon('rotate-ccw')}</button></div><iframe title="Pratinjau undangan"></iframe></div>
@@ -58,10 +59,11 @@ function mountTheme(){
   $('#theme-help').textContent={
    paper:'Paper Atelier · Pinyon Script dan Newsreader. Pilih palet warna untuk undangan.',
    embun:'Embun Pagi · Kaushan Script dan Quicksand. Warna krem dan hijau lumut mengikuti ilustrasi.',
-   classic:'Premiere memakai desain asli. Untuk mengatur fitur lainnya, pilih Paper Atelier atau Embun Pagi.'
+   classic:'Ketuk tombol sampul untuk melihat intro dengan inisial pasangan. Efek suara bisa diatur terpisah dari musik latar.'
   }[key]
   form.querySelector('.swatches').hidden=key!=='paper'
-  form.querySelectorAll('.theme-grid > div:first-child > .box:not(:first-child), .theme-grid .box:first-child .toggle').forEach(el=>el.hidden=key==='classic')
+  form.querySelector('.premiere-settings').hidden=key!=='classic'
+  form.querySelectorAll('.theme-grid > div:first-child > .box:not(:first-child):not(.music-settings), .theme-grid .box:first-child > .toggle').forEach(el=>el.hidden=key==='classic')
   frame.title=$('#theme-title').textContent='Pratinjau '+titles[key]
   frame.src='/?theme='+key+'&preview=1'
  }

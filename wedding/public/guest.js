@@ -14,6 +14,7 @@ function addPhotos(target,items){
  for(const item of items){
   const img=document.createElement('img')
   img.src=media(item.src);img.alt=item.name;img.onclick=()=>preview(img.src)
+  if(item.id)img.dataset.album=item.id
   target.append(img)
  }
 }
@@ -30,7 +31,7 @@ async function init(){
   const photo=$(`[data-photo="${k}"]`),a=$(`[data-link="${k}"]`)
   if(photo?.tagName==='IMG')photo.src=media(v)
   else if(photo?.style.backgroundImage)photo.style.backgroundImage=photo.style.backgroundImage.replace(/url\([^)]*\)/,`url("${media(v)}")`)
-  if(a&&v){if(a.tagName==='IFRAME')a.src=v;else a.href=v}
+  if(a&&v&&a.tagName==='A')a.href=v
  }
  document.title=field(2).textContent+' & '+field(3).textContent
  if(guest)field(6).textContent=guest.name
@@ -49,13 +50,46 @@ async function init(){
   if(locationLink)$('[data-link="56"]').href=locationLink
  }
  if(scope!=='akad')field(45).closest('[data-type=group]').style.display='block'
+ // The embedded map belongs to the reception. Do not load it for akad-only guests.
+ const frame=$('.mp-frame')
+ const map=frame.closest('[data-type=maps]')
+ const mainLink=$('[data-link="56"]')
+ for(const i of [54,55]){
+  const link=$('[data-link="'+i+'"]')
+  const show=link.hasAttribute('href')&&link.href!==mainLink.href
+  link.closest('[data-type=link]').style.display=show?'block':'none'
+ }
+ mainLink.closest('[data-type=button]').hidden=!mainLink.hasAttribute('href')
+ if(scope==='akad'||!config.values[57])map.hidden=true
+ else{
+  const detail=document.createElement('details')
+  const summary=document.createElement('summary')
+  summary.textContent='Peta lokasi'
+  frame.title=summary.textContent
+  detail.append(summary,frame.parentElement)
+  // Keep the extra map shortcut beside the map, after both event-specific links.
+  if(scope==='all'&&config.values[54]&&config.values[55]){
+   detail.append(mainLink.closest('[data-type=button]'))
+  }
+  map.append(detail)
+  detail.ontoggle=()=>{
+   if(detail.open&&!frame.hasAttribute('src'))frame.src=config.values[57]
+  }
+ }
  for(let i=106;i<=111;i++)field(i).closest('.widget-block').hidden=!config.stream
  const stream=field(111).closest('a')
  stream.href=config.stream;stream.target='_blank';stream.rel='noopener'
  const gallery=$('.gb-masonry')
  gallery.classList.add('wedding-grid')
  gallery.replaceChildren()
- addPhotos(gallery,album.length?album:[19,34,120,112].map(i=>({src:config.values[i]||($(`[data-photo="${i}"]`).src||$(`[data-photo="${i}"]`).style.backgroundImage.match(/url\("([^"]+)/)[1]),name:'Prewedding'})))
+ const slides=album.length?album:[19,34,120,112].map(i=>({src:config.values[i],name:'Prewedding'})).filter(item=>item.src)
+ addPhotos(gallery,slides)
+ all('.nfs-ep-thumb img').forEach((img,i)=>{
+  if(slides.length&&!config.values[img.dataset.photo]?.startsWith('/media/')){
+   img.src=media(slides[i%slides.length].src)
+  }
+  img.alt=''
+ })
  const block=document.createElement('div')
  block.className='memories'
  block.innerHTML='<h2>Foto tamu</h2><p>Bagikan momen bersama kedua mempelai. Foto akan ditinjau sebelum ditampilkan.</p><label>Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><div class="wedding-grid"></div>'
@@ -97,6 +131,8 @@ async function init(){
   block.querySelector('label').remove()
   for(const el of [$('form'),$('.wf-fields')])el.insertAdjacentHTML('beforeend','<small class="local-note">Mode pratinjau · Respons tidak dikirim.</small>')
  }
+ setupPremiere(config,openInvitation)
+ applyArtwork(config,'classic')
  document.body.style.visibility='visible'
 }
 window.addEventListener('unhandledrejection',e=>notice(e.reason.message))

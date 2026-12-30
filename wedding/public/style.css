@@ -3,24 +3,70 @@ html,body {background:#0b0b0b!important;overflow-x:hidden;scroll-behavior:smooth
 #main-wrap,.main-page,.dynamic-layout,.dl-content,.dl-cover,.dl-cover__inner {
  position:relative!important;width:390px!important;max-width:none!important;margin:auto!important;height:auto!important;overflow:visible!important;min-height:0!important
 }
-.dl-cover {display:grid;place-items:center;min-height:var(--screen)!important}
+.dl-cover {display:grid;place-items:center;min-height:var(--screen)!important;background:#0b0b0b!important}
+#main-wrap{--gutter:22px;--target:max(46px,calc(44px / var(--scale,1)))}
+/* The editor exports fixed positions. Use document flow for variable-length names. */
+.nfs-sampul,.nfs-sampul>.wb-children{height:auto!important;overflow:visible!important}
+.nfs-sampul>.wb-children{
+ position:relative!important;display:grid!important;grid-template-columns:repeat(2,1fr);
+ min-height:0!important;justify-items:center;gap:12px 10px!important;padding:22px var(--gutter)
+}
+.nfs-sampul .widget-block{
+ position:relative!important;inset:auto!important;grid-column:1/-1;
+ width:100%!important;overflow-wrap:anywhere
+}
+.nfs-sampul :is(.nfs-foto,.widget-block:has([data-text="2"],[data-text="3"])){grid-column:auto}
+.nfs-sampul .nfs-foto{height:clamp(136px,calc(var(--screen) * .26),168px)!important}
+.nfs-sampul [data-type=shape]{width:200px!important;margin:12px auto 8px}
+.nfs-sampul .widget-block:has([data-text="5"]){order:1;letter-spacing:1px!important;text-wrap:balance}
+.nfs-sampul [data-text="5"]{font-size:11px;color:#aaa}
+.nfs-sampul [data-type=open_button]{order:2;margin-top:10px}
+.nfs-sampul .obtn-widget{min-height:var(--target);font-size:13px!important;white-space:normal}
 #main-wrap {zoom:var(--scale,1)}
 .gb-mimg{cursor:zoom-in}
 dialog {border:none;padding:0;background:#111;max-width:94vw;border-radius:12px}
 dialog img {max-width:94vw;max-height:85vh}
 dialog button {position:absolute;right:5px;top:5px;border:0;border-radius:50%;background:#111b;color:white;font-size:24px;width:40px;height:40px}
 dialog::backdrop{background:#000c}
+output:empty{display:none}
 output:not(:empty){position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:white;color:#222;z-index:99999;padding:12px 18px;border-radius:12px;width:max-content;max-width:90vw}
 .local-note{font:12px/1.5 Archivo,sans-serif;text-align:center;color:#ccc;display:block;margin:10px auto}
 @media(prefers-reduced-motion:no-preference){
  .wow.reveal{animation:appear .7s ease both!important}
  @keyframes appear{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 }
-.dl-cover{background:#0b0b0b!important}.dl-cover__inner,.nfs-sampul{height:844px!important;flex:none!important}
-.memories{background:#0b0b0b;color:white;text-align:center;padding:26px;font:14px/1.6 Archivo;overflow-wrap:anywhere}
+.memories{background:#0b0b0b;color:white;text-align:center;padding:32px var(--gutter,22px) 0;font:14px/1.6 Archivo,sans-serif;overflow-wrap:anywhere}
 .memories h2{font:30px Anton;text-transform:uppercase}
-.memories p{color:#aaa}
+.dl-content .memories p{font-family:Archivo,sans-serif;color:#bbb}
 .memories label{cursor:pointer;display:inline-block;background:#e50914;padding:9px 20px;border-radius:6px;margin-bottom:22px}
 .wedding-grid{display:grid!important;grid-template-columns:1fr 1fr;gap:9px;width:100%;height:auto!important}
 .wedding-grid img{width:100%;height:185px;object-fit:cover;cursor:zoom-in;border-radius:8px}
-.nfs-acara [data-type=group]:has([data-text="45"]):not(:has([data-text="40"])){height:auto!important;min-height:180px}
+
+/* Match section margins and avoid reserved space around collapsed events. */
+.nfs-ig{top:auto!important;bottom:10px!important}
+.nfs-ig .button-block,.nfs-ig .btn-widget{display:flex!important;align-items:center;justify-content:center;width:100%}
+.nfs-scrim:has(.nfs-cd[hidden]),.nfs-scrim:has(.nfs-cd[hidden])>.wb-children{height:726px!important}
+.nfs-scrim:has(.nfs-cd[hidden]) [data-type=text]:has([data-text="15"]){bottom:120px!important}
+.nfs-acara,.dl-content [data-type=canvas]:has(.nfs-form){min-height:0!important}
+.nfs-acara>.wb-children{padding:54px var(--gutter) 0!important}
+.nfs-acara>.wb-children>[data-type=text]{margin:0!important}
+.nfs-acara [data-type=group],.nfs-acara [data-type=link]{height:auto!important}
+.nfs-acara [data-type=group]>.wb-children{transform:none!important;width:100%!important;margin:0!important}
+.nfs-acara p.text-block{color:#bbb!important;line-height:1.5!important}
+.nfs-acara .link-block{padding:10px 0;color:#ff565e!important}
+.nfs-acara details{width:100%;text-align:center;font:14px Archivo,sans-serif;color:#ddd}
+.nfs-acara summary{padding:14px 0;cursor:pointer;border-block:1px solid #333}
+.nfs-acara .maps-block{height:220px!important}
+.nfs-acara>.wb-children>[data-type=shape],.dl-content [data-type=canvas]:has(.nfs-form)>.wb-children>[data-type=shape]{
+ width:44px!important;margin:14px auto 20px!important;height:2px!important
+}
+.nfs-galeri{width:calc(100% - 2 * var(--gutter))}
+.nfs-ep-kisah .text-block{font-size:14px!important;color:#bbb!important;overflow-wrap:anywhere}
+.nfs-ep-wrap{margin-bottom:0!important}
+.nfs-ep-thumb img{object-position:center 35%!important}
+.nfs-form{padding:4px var(--gutter) 32px!important}
+.nfs-form .custom-control-label{font-size:14px!important}
+.nfs-form button,.dl-content .btn-widget{min-height:var(--target)}
+.dl-content [wsrole=submit] .btn-widget{display:flex!important;align-items:center;justify-content:center}
+.dl-content [data-type=wishFields]{transform:none!important}
+.dl-content [data-type=canvas]>.wb-children>[data-type=group]:has(.wf-fields)>.wb-children{padding:24px var(--gutter)!important}

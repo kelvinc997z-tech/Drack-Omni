@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s)
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=x=>`<i data-lucide="${x}"></i>`
 const logo=`<div class="logo"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="23" r="11"/><circle cx="26" cy="23" r="11"/><path d="M20 12C10 6 17 1 20 6C23 1 30 6 20 12Z" fill="currentColor"/></svg>Satu Hari</div>`
-const pages={home:['Ringkasan','layout-dashboard'],theme:['Tema & fitur','palette'],editor:['Editor undangan','panels-top-left'],guests:['Daftar tamu','users'],tasks:['Planner','calendar-check'],budget:['Anggaran','wallet'],photos:['Foto tamu','camera'],book:['Buku tamu','book-heart'],stream:['Live streaming','video'],album:['Prewedding','images']}
+const pages={home:['Ringkasan','layout-dashboard'],theme:['Tema & fitur','palette'],studio:['Editor visual','panels-top-left'],editor:['Teks & foto','file-pen-line'],guests:['Daftar tamu','users'],tasks:['Planner','calendar-check'],budget:['Anggaran','wallet'],photos:['Foto tamu','camera'],book:['Buku tamu','book-heart'],stream:['Live streaming','video'],album:['Prewedding','images']}
 const scopes={all:'Semua acara',akad:'Akad',ramah:'Ramah tamah'}
 const sections=['Sampul','Halaman utama','Profil pasangan','Rundown & lokasi','Galeri','Cerita cinta','RSVP & ucapan','Hadiah & siaran','Penutup','Sponsor']
 const money=n=>'Rp '+n.toLocaleString('id-ID')
@@ -30,7 +30,8 @@ async function api(path,data){
 }
 window.addEventListener('unhandledrejection',e=>{if(dialog.open)$('dialog .error').textContent=e.reason.message;else note(e.reason.message)})
 async function upload(file){
- const f=new FormData();f.append('file',await compress(file),'foto.jpg')
+ const blob=await compress(file,true)
+ const f=new FormData();f.append('file',blob,'foto.'+(blob.type==='image/webp'?'webp':'jpg'))
  return (await api('upload',f)).src
 }
 async function start(){
@@ -74,8 +75,9 @@ function render(){
  if(page==='guests')s=title('Daftar tamu & tautan','Setiap tamu mendapat satu tautan pribadi sesuai pilihan acara.','Tambah tamu')+`<div class="box"><input type="search" placeholder="Cari nama atau kelompok">${guests.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b> <span class="badge">${({yes:'Hadir · '+(x.count||1)+' orang',no:'Tidak hadir'})[x.rsvp]||'Belum jawab'}</span><small>${esc([x.group,scopes[x.scope],x.phone].filter(Boolean).join(' · '))}</small></div><div class="row actions">${action('copy:guests:'+x.id,'link','Salin link','soft')}<a target="_blank" href="/?i=${x.id}&preview=1" class="ghost" aria-label="Pratinjau tamu">${icon('external-link')}</a>${tools(x)}</div></div>`).join('')||empty('users','Tambahkan tamu untuk membuat tautan undangan.')}</div>`
  if(page==='book')s=title('Buku tamu','Hanya nama dan ucapan yang disetujui akan tampil di undangan.')+`<div class="box">${book.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b><p>${esc(x.message)}</p><small>${esc(x.address)}</small></div>${mod(x)}</div>`).join('')||empty('book-heart','Ucapan tamu akan muncul di sini.')}</div>`
  if(page==='photos'||page==='album')s=(page==='photos'?title('Foto tamu','Tinjau foto sebelum menampilkannya di undangan.'):title('Album prewedding','Foto yang ditambahkan langsung tampil di galeri undangan.','Tambah foto'))+`<div class="gallery">${D[page].map(x=>`<div class="box"><a target="_blank" href="${x.src}"><img src="${x.src}"></a><h3>${esc(x.name)}</h3>${page==='photos'?mod(x):action('delete:album:'+x.id,'trash-2','Hapus')}</div>`).join('')}</div>`+(D[page].length?'':empty('images','Belum ada foto'))
- if(page==='stream')s=title('Live streaming','Hubungkan tombol siaran dengan YouTube Live, Zoom, atau layanan lain.')+`<form class="box" id="stream"><label>URL siaran HTTPS<input name="stream" type="url" pattern="https://.*" value="${esc(config.stream)}" placeholder="https://…"></label><p>Kosongkan untuk menyembunyikan siaran. Ubah teks di Editor undangan → Hadiah & siaran.</p><br><button>Simpan tautan</button> ${config.stream?`<a href="${esc(config.stream)}" target="_blank" class="ghost">Uji tautan ↗</a>`:''}</form>`
+ if(page==='stream')s=title('Live streaming','Hubungkan tombol siaran dengan YouTube Live, Zoom, atau layanan lain.')+`<form class="box" id="stream"><label>URL siaran HTTPS<input name="stream" type="url" pattern="https://.*" value="${esc(config.stream)}" placeholder="https://…"></label><p>Kosongkan untuk menyembunyikan siaran. Ubah teks di Teks & foto → Hadiah & siaran.</p><br><button>Simpan tautan</button> ${config.stream?`<a href="${esc(config.stream)}" target="_blank" class="ghost">Uji tautan ↗</a>`:''}</form>`
  if(page==='theme')s=themePanel(config)
+ if(page==='studio')s=studioPanel(config)
  if(page==='editor'){
   s=title('Editor undangan','Pilih bagian lalu simpan perubahan sebelum berpindah.')+`<form id="editor"><div class="spread editnav"><select aria-label="Bagian" id="group">${sections.map((t,i)=>`<option ${group===i?'selected':''} value="${i}">${t}</option>`).join('')}</select><button>${icon('save')} Simpan</button></div><div class="box">`
   if(group===0)s+=`<label>Tanggal & waktu hitung mundur (WIB)<input name="date" type="datetime-local" required value="${config.date}"></label><p>Teks tanggal acara dan siaran diedit terpisah.</p>`
@@ -90,6 +92,7 @@ function render(){
  lucide.createIcons()
  if(page==='theme')return mountTheme()
  window.onmessage=null
+ if(page==='studio')return mountStudio()
  if($('#group'))$('#group').onchange=e=>{if(!discard()){e.target.value=group;return}group=+e.target.value;render();scrollTo(0,0)}
  if($('[type=search]'))$('[type=search]').oninput=e=>document.querySelectorAll('.line').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(e.target.value.toLowerCase())?'':'none')
  if($('section form'))$('section form').onsubmit=async e=>{
@@ -119,7 +122,7 @@ document.addEventListener('click',async e=>{
  const x=D?.[k]?.find(v=>v.id===id)||{}
  if(act==='menu')return $('aside').classList.toggle('open')
  if(act==='logout'){if(!discard())return;await api('auth',{logout:true});location.reload();return}
- if(act==='editor'){location.hash='editor';return}
+ if(act==='editor'){location.hash='studio';return}
  if(act==='close')return dialog.close()
  if(act==='copy'){
   const url=location.origin+'/?i='+id

@@ -7,8 +7,7 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-$('.obtn-widget').onclick = e => {
-  e.preventDefault()
+function openInvitation(){
   $('.dl-cover').hidden = true
   $('.dl-content').hidden = false
   scrollTo({top:0,behavior:'instant'})
