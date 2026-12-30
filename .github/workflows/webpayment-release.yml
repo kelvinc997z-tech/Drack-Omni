@@ -1,0 +1,103 @@
+name: Webpayment isolated release
+on:
+  push:
+    tags: ['webpayment-46a0a9adac9a']
+permissions: {}
+concurrency: webpayment-release
+jobs:
+  release:
+    if: github.repository == 'kelvinc997z-tech/Drack-Omni' && github.ref == 'refs/tags/webpayment-46a0a9adac9a'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify and deploy only webpayment
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ACCOUNT" =~ ^[[:xdigit:]]{32}$ && -n "$TOKEN" ]]
+          python3 - <<'PYTHON'
+          import email,email.policy,hashlib,json,os,re,time,urllib.request,urllib.error,uuid
+          patches={"assets.js": ["edda8170d256faa97b38f836e7efa2b7847527052f6605bfdc998617e78bd973", "3bcb1d6a1db80ce7365886e7280d97f77d2fddda2d955763c6fceb84db87e55f", [[5296, 8693, "const SEND=\"async function sendInParts(file, base, { send = fetch, onStatus = () => {}, onProgress = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {\\n  const PART = 10 * 1024 * 1024;\\n  if (!file.size) throw new Error('File kosong. Pilih file lain.');\\n  const call = async (path, init, stage) => {\\n    const attempts = init.method === 'PUT' ? 7 : 1;\\n    for (let attempt = 1; attempt <= attempts; attempt++) {\\n      onStatus(stage + (attempt > 1 ? ' \\u00b7 percobaan ' + attempt : ''));\\n      const controller = new AbortController();\\n      const timer = setTimeout(() => controller.abort(), 300000);\\n      let res, data;\\n      try {\\n        res = await send(base + path, {\\n          ...init, signal: controller.signal, mode: 'same-origin', credentials: 'same-origin'\\n        });\\n        if (!res.redirected) data = await res.json();\\n      } catch {\\n        // Respons terputus atau bukan JSON. Hanya PUT bagian yang aman diulang.\\n      } finally {\\n        clearTimeout(timer);\\n      }\\n      if (res?.redirected || [401, 403].includes(res?.status))\\n        throw new Error(stage + ': periksa akses dan masuk ulang.');\\n      if (res?.ok && data && !data.error) return data;\\n      const reason = data?.error || (res ? 'Respons server tidak sesuai (HTTP ' + res.status + ').' :\\n        controller.signal.aborted ? 'Waktu tunggu habis.' : 'Koneksi ke server gagal.');\\n      const permanent = res && res.status < 500 && ![408,429].includes(res.status);\\n      if (permanent || attempt === attempts) {\\n        const hint = path === '/selesai' ? ' Cek status produk sebelum mengunggah ulang.' : '';\\n        throw new Error(stage + ': ' + reason + hint);\\n      }\\n      await wait(Math.min(30000, 1000 * 2 ** (attempt - 1)));\\n    }\\n  };\\n  const asJson = (data) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });\\n  const up = await call('/mulai', asJson({ name: file.name, size: file.size }), 'Memulai unggahan');\\n  if (!up.uploadId || !up.key) throw new Error('Server tidak memberikan ID unggahan.');\\n  const count = Math.max(1, Math.ceil(file.size / PART));\\n  const parts = [];\\n  for (let i = 0; i < count; i++) {\\n    const blob = file.slice(i * PART, (i + 1) * PART);\\n    const query = new URLSearchParams({ key: up.key, id: up.uploadId, n: i + 1 });\\n    parts.push(await call('/bagian?' + query, { method: 'PUT', body: blob },\\n      'Mengunggah bagian ' + (i + 1) + ' dari ' + count));\\n    onProgress(Math.min(1, (i + 1) * PART / file.size));\\n  }\\n  return call('/selesai', asJson({ key: up.key, uploadId: up.uploadId, name: file.name, size: file.size, parts }), 'Menyelesaikan unggahan');\\n}\\n\";\nconst JS=SEND+\"document.querySelectorAll('[data-copy]').forEach((b) => {\\n  b.hidden = false;\\n  b.addEventListener('click', async () => {\\n    const before = b.textContent;\\n    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Tersalin'; } catch { b.textContent = 'Salin manual'; }\\n    setTimeout(() => { b.textContent = before; }, 1800);\\n  });\\n});\\n// Satu klik = satu jatah: tombol dimatikan supaya tidak tertekan dua kali.\\ndocument.querySelectorAll('form[data-download]').forEach((f) => f.addEventListener('submit', () => {\\n  setTimeout(() => { f.querySelector('button').disabled = true; f.querySelector('[data-started]').hidden = false; }, 0);\\n}));\\naddEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });\\nconst up = document.querySelector('form[data-upload]');\\nif (up) up.addEventListener('submit', async (e) => {\\n  e.preventDefault();\\n  const file = up.querySelector('input[type=file]').files[0];\\n  const say = up.querySelector('[data-say]'), bar = up.querySelector('progress'), btn = up.querySelector('button');\\n  if (!file) { say.textContent = 'Pilih filenya dulu.'; return; }\\n  btn.disabled = true; bar.hidden = false; bar.value = 0; say.textContent = 'Mengunggah. Biarkan halaman ini terbuka.';\\n  const guard = (ev) => ev.preventDefault();\\n  addEventListener('beforeunload', guard);\\n  try {\\n    await sendInParts(file, up.dataset.upload, { onStatus: (msg) => { say.textContent = msg + ' \\u00b7 ' + Math.floor(bar.value * 100) + '%'; }, onProgress: (p) => { bar.value = p; say.textContent = 'Mengunggah ' + Math.floor(p * 100) + '%. Biarkan halaman ini terbuka.'; } });\\n    removeEventListener('beforeunload', guard);\\n    location.reload();\\n  } catch (err) {\\n    removeEventListener('beforeunload', guard);\\n    say.textContent = err.message; btn.disabled = false;\\n  }\\n});\\n\\nif (document.querySelector('[data-check-payment]')) {\\n  const timer = setInterval(async () => {\\n    if (document.hidden) return;\\n    try {\\n      const response = await fetch(location.pathname + '/status', {cache:'no-store'});\\n      if (response.ok && (await response.json()).changed) {\\n        clearInterval(timer);\\n        location.reload();\\n      }\\n    } catch { /* Try again on the next tick. */ }\\n  }, 8000);\\n}\\n\";export{CSS,JS,SEND};\n"]]], "html.js": ["9b164bdf86cebf8edaa21d97eaeb71c73583772bf5fdd8ece84c42f1c29a7af9", "9b164bdf86cebf8edaa21d97eaeb71c73583772bf5fdd8ece84c42f1c29a7af9", []], "index.js": ["880dd9b91926020c31e4a9d340829b934ceb94e0ff19e3dc17d51c8bf25e2fec", "880dd9b91926020c31e4a9d340829b934ceb94e0ff19e3dc17d51c8bf25e2fec", []], "orders.js": ["5ab399f9f7f4f6a510b94c8d8fca462eaafde2b19d05235c94fc5d284d2cce35", "5ab399f9f7f4f6a510b94c8d8fca462eaafde2b19d05235c94fc5d284d2cce35", []], "owner.js": ["ec31c52a48cea140a780a66b69567a6cec7f7c299071a4508b070c3d924ea56c", "ec31c52a48cea140a780a66b69567a6cec7f7c299071a4508b070c3d924ea56c", []], "security.js": ["8ae07689aebbf2da5cdfe6a191dc6452aa30cff1613c209e1892f9a8b0b9c0f9", "8ae07689aebbf2da5cdfe6a191dc6452aa30cff1613c209e1892f9a8b0b9c0f9", []], "shop.js": ["1bc9896124f14dc3d24f7f5a104041ae435329c019664dc02e358f6849c7a444", "931881cb520fb6f2ebcda723fc9f706d1ffd99fc0956d810e3ce8d736144c97a", [[64, 64, "invoicePassword,sign,same,"], [2602, 2610, "akan"], [2611, 2618, "muncul"], [2619, 2621, "di"], [2622, 2626, "halaman INV pada browser ini"], [2646, 2651, "dikonfirmasi"], [5032, 5032, "const buyerKey=(env,id)=>sign(env.APP_SECRET,\"buyer|\"+id);\nasync function isBuyer(env,request,id){\n  const token=cookie(request,\"pembeli_\"+id);\n  return !!token && same(env.APP_SECRET,token,await buyerKey(env,id));\n}\n"], [5166, 5166, " ${o.status===\"waiting\"?\"data-check-payment\":\"\"}"], [5586, 5586, "const buyer=await isBuyer(env,request,o.id);"], [5606, 5606, "&&!buyer)return message(env,\"Gunakan browser pembelian\",\"Hubungi penjual untuk memulihkan akses.\",403);if(o.link_expires_at&&buyer"], [5991, 5991, "${buyer?html`"], [5994, 6002, "Salin"], [6012, 6016, "ini"], [6017, 6024, "dan"], [6025, 6032, "masukkan"], [6033, 6035, "di"], [6036, 6054, "bawah"], [6082, 6082, "${copyCode(await invoicePassword(env,o.id,o.link_version),\"Salin\",\"pw\")}`:html`<p>Buka di browser tempat kamu memesan atau minta password ke penjual.</p>`}"], [6144, 6152, "Periksa"], [6153, 6157, "kembali"], [6158, 6164, "password"], [6165, 6170, "INV"], [6171, 6183, "ini"], [7336, 7341, "dikonfirmasi"], [7342, 7401, ""], [7418, 7418, "otomatis "], [7421, 7428, "browser"], [7429, 7432, "tempat kamu memesan"], [8993, 9002, ""], [9011, 9016, "muncul"], [9017, 9029, "otomatis"], [9033, 9037, "browser tempat kamu memesan"], [10360, 10366, "const"], [10367, 10367, "res="], [10403, 10403, ";\nres.headers.append(\"set-cookie\",setCookie(\"pembeli_\"+id,await buyerKey(env,id),{maxAge:90*24*3600}));\nreturn res"], [10504, 10504, "if(c===\"status\"&&!post)return Response.json({changed:found.order.status!==\"waiting\"},{headers:{\"cache-control\":\"no-store\"}});\n"], [10738, 10740, "typed"], [10741, 10762, ""], [10828, 10828, ";\nif(found.order.link_expires_at)return message(env,\"Gunakan browser pembelian\",\"Hubungi penjual untuk memulihkan akses.\",403);\nconst ok=await openLink(env,b,typed"], [10868, 10911, ""], [10960, 10960, ");\nif(now.status===\"paid\"&&now.link_expires_at&&now.link_version===found.order.link_version)\nreturn go(`/o/${b}?k=${found.key}`,{\"set-cookie\":setCookie(\"pembeli_\"+b,await buyerKey(env,b),{maxAge:90*24*3600})}"], [11135, 11135, "||!await isBuyer(env,request,o.id)"], [12526, 12526, "||!await isBuyer(env,request,id)"]]]}
+          def check(ok,msg):
+              if not ok: raise SystemExit(msg)
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          def update(bundle):
+              boundary=bundle.splitlines()[0][2:]
+              m=email.message_from_bytes(b'Content-Type: multipart/form-data; boundary="'+boundary+b'"\r\n\r\n'+bundle,policy=email.policy.default)
+              out={}
+              for part in m.iter_parts():
+                  name=part.get_param('name',header='content-disposition')
+                  check(name in patches and name not in out,'Unexpected module')
+                  data=part.get_payload(decode=True)
+                  before,after,edits=patches[name]
+                  check(digest(data)==before,'Source changed: '+name)
+                  for a,b,x in reversed(edits):data=data[:a]+x.encode()+data[b:]
+                  check(digest(data)==after,'Patch mismatch')
+                  out[name]=data
+              check(out.keys()==patches.keys(),'Module count changed')
+              return out
+          base='https://api.cloudflare.com/client/v4/accounts/'+os.environ['ACCOUNT']+'/workers/scripts/webpayment'
+          def api(path,body=None,ctype='application/json'):
+              headers={'Authorization':'Bearer '+os.environ['TOKEN']}
+              if body is not None:headers['Content-Type']=ctype
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(base+path,data=body,headers=headers),timeout=50) as r:
+                      data=r.read()
+              except urllib.error.HTTPError as e:
+                  try:codes=[int(x['code']) for x in json.loads(e.read())['errors']]
+                  except Exception:codes=[]
+                  raise SystemExit(f'Cloudflare {path.split("/")[1] if path else "source"} HTTP {e.code} {codes}')
+              if not path:return data
+              result=json.loads(data)
+              check(result['success'],'API returned failure')
+              return result['result']
+          def current():
+              versions=api('/deployments')['deployments'][0]['versions']
+              check(len(versions)==1 and versions[0]['percentage']==100,'Traffic split detected')
+              return versions[0]['version_id']
+          def switch(version):
+              api('/deployments',json.dumps(dict(strategy='percentage',versions=[dict(version_id=version,percentage=100)],annotations={'workers/message':'Webpayment invoice and upload update'})).encode())
+          def resources(v):return api('/versions/'+v)['resources']
+          def bindings(r):return {b['name']:b['type'] for b in r['bindings']}
+          def deploy():
+              old=current()
+              r=resources(old)
+              names=bindings(r)
+              check(names.get('DB')=='d1' and names.get('FILES')=='r2_bucket' and {'APP_SECRET','ADMIN_PASSWORD'}<=names.keys(),'Unexpected bindings')
+              files=update(api(''))
+              print('Source and required bindings verified')
+              runtime=r['script_runtime']
+              meta=dict(main_module='index.js',bindings=[dict(type='inherit',name=k) for k in names],compatibility_date=runtime['compatibility_date'],compatibility_flags=runtime.get('compatibility_flags') or [])
+              boundary=uuid.uuid4().hex
+              data=bytearray()
+              for name,content in dict(metadata=json.dumps(meta).encode(),**files).items():
+                  extra='' if name=='metadata' else f'; filename="{name}"'
+                  mime='application/json' if not extra else 'application/javascript+module'
+                  data.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"{extra}\r\nContent-Type: {mime}\r\n\r\n'.encode()+content+b'\r\n')
+              data.extend(f'--{boundary}--\r\n'.encode())
+              new=api('/versions',bytes(data),'multipart/form-data; boundary='+boundary)['id']
+              nr=resources(new)
+              check(bindings(nr)==names,'Bindings changed')
+              for key in ('DB','FILES'):
+                  select=lambda obj:next(b for b in obj['bindings'] if b['name']==key)
+                  check(select(nr)==select(r),'Storage target changed')
+              check(current()==old,'Concurrent deployment')
+              print('Storage bindings verified, activating version')
+              switch(new)
+              for attempt in range(8):
+                  time.sleep(5)
+                  try:
+                      def read(path):
+                          with urllib.request.urlopen('https://webpayment.kelvinc997z.workers.dev/'+path+'?verify='+uuid.uuid4().hex,timeout=8) as response:
+                              return response.read()
+                      if b'data-check-payment' in read('skrip.js') and b'/kelola/masuk' in read('kelola') and b'<h1>' in read('') and current()==new:
+                          print('Verified active version and live pages')
+                          return
+                  except (OSError,ValueError):pass
+              if current()==new:switch(old)
+              raise SystemExit('Health check failed, checked rollback')
+          if __name__=='__main__':deploy()
+          PYTHON
