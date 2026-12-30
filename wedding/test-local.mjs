@@ -5,6 +5,14 @@ const headers={'X-Hari':'1','Content-Type':'application/json'}
 const post=(path,d,h=headers)=>fetch(base+path,{headers:h,body:JSON.stringify(d),method:'POST'})
 const login=await post('auth',{password:readFileSync(process.env.WEDDING_KEY_FILE,'utf8').trim()})
 const admin={...headers,Cookie:login.headers.get('set-cookie').split(';')[0]}
+for(const layout of ['paper','embun']){
+ const page=await fetch(new URL('/?theme='+layout,base),{headers:admin})
+ assert.ok((await page.text()).includes('data-layout="'+layout+'"'))
+}
+for(const font of ['kaushan-script','quicksand','pinyon-script','newsreader']){
+ const file=await fetch(new URL('/fonts/'+font+'.woff2',base))
+ assert.equal(Buffer.from(await file.arrayBuffer()).subarray(0,4).toString(),'wOF2')
+}
 for (const scope of ['akad','ramah','all']){
  const {id}=await (await post('items/guests',{name:'QA',scope},admin)).json()
  const {config,guest}=await (await fetch(base+'invite?i='+id)).json()
@@ -13,9 +21,12 @@ for (const scope of ['akad','ramah','all']){
  assert.equal(!!config.values[45],scope!=='akad')
  const limit=config.theme?.limit||2
  assert.equal((await post('respond?i='+id,{rsvp:'yes',count:limit+1})).status,400)
- assert.equal((await post('respond?i='+id,{rsvp:'yes',count:limit})).status,200)
+ assert.equal((await post('respond?i='+id,{rsvp:'yes',count:limit,phone:'+62 812 0000 0000'})).status,200)
  const updated=await (await fetch(base+'invite?i='+id)).json()
  assert.equal(updated.guest.count,limit)
+ assert.ok(!('phone' in updated.guest))
+ const dashboard=await (await fetch(base+'admin',{headers:admin})).json()
+ assert.equal(dashboard.guests.find(g=>g.id===id).phone,'+62 812 0000 0000')
  assert.equal((await post('respond?i='+id,{rsvp:'no'})).status,200)
  assert.equal((await (await fetch(base+'invite?i='+id)).json()).guest.count,0)
  assert.equal((await post('items/guests',{id,remove:true},admin)).status,200)

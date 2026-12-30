@@ -114,3 +114,4 @@ output:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%
 #dyes input{padding:3px;height:40px}
 #atelier audio{max-width:100%}
 @media(max-width:1010px){.theme-grid{grid-template-columns:1fr}.paper-preview{position:static}.paper-preview iframe{height:750px}.theme-grid>div{min-width:0}.swatches span{padding:7px;gap:6px}.swatches label{font-size:11px}.swatches i{height:19px;width:19px}}
+#atelier [hidden]{display:none!important}

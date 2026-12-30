@@ -16,4 +16,10 @@ Di /admin#theme pilih Paper Atelier lalu Simpan tema. Tema Premiere tetap aktif 
 
 Tanggal kalender akad menggunakan hitung mundur. Atur waktu ramah tamah terpisah di Tema & fitur. Waktu mengikuti WIB dan kalender diunduh sebagai .ics. Batas orang per RSVP berlaku pada Paper Atelier. Angka pada daftar menunjukkan jumlah orang yang tercatat di tiap tautan. Audio opsional menerima MP3 milik pengguna hingga 8 MB dan baru diputar setelah sampul dibuka.
 
-Ilustrasi kebun dibuat dari SVG. Font Great Vibes disertakan dengan lisensi OFL di public/assets/vibes-license.txt.
+Ilustrasi kebun dibuat dari SVG. Font Pinyon Script dan Newsreader dimuat dari public/fonts, bersama lisensi OFL masing-masing.
+
+## Embun Pagi
+
+Pilih Embun Pagi di /admin#theme. Pratinjau berubah saat tema dipilih. Simpan tema untuk menerapkannya pada tautan tamu. Tema ini menggunakan ilustrasi lanskap cat air dengan palet tetap, Kaushan Script untuk nama dan judul, serta Quicksand untuk teks lainnya. Font dan lisensi OFL ada di public/fonts.
+
+Tanggal sampul mengikuti waktu acara yang tersedia untuk tamu. Jika waktu ramah tamah belum diatur, undangan khusus ramah tamah memakai teks tanggal dari editor. Formulir RSVP dapat menyimpan nomor WhatsApp opsional dan ucapan bersama konfirmasi. Nomor hanya ditampilkan pada daftar tamu admin. Ucapan baru menunggu moderasi.

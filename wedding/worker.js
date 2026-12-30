@@ -1,4 +1,4 @@
-import {paperPage,validateTheme,music} from './atelier.js'
+import {invitationPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
 import {DurableObject} from 'cloudflare:workers';import html from './index.html';import fields from './fields.json';import hash from './admin-hash.js';
 
@@ -61,7 +61,7 @@ class Wedding extends DurableObject{
   if(p==='/'){
    const landing='<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
    const layout=admin&&u.searchParams.has('theme')?u.searchParams.get('theme'):this.get('config','config').theme?.layout
-   const view=layout==='paper'?paperPage:html
+   const view=['paper','embun'].includes(layout)?invitationPage(layout):html
    return new Response(guest||admin?view:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'SAMEORIGIN'}})
   }
   if(!admin&&!guest)fail(p==='/api/admin'?401:403)
@@ -71,20 +71,21 @@ class Wedding extends DurableObject{
    if(!r||(!admin&&r.owner!=='public'))fail(404)
    return new Response(r.data,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
   }
-  if(p==='/gift-qr'&&!admin&&this.get('config','config').theme?.gifts===false&&this.get('config','config').theme.layout==='paper')fail(404)
+  if(p==='/gift-qr'&&!admin&&this.get('config','config').theme?.gifts===false&&this.get('config','config').theme.layout!=='classic')fail(404)
   if(p==='/gift-qr'&&this.get('config','config').values[113])fail(404)
   if(p==='/gift-qr')return new Response(Uint8Array.from(atob(gift),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private,no-store'}})
   const config=this.get('config','config')
   if(p==='/api/invite'){
    const values=Object.fromEntries(fields.map((f,i)=>[i,config.values[i]??f.value]))
-   if(guest&&config.theme?.layout==='paper'&&!config.theme.gifts){
+   if(guest&&config.theme&&config.theme.layout!=='classic'&&!config.theme.gifts){
     for(let i=93;i<=105;i++)values[i]=''
    }
    if(guest){
     values[6]=guest.name
     for(const i of (guest.scope==='akad'?[45,46,47,48,49,55]:guest.scope==='ramah'?[40,41,42,43,44,54]:[]))values[i]=''
    }
-   return json({config:{...config,values},guest,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+   const visitor=guest&&{name:guest.name,scope:guest.scope,rsvp:guest.rsvp,count:guest.count}
+   return json({config:{...config,values},guest:visitor,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
   }
   if(p==='/api/admin'&&admin)return json({fields,config,...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
   if(!post)fail(405)
@@ -107,7 +108,13 @@ class Wedding extends DurableObject{
     if(!['yes','no'].includes(d.rsvp))fail()
     const count=d.rsvp==='no'?0:(d.count??1)
     if(!Number.isInteger(count)||count<0||(d.rsvp==='yes'&&count<1)||count>(this.get('config','config').theme?.limit||2))fail()
-    this.put('guests',{...guest,rsvp:d.rsvp,count},id)
+    const phone=d.phone===undefined?guest.phone:str(d.phone,24)
+    if(phone&&!/^\+?[0-9 ()-]{6,24}$/.test(phone))fail()
+    const message=d.message===undefined?'':str(d.message,1000)
+    this.ctx.storage.transactionSync(()=>{
+     this.put('guests',{...guest,rsvp:d.rsvp,count,phone},id)
+     if(message)this.put('book',{name:guest.name,guest:id,message,approved:false},'msg-'+id)
+    })
    }else{
     const message=str(d.message,1000)||fail()
     this.put('book',{name:guest.name,guest:id,address:str(d.address||'',300),message,approved:false},'msg-'+id)

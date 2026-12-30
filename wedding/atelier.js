@@ -1,13 +1,16 @@
-export const paperPage = `<!doctype html><html lang="id"><head>
+export function invitationPage(layout){
+ const embun=layout==='embun'
+ return `<!doctype html><html lang="id" data-layout="${embun?'embun':'paper'}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><title>Undangan Pernikahan</title>
-<link rel="stylesheet" href="/paper.css"><script src="/photo.js" defer></script>
-<script src="/garden.js" defer></script><script src="/paper.js" defer></script>
+<link rel="stylesheet" href="/paper.css">${embun?'<link rel="stylesheet" href="/embun.css">':''}<script src="/photo.js" defer></script>
+${embun?'<script src="/embun.js" defer></script>':'<script src="/garden.js" defer></script>'}<script src="/paper.js" defer></script>
 </head><body><main>Memuat undangan…</main><output role="status"></output></body></html>`
+}
 
 export function validateTheme(input,fail){
  const result={}
- for(const [key,options] of Object.entries({layout:['classic','paper'],color:['garden','white','blue','burgundy','ivory','midnight']})){
+ for(const [key,options] of Object.entries({layout:['classic','paper','embun'],color:['garden','white','blue','burgundy','ivory','midnight']})){
   if(!options.includes(input[key]))fail()
   result[key]=input[key]
  }

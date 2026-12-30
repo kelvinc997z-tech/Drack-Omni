@@ -12,8 +12,9 @@ function themePanel(config){
  <div class="theme-grid"><div>
  <div class="box"><h2>Tema untuk tamu</h2><label><select name="layout" aria-label="Tema untuk tamu">
  <option value="classic" ${t.layout==='classic'?'selected':''}>Premiere · tema lama</option>
- <option value="paper" ${t.layout==='paper'?'selected':''}>Paper Atelier</option></select></label>
- <p>Pratinjau di sini selalu menampilkan Paper Atelier. Pilih Paper Atelier di atas untuk mengaktifkannya.</p>
+ <option value="paper" ${t.layout==='paper'?'selected':''}>Paper Atelier</option>
+ <option value="embun" ${t.layout==='embun'?'selected':''}>Embun Pagi</option></select></label>
+ <p id="theme-help"></p>
  <div class="swatches">${Object.entries(palettes).map(([k,[name,c]])=>`<label><input type="radio" name="color" value="${k}" ${k===t.color?'checked':''}><span><i style="background:${c}"></i>${name}</span></label>`).join('')}</div>
  ${checkbox('photos','Tampilkan foto dan galeri')}${checkbox('uploads','Terima foto tamu saat foto aktif')}
  </div>
@@ -31,7 +32,7 @@ function themePanel(config){
  <div class="box"><h2>Musik latar</h2>${checkbox('sound','Putar setelah undangan dibuka')}
  <label>Unggah MP3 milikmu, maksimal 8 MB<input type="file" name="mp3" accept="audio/mpeg,.mp3"></label>
  ${config.music?'<audio src="/api/music" controls preload="none"></audio>'+checkbox('remove','Hapus musik saat disimpan'):'<p>Belum ada musik yang diunggah.</p>'}</div></div>
- <div class="paper-preview"><div class="spread"><b>Pratinjau Paper Atelier</b><button type="button" id="restart" class="ghost" aria-label="Putar ulang">${icon('rotate-ccw')}</button></div><iframe src="/?theme=paper&preview=1" title="Pratinjau Paper Atelier"></iframe></div>
+ <div class="paper-preview"><div class="spread"><b id="theme-title"></b><button type="button" id="restart" class="ghost" aria-label="Putar ulang">${icon('rotate-ccw')}</button></div><iframe title="Pratinjau undangan"></iframe></div>
  </div></form>`
 }
 function mountTheme(){
@@ -48,7 +49,24 @@ function mountTheme(){
   return theme
  }
  function update(){frame.contentWindow.postMessage({atelier:options()},location.origin)}
- form.oninput=update
+ const layout=form.elements.layout
+ const titles={paper:'Paper Atelier',embun:'Embun Pagi',classic:'Premiere'}
+ function changeLayout(){
+  const key=layout.value
+  const heading=form.elements.heading
+  if(['The Wedding Of','Undangan Pernikahan'].includes(heading.value))heading.value=key==='embun'?'Undangan Pernikahan':'The Wedding Of'
+  $('#theme-help').textContent={
+   paper:'Paper Atelier · Pinyon Script dan Newsreader. Pilih palet warna untuk undangan.',
+   embun:'Embun Pagi · Kaushan Script dan Quicksand. Warna krem dan hijau lumut mengikuti ilustrasi.',
+   classic:'Premiere memakai desain asli. Untuk mengatur fitur lainnya, pilih Paper Atelier atau Embun Pagi.'
+  }[key]
+  form.querySelector('.swatches').hidden=key!=='paper'
+  form.querySelectorAll('.theme-grid > div:first-child > .box:not(:first-child), .theme-grid .box:first-child .toggle').forEach(el=>el.hidden=key==='classic')
+  frame.title=$('#theme-title').textContent='Pratinjau '+titles[key]
+  frame.src='/?theme='+key+'&preview=1'
+ }
+ changeLayout()
+ form.oninput=e=>{if(e.target===layout)changeLayout();else update()}
  window.onmessage=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.ready)update()}
  $('#restart').onclick=()=>{frame.src=frame.src}
  form.onsubmit=async e=>{
