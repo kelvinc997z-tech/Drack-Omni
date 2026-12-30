@@ -1,0 +1,146 @@
+import gift from './gift.js'
+import {DurableObject} from 'cloudflare:workers';import html from './index.html';import fields from './fields.json';import hash from './admin-hash.js';
+
+const fail=(n=400)=>{throw new Response('Gagal',{status:n})}
+const str=(v,n=150)=>typeof v==='string'&&v.length<=n?v.trim():fail()
+const url=v=>!v||/^https:\/\/\S+$/i.test(v)?v:fail()
+const json=v=>Response.json(v,{headers:{'cache-control':'no-store'}})
+const types=['guests','budget','tasks','photos','album','book']
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('')
+const router={
+ async fetch(req,env){
+  const u=new URL(req.url),p=u.pathname
+  if(p==='/admin'||p==='/admin/')return env.ASSETS.fetch(new URL('/admin.html',u))
+  if(p==='/'||p==='/gift-qr'||p.startsWith('/api/')||p.startsWith('/media/'))return env.WEDDING.getByName('couple').fetch(req)
+  return env.ASSETS.fetch(req)
+ }
+}
+class Wedding extends DurableObject{
+ constructor(ctx,env){
+  super(ctx,env)
+  this.sql=(...args)=>ctx.storage.sql.exec(...args).toArray()
+  this.sql('CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY,kind TEXT,body TEXT)')
+  this.sql('CREATE TABLE IF NOT EXISTS images (src TEXT PRIMARY KEY, data BLOB, owner TEXT)')
+  this.sql('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expiry INTEGER)')
+  if(!this.get('config','config')){
+   this.put('config',{date:'2027-07-02T08:00',values:{},stream:''},'config')
+   for(const name of ['Konfirmasi tanggal ramah tamah','Finalisasi daftar tamu','Pilih foto prewedding','Uji tautan live streaming'])this.put('tasks',{name,date:'',owner:'',done:false})
+  }
+ }
+ get(k,id){const r=this.sql('SELECT body FROM records WHERE kind=? AND id=?',k,id||'')[0];return r&&JSON.parse(r.body)}
+ list(k){return this.sql('SELECT id,body FROM records WHERE kind=? ORDER BY rowid DESC',k).map(r=>({...JSON.parse(r.body),id:r.id}))}
+ put(k,item,id=crypto.randomUUID()){
+  this.sql('INSERT OR REPLACE INTO records VALUES (?,?,?)',id,k,JSON.stringify(item))
+  return {id}
+ }
+ async fetch(req){
+  try{return await this.handle(req)}catch(e){if(e instanceof Response)return e;console.error(e.message);return new Response('Gagal',{status:500})}
+ }
+ async handle(req){
+  const u=new URL(req.url),p=u.pathname,post=req.method==='POST',id=u.searchParams.get('i')
+  if(post&&req.headers.get('X-Hari')!=='1')fail(403)
+  if(!post&&req.method!=='GET')fail(405)
+  const token=req.headers.get('cookie')?.match(/(?:^|; *)hari=([a-f0-9-]+)/)?.[1]||''
+  const admin=this.sql('SELECT 1 FROM sessions WHERE token=? AND expiry>?',token,Date.now()).length>0
+  if(p==='/api/auth'){
+   if(!post)return json({admin})
+   const d=await req.json()
+   this.sql('DELETE FROM sessions WHERE expiry<=? OR token=?',Date.now(),token)
+   let t=''
+   if(!d.logout){
+    if(await digest(str(d.password,100))!==(this.env.ADMIN_HASH||hash))fail(401)
+    t=crypto.randomUUID()
+    this.sql('INSERT INTO sessions VALUES(?,?)',t,Date.now()+86400000)
+   }
+   const r=json({})
+   r.headers.set('Set-Cookie',`hari=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t?86400:0}${u.protocol==='https:'?'; Secure':''}`)
+   return r
+  }
+  const guest=this.get('guests',id)
+  if(p==='/'){
+   const landing='<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
+   return new Response(guest||admin?html:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'DENY'}})
+  }
+  if(p.startsWith('/media/')){
+   const r=this.sql('SELECT owner,data FROM images WHERE src=?',p)[0]
+   if(!r||(!admin&&r.owner!=='public'))fail(404)
+   return new Response(r.data,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
+  }
+  if(!admin&&!guest)fail(403)
+  if(p==='/gift-qr')return new Response(Uint8Array.from(atob(gift),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private,no-store'}})
+  const config=this.get('config','config')
+  if(p==='/api/invite')return json({config,guest,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+  if(p==='/api/admin'&&admin)return json({fields,config,...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
+  if(!post)fail(405)
+  if(p==='/api/upload'){
+   const file=(await req.formData()).get('file')
+   if(!file||file.type!=='image/jpeg'||file.size>1800000||file.size<4)fail(413)
+   const bytes=await file.arrayBuffer()
+   if(new Uint8Array(bytes,0,2).join()!=='255,216')fail()
+   if(guest&&this.list('photos').filter(x=>x.guest===id).length>=12)fail(429)
+   const src='/media/'+crypto.randomUUID()+'.jpg'
+   this.sql('INSERT INTO images VALUES (?,?,?)',src,bytes,guest?id:'admin')
+   if(guest)this.put('photos',{src,guest:id,name:guest.name,approved:false})
+   return json({src})
+  }
+  const d=await req.json()
+  if(p==='/api/respond'&&guest){
+   if(d.rsvp){
+    if(!['yes','no'].includes(d.rsvp))fail()
+    this.put('guests',{...guest,rsvp:d.rsvp},id)
+   }else{
+    const message=str(d.message,1000)||fail()
+    this.put('book',{name:guest.name,guest:id,address:str(d.address||'',300),message,approved:false},'msg-'+id)
+   }
+   return json({})
+  }
+  if(!admin)fail(403)
+  const publish=src=>{
+   if(!this.sql("UPDATE images SET owner='public' WHERE src=? AND owner='admin' RETURNING src",src).length)fail()
+  }
+  if(p==='/api/config'){
+   const latest=this.get('config','config')
+   if(d.date){
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.date)||!Number.isFinite(Date.parse(d.date)))fail()
+    latest.date=d.date
+   }
+   if('stream' in d)latest.stream=url(str(d.stream,1500))
+   for(const [k,v] of Object.entries(d.values||{})){
+    if(!/^\d+$/.test(k)||!fields[k])fail()
+    if(fields[k].kind==='link')url(v)
+    if(fields[k].kind==='photo')publish(v)
+    latest.values[k]=str(v,3000)
+   }
+   return json(this.put('config',latest,'config'))
+  }
+  const k=p.split('/')[3]
+  if(!p.startsWith('/api/items/')||!types.includes(k))fail(404)
+  const x=d.id?this.get(k,d.id)||fail(404):{}
+  if(d.remove&&d.id){
+   this.sql('DELETE FROM records WHERE id=?',d.id)
+   if(x.src)this.sql('DELETE FROM images WHERE src=?',x.src)
+   return json({})
+  }
+  if(k==='book'||k==='photos'){
+   if(!d.id)fail()
+   x.approved=!!d.approved
+   if(x.src)this.sql('UPDATE images SET owner=? WHERE src=?',x.approved?'public':x.guest,x.src)
+  }else{
+   x.name=str(d.name)
+   if(!x.name&&k!=='album')fail()
+   if(k==='album'){publish(d.src);x.src=d.src}
+   if(k==='guests'){
+    if(!['all','akad','ramah'].includes(d.scope))fail()
+    x.scope=d.scope;x.group=str(d.group||'')
+   }
+   if(k==='tasks'){x.date=str(d.date||'',10);x.owner=str(d.owner||'');x.done=!!d.done}
+   if(k==='budget'){
+    if(![d.cost,d.paid].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e13)||d.paid>d.cost)fail()
+    x.cost=d.cost;x.paid=d.paid
+   }
+  }
+  return json(this.put(k,x,d.id))
+ }
+}
+
+export {Wedding};export default router
