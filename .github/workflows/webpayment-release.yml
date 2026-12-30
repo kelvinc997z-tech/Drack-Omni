@@ -1,12 +1,12 @@
 name: Webpayment isolated release
 on:
   push:
-    tags: ['webpayment-ec63c7ae718c']
+    tags: ['webpayment-db7fcd98fd8f']
 permissions: {}
 concurrency: webpayment-release
 jobs:
   release:
-    if: github.repository == 'kelvinc997z-tech/Drack-Omni' && github.ref == 'refs/tags/webpayment-ec63c7ae718c'
+    if: github.repository == 'kelvinc997z-tech/Drack-Omni' && github.ref == 'refs/tags/webpayment-db7fcd98fd8f'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -33,18 +33,19 @@ jobs:
                   check(name in patches and name not in out,'Unexpected module')
                   data=part.get_payload(decode=True)
                   before,after,edits=patches[name]
-                  check(digest(data)==before,'Source changed: '+name)
+                  if digest(data)==after:edits=[]
+                  check(digest(data) in (before,after),'Source changed: '+name)
                   for a,b,x in reversed(edits):data=data[:a]+x.encode()+data[b:]
                   check(digest(data)==after,'Patch mismatch')
                   out[name]=data
               check(out.keys()==patches.keys(),'Module count changed')
               return out
           base='https://api.cloudflare.com/client/v4/accounts/'+os.environ['ACCOUNT']+'/workers/scripts/webpayment'
-          def api(path,body=None,ctype='application/json'):
+          def api(path,body=None,ctype='application/json',method=None):
               headers={'Authorization':'Bearer '+os.environ['TOKEN']}
               if body is not None:headers['Content-Type']=ctype
               try:
-                  with urllib.request.urlopen(urllib.request.Request(base+path,data=body,headers=headers),timeout=50) as r:
+                  with urllib.request.urlopen(urllib.request.Request(base+path,data=body,headers=headers,method=method),timeout=50) as r:
                       data=r.read()
               except urllib.error.HTTPError as e:
                   try:codes=[int(x['code']) for x in json.loads(e.read())['errors']]
@@ -104,5 +105,16 @@ jobs:
                   except OSError:print('Check site independently')
                   return
               raise SystemExit('Verify activation')
-          if __name__=='__main__':deploy()
+          def domain():
+              host='beatrice.drackpay.online'
+              origins=[dict(hostname=host,zone_name='drackpay.online')]
+              plan=api('/domains/changeset?replace_state=false',json.dumps(origins).encode())
+              check(not plan.get('conflicting') and not plan.get('removed') and not any(d.get('modified') for d in plan.get('updated',[])),'Existing record conflict')
+              if plan.get('added'):
+                  check(len(plan['added'])==1 and plan['added'][0]['hostname']==host,'Unexpected domain change')
+                  api('/domains/records',json.dumps(dict(origins=origins,override_scope=False,override_existing_origin=False,override_existing_dns_record=False)).encode(),method='PUT')
+              print('Domain configuration accepted')
+          if __name__=='__main__':
+              deploy()
+              domain()
           PYTHON
