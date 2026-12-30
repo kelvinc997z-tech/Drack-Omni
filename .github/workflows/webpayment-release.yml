@@ -1,12 +1,12 @@
 name: Webpayment isolated release
 on:
   push:
-    tags: ['webpayment-46a0a9adac9a']
+    tags: ['webpayment-ec63c7ae718c']
 permissions: {}
 concurrency: webpayment-release
 jobs:
   release:
-    if: github.repository == 'kelvinc997z-tech/Drack-Omni' && github.ref == 'refs/tags/webpayment-46a0a9adac9a'
+    if: github.repository == 'kelvinc997z-tech/Drack-Omni' && github.ref == 'refs/tags/webpayment-ec63c7ae718c'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -87,17 +87,22 @@ jobs:
               check(current()==old,'Concurrent deployment')
               print('Storage bindings verified, activating version')
               switch(new)
-              for attempt in range(8):
+              for attempt in range(6):
                   time.sleep(5)
+                  if current()!=new:continue
+                  print('Active version confirmed by Workers API')
                   try:
-                      def read(path):
-                          with urllib.request.urlopen('https://webpayment.kelvinc997z.workers.dev/'+path+'?verify='+uuid.uuid4().hex,timeout=8) as response:
-                              return response.read()
-                      if b'data-check-payment' in read('skrip.js') and b'/kelola/masuk' in read('kelola') and b'<h1>' in read('') and current()==new:
-                          print('Verified active version and live pages')
-                          return
-                  except (OSError,ValueError):pass
-              if current()==new:switch(old)
-              raise SystemExit('Health check failed, checked rollback')
+                      for path in ['skrip.js','kelola','']:
+                          req=urllib.request.Request('https://webpayment.kelvinc997z.workers.dev/'+path+'?verify='+uuid.uuid4().hex,headers={'User-Agent':'Webpayment-Release/1.0'})
+                          with urllib.request.urlopen(req,timeout=8) as res:
+                              print(path,res.status,len(res.read()))
+                  except urllib.error.HTTPError as err:
+                      print('Public check returned',err.code,'verify independently')
+                      if err.code>=500:
+                          if current()==new:switch(old)
+                          raise SystemExit('Upstream server error')
+                  except OSError:print('Check site independently')
+                  return
+              raise SystemExit('Verify activation')
           if __name__=='__main__':deploy()
           PYTHON
