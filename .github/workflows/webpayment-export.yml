@@ -1,0 +1,37 @@
+name: Webpayment - export Worker source
+on:
+  push:
+    branches: [webpayment-export]
+    paths: [.github/workflows/webpayment-export.yml]
+  workflow_dispatch:
+
+permissions: {}
+concurrency: webpayment-export
+
+jobs:
+  export:
+    if: github.ref == 'refs/heads/webpayment-export' && github.repository == 'kelvinc997z-tech/Drack-Omni' && github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read webpayment code only
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ACCOUNT" =~ ^[[:xdigit:]]{32}$ && -n "$TOKEN" ]]
+          umask 077
+          curl --fail --silent --show-error --retry 2 --max-time 60 \
+            --header "Authorization: Bearer $TOKEN" \
+            --output webpayment.bundle \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/webpayment"
+          test -s webpayment.bundle
+      - name: Retain private snapshot for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: webpayment-source
+          path: webpayment.bundle
+          if-no-files-found: error
+          retention-days: 1
