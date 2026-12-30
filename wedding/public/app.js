@@ -18,6 +18,7 @@ $('.obtn-widget').onclick = e => {
   all('.dl-content .wow').forEach(el=>observer.observe(el))
 }
 function countdown(){
+  if(!Number.isFinite(window.weddingTime))return
   const seconds = Math.max(0,Math.floor((window.weddingTime-Date.now())/1000))
   const parts = [seconds/86400,seconds/3600%24,seconds/60%60,seconds%60]
   all('.db-cd span').forEach((el,i)=>el.textContent=String(Math.floor(parts[i])).padStart(2,'0'))

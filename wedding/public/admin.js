@@ -11,13 +11,19 @@ const val=k=>D.config.values[k]??D.fields[k].value
 const pic=k=>'/'+val(k).replace(/^\//,'')
 const day=s=>new Date(s+'T12:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
 const dialog=$('dialog')
-let D,page,group=0,timer
+let D,page,group=0,timer,dirty=false,saving=false
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+document.addEventListener('input',e=>{if(e.target.closest('section form')&&e.target.id!=='group')dirty=true})
+function discard(){
+ if(saving||dirty&&!confirm('Tinggalkan perubahan yang belum disimpan?'))return false
+ dirty=false;return true
+}
 function note(msg){clearTimeout(timer);$('output').textContent=msg;timer=setTimeout(()=>$('output').textContent='',3500)}
 async function api(path,data){
  const form=data instanceof FormData
  const r=await fetch('/api/'+path,data?{method:'POST',headers:{'X-Hari':'1',...form?{}:{'Content-Type':'application/json'}},body:form?data:JSON.stringify(data)}:{})
  if(!r.ok){
-  if(r.status===401&&path!=='auth')location.reload()
+  if([401,403].includes(r.status)&&path!=='auth'){alert('Sesi admin berakhir. Masuk lagi untuk melanjutkan.');location.reload()}
   throw Error(({401:'Kunci admin salah.',413:'Ukuran berkas terlalu besar.',429:'Batas tercapai. Coba lagi nanti.',400:'Periksa isian, tautan HTTPS, atau format foto.'})[r.status]||'Gagal menyimpan data. Coba lagi.')
  }
  return r.json()
@@ -36,15 +42,15 @@ async function start(){
   lucide.createIcons();return
  }
  await refresh()
- window.onhashchange=()=>{group=0;refresh();scrollTo(0,0)}
+ window.onhashchange=()=>{if(!discard())return history.replaceState(null,'','#'+page);group=0;refresh();scrollTo(0,0)}
 }
 async function refresh(){D=await api('admin');render()}
-const action=(a,i,t='',cls='ghost')=>`<button type="button" class="${cls}" data-act="${a}" aria-label="${esc(t||({pencil:'Edit', 'trash-2':'Hapus',x:'Tutup',menu:'Menu',check:'Selesai'}[i]||a))}">${i?icon(i):''}${t}</button>`
+const action=(a,i,t='',cls='ghost')=>`<button type="button" class="${cls}" data-act="${a}" aria-label="${esc(t||({pencil:'Edit', 'trash-2':'Hapus',x:'Tutup',menu:'Menu',check:'Selesai'}[i]||(a.startsWith('toggle')?'Tandai selesai':a)))}">${i?icon(i):''}${t}</button>`
 const empty=(i,t)=>`<div class="empty">${icon(i)}${t}</div>`
 function render(){
  page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home'
  $('aside').innerHTML=logo+Object.entries(pages).map(([k,[t,i]])=>({home:'<small>Menu utama</small>',photos:'<small>Kenangan</small>'}[k]||'')+`<a href="#${k}" class="${page===k?'active':''}">${icon(i)}${t}</a>`).join('')+`<footer>${action('logout','log-out','Keluar','ghost')}</footer>`
- $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><a class="btn outline" target="_blank" href="/">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
+ $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><a class="btn outline" target="_blank" href="/" aria-label="Lihat undangan">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
  const {guests,tasks,budget,photos,book,album,config}=D
  const yes=guests.filter(x=>x.rsvp==='yes').length,no=guests.filter(x=>x.rsvp==='no').length,n=guests.length
  const done=tasks.filter(x=>x.done).length
@@ -65,7 +71,7 @@ function render(){
  }
  if(page==='tasks')s=title('Planner pernikahan','Tentukan penanggung jawab dan tenggat setiap tugas.','Tambah tugas')+`<div class="box"><b>${done} dari ${tasks.length} tugas selesai</b><progress value="${done}" max="${tasks.length||1}"></progress>${plan(tasks)}</div>`
  if(page==='budget')s=title('Anggaran pernikahan','Catat biaya dan pembayaran tiap kebutuhan.','Tambah biaya')+stats([['budget','wallet','Total biaya',money(cost),''],['budget','check','Dibayar',money(paid),'','green'],['budget','clock','Sisa tagihan',money(cost-paid),'','gold'],['budget','percent','Terbayar',(cost?Math.round(paid/cost*100):0)+'%','','blue']])+`<div class="box">${budget.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b><p>${money(x.cost)} · Terbayar ${money(x.paid)}</p></div>${tools(x)}</div>`).join('')||empty('wallet','Belum ada biaya')}</div>`
- if(page==='guests')s=title('Daftar tamu & tautan','Setiap tamu mendapat satu tautan pribadi sesuai pilihan acara.','Tambah tamu')+`<div class="box"><input type="search" placeholder="Cari nama atau kelompok">${guests.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b> <span class="badge">${({yes:'Hadir',no:'Tidak hadir'})[x.rsvp]||'Belum jawab'}</span><small>${esc(x.group)} · ${scopes[x.scope]}</small></div><div class="row actions">${action('copy:guests:'+x.id,'link','Salin link','soft')}<a target="_blank" href="/?i=${x.id}" class="ghost" aria-label="Buka">${icon('external-link')}</a>${tools(x)}</div></div>`).join('')||empty('users','Tambahkan tamu untuk membuat tautan undangan.')}</div>`
+ if(page==='guests')s=title('Daftar tamu & tautan','Setiap tamu mendapat satu tautan pribadi sesuai pilihan acara.','Tambah tamu')+`<div class="box"><input type="search" placeholder="Cari nama atau kelompok">${guests.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b> <span class="badge">${({yes:'Hadir',no:'Tidak hadir'})[x.rsvp]||'Belum jawab'}</span><small>${esc(x.group)} · ${scopes[x.scope]}</small></div><div class="row actions">${action('copy:guests:'+x.id,'link','Salin link','soft')}<a target="_blank" href="/?i=${x.id}&preview=1" class="ghost" aria-label="Pratinjau tamu">${icon('external-link')}</a>${tools(x)}</div></div>`).join('')||empty('users','Tambahkan tamu untuk membuat tautan undangan.')}</div>`
  if(page==='book')s=title('Buku tamu','Hanya nama dan ucapan yang disetujui akan tampil di undangan.')+`<div class="box">${book.map(x=>`<div class="spread line"><div><b>${esc(x.name)}</b><p>${esc(x.message)}</p><small>${esc(x.address)}</small></div>${mod(x)}</div>`).join('')||empty('book-heart','Ucapan tamu akan muncul di sini.')}</div>`
  if(page==='photos'||page==='album')s=(page==='photos'?title('Foto tamu','Tinjau foto sebelum menampilkannya di undangan.'):title('Album prewedding','Foto yang ditambahkan langsung tampil di galeri undangan.','Tambah foto'))+`<div class="gallery">${D[page].map(x=>`<div class="box"><a target="_blank" href="${x.src}"><img src="${x.src}"></a><h3>${esc(x.name)}</h3>${page==='photos'?mod(x):action('delete:album:'+x.id,'trash-2','Hapus')}</div>`).join('')}</div>`+(D[page].length?'':empty('images','Belum ada foto'))
  if(page==='stream')s=title('Live streaming','Hubungkan tombol siaran dengan YouTube Live, Zoom, atau layanan lain.')+`<form class="box" id="stream"><label>URL siaran HTTPS<input name="stream" type="url" pattern="https://.*" value="${esc(config.stream)}" placeholder="https://…"></label><p>Kosongkan untuk menyembunyikan siaran. Ubah teks di Editor undangan → Hadiah & siaran.</p><br><button>Simpan tautan</button> ${config.stream?`<a href="${esc(config.stream)}" target="_blank" class="ghost">Uji tautan ↗</a>`:''}</form>`
@@ -81,17 +87,23 @@ function render(){
  }
  $('section').innerHTML=s
  lucide.createIcons()
- if($('#group'))$('#group').onchange=e=>{group=+e.target.value;render();scrollTo(0,0)}
- if($('[type=search]'))$('[type=search]').oninput=e=>document.querySelectorAll('.line').forEach(el=>el.style.display=el.innerText.toLowerCase().includes(e.target.value.toLowerCase())?'':'none')
+ if($('#group'))$('#group').onchange=e=>{if(!discard()){e.target.value=group;return}group=+e.target.value;render();scrollTo(0,0)}
+ if($('[type=search]'))$('[type=search]').oninput=e=>document.querySelectorAll('.line').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(e.target.value.toLowerCase())?'':'none')
  if($('section form'))$('section form').onsubmit=async e=>{
   e.preventDefault()
+  if(saving)return
+  saving=true
+  const btn=e.target.querySelector('button')
+  btn.disabled=true
+  try{
   const d={values:{}}
   for(let [k,v] of new FormData(e.target)){
    if(k==='stream'||k==='date')d[k]=v
    else if(v instanceof File){if(v.size)d.values[k]=await upload(v)}
    else if(v!==val(k))d.values[k]=v
   }
-  await api('config',d);await refresh();note('Perubahan disimpan')
+  await api('config',d);dirty=false;await refresh();note('Perubahan disimpan')
+  }finally{saving=false;btn.disabled=false}
  }
 }
 
@@ -103,7 +115,7 @@ document.addEventListener('click',async e=>{
  const [act,k,id]=btn.dataset.act.split(':')
  const x=D?.[k]?.find(v=>v.id===id)||{}
  if(act==='menu')return $('aside').classList.toggle('open')
- if(act==='logout'){await api('auth',{logout:true});location.reload();return}
+ if(act==='logout'){if(!discard())return;await api('auth',{logout:true});location.reload();return}
  if(act==='editor'){location.hash='editor';return}
  if(act==='close')return dialog.close()
  if(act==='copy'){

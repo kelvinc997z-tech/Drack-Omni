@@ -7,3 +7,5 @@ Workflow deploy-wedding.yml menggunakan CLOUDFLARE_API_TOKEN dan CLOUDFLARE_ACCO
 Buat tamu lalu salin tautan khusus. Siapa pun yang menerima tautan itu bisa merespons atas nama tamu tersebut. Hapus entri tamu untuk mencabut tautannya. Pemilihan acara mengatur tampilan, bukan kerahasiaan antaracara. Satu RSVP dan ucapan terakhir per tautan. Foto dan ucapan perlu persetujuan. Album prewedding menggantikan galeri contoh. Siaran memakai URL HTTPS eksternal.
 
 Periksa tanggal ramah tamah, informasi rekening, alamat, QR dan tautan sebelum membagikan. Ubah tanggal tertulis pada setiap bagian secara terpisah dari hitung mundur. Periksa pratinjau untuk teks panjang pada desain berukuran tetap.
+
+Uji regresi lokal saat Wrangler berjalan di port 8787 dengan WEDDING_KEY_FILE=/path/ke/berkas-kunci node test-local.mjs. Pengujian membuat dan mencabut tautan uji untuk tiap pilihan acara. Pratinjau admin tidak mengirim RSVP, ucapan, atau foto.

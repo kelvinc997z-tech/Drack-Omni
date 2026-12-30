@@ -56,26 +56,35 @@ class Wedding extends DurableObject{
    r.headers.set('Set-Cookie',`hari=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t?86400:0}${u.protocol==='https:'?'; Secure':''}`)
    return r
   }
-  const guest=this.get('guests',id)
+  let guest=this.get('guests',id)
   if(p==='/'){
    const landing='<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
    return new Response(guest||admin?html:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'DENY'}})
   }
+  if(!admin&&!guest)fail(p==='/api/admin'?401:403)
   if(p.startsWith('/media/')){
    const r=this.sql('SELECT owner,data FROM images WHERE src=?',p)[0]
    if(!r||(!admin&&r.owner!=='public'))fail(404)
    return new Response(r.data,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
   }
-  if(!admin&&!guest)fail(403)
+  if(p==='/gift-qr'&&this.get('config','config').values[113])fail(404)
   if(p==='/gift-qr')return new Response(Uint8Array.from(atob(gift),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private,no-store'}})
   const config=this.get('config','config')
-  if(p==='/api/invite')return json({config,guest,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+  if(p==='/api/invite'){
+   const values=Object.fromEntries(fields.map((f,i)=>[i,config.values[i]??f.value]))
+   if(guest){
+    values[6]=guest.name
+    for(const i of (guest.scope==='akad'?[45,46,47,48,49,55]:guest.scope==='ramah'?[40,41,42,43,44,54]:[]))values[i]=''
+   }
+   return json({config:{...config,values},guest,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+  }
   if(p==='/api/admin'&&admin)return json({fields,config,...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
   if(!post)fail(405)
   if(p==='/api/upload'){
    const file=(await req.formData()).get('file')
    if(!file||file.type!=='image/jpeg'||file.size>1800000||file.size<4)fail(413)
    const bytes=await file.arrayBuffer()
+   if(guest)guest=this.get('guests',id)||fail(403)
    if(new Uint8Array(bytes,0,2).join()!=='255,216')fail()
    if(guest&&this.list('photos').filter(x=>x.guest===id).length>=12)fail(429)
    const src='/media/'+crypto.randomUUID()+'.jpg'
@@ -85,6 +94,7 @@ class Wedding extends DurableObject{
   }
   const d=await req.json()
   if(p==='/api/respond'&&guest){
+   guest=this.get('guests',id)||fail(403)
    if(d.rsvp){
     if(!['yes','no'].includes(d.rsvp))fail()
     this.put('guests',{...guest,rsvp:d.rsvp},id)
@@ -94,11 +104,11 @@ class Wedding extends DurableObject{
    }
    return json({})
   }
-  if(!admin)fail(403)
+  if(!admin)fail(401)
   const publish=src=>{
    if(!this.sql("UPDATE images SET owner='public' WHERE src=? AND owner='admin' RETURNING src",src).length)fail()
   }
-  if(p==='/api/config'){
+  if(p==='/api/config')return this.ctx.storage.transactionSync(()=>{
    const latest=this.get('config','config')
    if(d.date){
     if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.date)||!Number.isFinite(Date.parse(d.date)))fail()
@@ -108,11 +118,14 @@ class Wedding extends DurableObject{
    for(const [k,v] of Object.entries(d.values||{})){
     if(!/^\d+$/.test(k)||!fields[k])fail()
     if(fields[k].kind==='link')url(v)
-    if(fields[k].kind==='photo')publish(v)
+    if(fields[k].kind==='photo'){
+     publish(v)
+     if(latest.values[k])this.sql('DELETE FROM images WHERE src=?',latest.values[k])
+    }
     latest.values[k]=str(v,3000)
    }
    return json(this.put('config',latest,'config'))
-  }
+  })
   const k=p.split('/')[3]
   if(!p.startsWith('/api/items/')||!types.includes(k))fail(404)
   const x=d.id?this.get(k,d.id)||fail(404):{}
