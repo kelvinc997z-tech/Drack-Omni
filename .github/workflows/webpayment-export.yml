@@ -10,11 +10,11 @@ concurrency: webpayment-export
 
 jobs:
   export:
-    if: github.ref == 'refs/heads/webpayment-export' && github.repository == 'kelvinc997z-tech/Drack-Omni' && github.event.repository.private
+    if: github.ref == 'refs/heads/webpayment-export' && github.repository == 'kelvinc997z-tech/Drack-Omni'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read webpayment code only
+      - name: Read and encrypt webpayment source
         env:
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -23,15 +23,43 @@ jobs:
           set -euo pipefail
           [[ "$ACCOUNT" =~ ^[[:xdigit:]]{32}$ && -n "$TOKEN" ]]
           umask 077
-          curl --fail --silent --show-error --retry 2 --max-time 60 \
+          cat > "$RUNNER_TEMP/public.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEGTCCAoGgAwIBAgIUWbIaY9yKf5HUyEux+DlOJt0A9QwwDQYJKoZIhvcNAQEL
+          BQAwHDEaMBgGA1UEAwwRd2VicGF5bWVudC1leHBvcnQwHhcNMjYxMjMwMDQxOTI5
+          WhcNMjcwMTA2MDQxOTI5WjAcMRowGAYDVQQDDBF3ZWJwYXltZW50LWV4cG9ydDCC
+          AaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAKXosANrt1fafkzgwT0VaJMA
+          hY4sHRS+g6U0dhDDNp6KxgQsu4COfS9sxi+3+vBe6EmMrshgWefJnm5Gz0HHOIbn
+          prt7Q6CChWFZhnyR6XIexpEtCc3QuqeNE7754xeZj2xsXmP3deZU2nlSMWdo1SiL
+          NNPUWGLPBTJYRG1BJNHd/Smto2P/vqRdecguWna0Wf5DPGQSWGdz6ug/8DvD1Yvr
+          Vf1Nojkvq3ekAZgXpW6JgI2LNYxThZskhbg9TGrBaFiKA22S+Pj7+qNRc+uhfg+1
+          34yBHDa8AJ3MaBeu7lEPTFbiRSka3Lx2LwONWRGGd1SGVfZxEp8VbZujNz8xlQhc
+          FKa1BGxh5TWGHObilC3t9BJ7VoCcxWGFdqKiIzAhqSFh7nfiI4nwDSVZNAiHUsm6
+          bZjyjMhVGS8bg/UnsLp49nF79cS6eig920hsmbHAKBxcLdJWd3pDUf4GuAMndxO1
+          fPCZbEhpr+ABVTj2NDmTgcAHf2haVJtMNpSl6FUT8QIDAQABo1MwUTAdBgNVHQ4E
+          FgQU6uwAYTQtqi6m1HX8XD9s61pFW0QwHwYDVR0jBBgwFoAU6uwAYTQtqi6m1HX8
+          XD9s61pFW0QwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAKTXw
+          +Mu/FD2t+Xvv6UXgULK7+CFTe1wg2g/Pex0IqHbelLNbFBz+o/diYnh/3hNGQSrg
+          9hYNBw8vU7INFaxNI1VpgDdlyqt6PoxXCctEjesxi6x2ZXyfwfzbH8jPK3hQJ3Dq
+          jS8LL7bRokg46j9e/p8CyC0X69I9IEwo9+BlKzKzk9hP0h2cOaXEC+0j/3nFJ2Oj
+          PW58wW2YAbOu3MMSdlxeRE2l+zLbdbcNK/NFJZ/QTsXXQXj2W5mkr80DJkjrSiUo
+          iVtbjPyFBUPbfINYIWrLxqxLkJ4Ey25BGDON4jGHA+sGauoZYbcs0TVQEVcpoyrI
+          SHJH2RApl2cUJDNpb4N8ywoZPc9Y1uDn9sNS9Tyo2Nsss/zHefLGwStcjeGbVi32
+          KQiLGFieuLBHGFZNZU7S56X/D3AJHzV8Fld+Suws1FX5mZC/tZHPwYrxT9pLc2GS
+          saEoVXaNqzh9XuNRpYq/yMDsFixHah4uHd1yxZzE1iCV5/F2oyEcceOhugP0
+          -----END CERTIFICATE-----
+          CERT
+          openssl x509 -in "$RUNNER_TEMP/public.pem" -checkend 0 -noout
+          curl --fail --silent --show-error --max-time 90 --proto '=https' \
             --header "Authorization: Bearer $TOKEN" \
-            --output webpayment.bundle \
-            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/webpayment"
-          test -s webpayment.bundle
-      - name: Retain private snapshot for one day
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/webpayment" |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out webpayment.cms \
+              -recip "$RUNNER_TEMP/public.pem" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+          test -s webpayment.cms
+      - name: Retain encrypted snapshot for one day
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: webpayment-source
-          path: webpayment.bundle
+          path: webpayment.cms
           if-no-files-found: error
           retention-days: 1
