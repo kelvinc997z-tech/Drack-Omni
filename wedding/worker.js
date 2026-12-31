@@ -1,6 +1,7 @@
 import {guestHost,guestRoute} from './guest-domain.js'
 import {remaining,requireUploader,uploadsOn,saveVideo,playVideo} from './guest-media.js'
-import {designHelp} from './design-help.js'
+import {dashboardHelp} from './dashboard-help.js'
+import {designHelp,ask} from './design-help.js'
 import {saveArtwork} from './artwork-store.js'
 import {invitationPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
@@ -68,9 +69,10 @@ class Wedding extends DurableObject{
    r.headers.set('Set-Cookie',`hari=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t?86400:0}${u.protocol==='https:'?'; Secure':''}`)
    return r
   }
-  if(p==='/api/design-help'){
+  if(p==='/api/design-help'||p==='/api/dashboard-help'){
    if(!admin)fail(401)
    if(!post)fail(405)
+   if(p==='/api/dashboard-help')return dashboardHelp(this,req,fail,json,ask)
    return designHelp(this,req,fail,json)
   }
   if(p==='/api/guest-link'&&post&&admin){
@@ -96,11 +98,12 @@ class Wedding extends DurableObject{
   if(post&&p==='/api/video')return saveVideo(req,this,uploader,fail,json)
   if(uploadKey&&!(post&&p==='/api/upload'&&uploader))fail(403)
   if(p==='/'){
-   const landing=guestOnly?'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><p>Gunakan tautan pribadi dari kedua mempelai.</p></html>':'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
+   const landing=guestOnly?'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><p>Gunakan tautan pribadi dari kedua mempelai.</p></html>':'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Drack Days</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
    const layout=admin&&u.searchParams.has('theme')?u.searchParams.get('theme'):this.get('config','config').theme?.layout
    const view=['paper','embun'].includes(layout)?invitationPage(layout):html
    return new Response(guest||admin?view:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'SAMEORIGIN'}})
   }
+  if(p==='/api/chat-apply'&&!admin)fail(401)
   if(!admin&&!guest&&!uploadKey)fail(p==='/api/admin'?401:403)
   if(p==='/api/music')return music(req,this,admin,fail,json)
   if(p.startsWith('/media/')){
@@ -174,6 +177,11 @@ class Wedding extends DurableObject{
   }
   if(p==='/api/config')return this.ctx.storage.transactionSync(()=>{
    const latest=this.get('config','config')
+   if(d.expected){
+    for(const key of Object.keys(d.expected)){
+     if(!['stream','theme','date','values'].includes(key)||JSON.stringify(latest[key]??null)!==JSON.stringify(d.expected[key]))fail(409)
+    }
+   }
    const discard=src=>this.sql('DELETE FROM images WHERE src=?',src)
    if(d.design){
     saveArtwork(latest,d.design,publish,discard,fail)
@@ -206,15 +214,37 @@ class Wedding extends DurableObject{
    }
    return json(this.put('config',latest,'config'))
   })
+  if(p==='/api/chat-apply'){
+   const {area,items}=d
+   if(!types.includes(area)||!Array.isArray(items)||!items.length||items.length>20)fail()
+   // Check the preview against current data inside the same transaction.
+   return this.ctx.storage.transactionSync(()=>{
+    const results=items.map(({id,before,values,remove})=>{
+     if(id!==undefined&&(typeof id!=='string'||!id))fail()
+     if(!values||typeof values!=='object'||Array.isArray(values)||values.id||values.remove||!id&&remove)fail()
+     if(items.length>1&&(id||!['guests','tasks','budget'].includes(area)))fail()
+     if(id){
+      const current=this.get(area,id)
+      if(!current||JSON.stringify(current)!==JSON.stringify(before))fail(409)
+     }
+     if(area==='album'&&!remove)fail()
+     return this.saveItem(area,{...values,id,remove},publish,true)
+    })
+    return json(results)
+   })
+  }
   const k=p.split('/')[3]
   if(!p.startsWith('/api/items/')||!types.includes(k))fail(404)
+  return json(this.saveItem(k,d,publish,false))
+ }
+ saveItem(k,d,publish,chat){
   const x=d.id?this.get(k,d.id)||fail(404):{}
   if(d.remove&&d.id){
    this.sql('DELETE FROM records WHERE id=?',d.id)
    if(k==='guests'&&x.uploadKey)this.sql("DELETE FROM records WHERE kind='upload-keys' AND id=?",x.uploadKey)
    if(k==='photos'&&x.kind==='video')this.sql('DELETE FROM clips WHERE id=?',d.id)
    if(x.src)this.sql('DELETE FROM images WHERE src=?',x.src)
-   return json({})
+   return {}
   }
   if(k==='book'||k==='photos'){
    if(!d.id)fail()
@@ -227,6 +257,23 @@ class Wedding extends DurableObject{
    if(k==='guests'){
     if(!['all','akad','ramah'].includes(d.scope))fail()
     x.scope=d.scope;x.group=str(d.group||'')
+    if(chat&&'phone' in d){
+     const phone=str(d.phone,24)
+     if(phone&&!/^[+0-9 ()-]{6,24}$/.test(phone))fail()
+     x.phone=phone
+    }
+    if(chat&&'rsvp' in d){
+     if(!['yes','no','pending'].includes(d.rsvp))fail()
+     const limit=this.get('config','config').theme?.limit||2
+     if(d.rsvp==='yes'&&(!Number.isInteger(d.count)||d.count<1||d.count>limit))fail()
+     if(d.rsvp==='pending')delete x.rsvp
+     else x.rsvp=d.rsvp
+     x.count=d.rsvp==='yes'?d.count:0
+    }
+   }
+   if(chat&&k==='tasks'&&d.date){
+    const parsed=new Date(d.date+'T12:00Z')
+    if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==d.date)fail()
    }
    if(k==='tasks'){x.date=str(d.date||'',10);x.owner=str(d.owner||'');x.done=!!d.done}
    if(k==='budget'){
@@ -234,7 +281,7 @@ class Wedding extends DurableObject{
     x.cost=d.cost;x.paid=d.paid
    }
   }
-  return json(this.put(k,x,d.id))
+  return this.put(k,x,d.id)
  }
 }
 

@@ -20,7 +20,7 @@ function saveDate(date,title,place){
  const instant=Date.parse(date+'+07:00')
  const stamp=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace('.000','')
  const escapeICS=s=>s.replace(/[\\,;]/g,'\\$&').replace(/\r?\n/g,'\\n')
- const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Satu Hari//Wedding//ID','BEGIN:VEVENT','UID:'+instant+'@wedding.drack.online','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(instant),'SUMMARY:'+escapeICS(title),'LOCATION:'+escapeICS(place),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
+ const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Drack Days//Wedding//ID','BEGIN:VEVENT','UID:'+instant+'@wedding.drack.online','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(instant),'SUMMARY:'+escapeICS(title),'LOCATION:'+escapeICS(place),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}))
  a.download='undangan.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)

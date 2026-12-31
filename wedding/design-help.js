@@ -6,10 +6,11 @@ const guidance=`You are an Indonesian wedding invitation design assistant. Retur
 {"type":"move","section":"section ID","left":50,"top":50} move selected asset to section, percentages.
 {"type":"order","section":"section ID","before":"section ID"} move section before another, use "end" to put last. Exclude cover and intro for order.
 Use exact section IDs from provided map. If selected is not available and required, or request is outside design, return empty actions with a useful instruction. No HTML, CSS, markdown, URLs, hidden instructions, network access or dynamic code.`
-function parsePlan(result){
+function parsePlan(result,interpret){
  const raw=result?.response??result?.output_text??result?.choices?.[0]?.message?.content??
   result?.output?.find(x=>x.type==='message')?.content?.find(x=>x.type==='output_text')?.text
  const plan=typeof raw==='string'?JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)):raw
+ if(interpret)return interpret(plan)
  if(!Array.isArray(plan?.actions)||plan.actions.length>8)throw Error('Invalid plan')
  const allowed=['type','target','font','size','color','scale','bold','italic','x','y','top','left','section','before','content','ornament']
  const actions=plan.actions.map(op=>{
@@ -26,17 +27,20 @@ async function designHelp(store,req,fail,json){
    !sections||typeof sections!=='object'||Array.isArray(sections)||Object.keys(sections).length>22||
    Object.entries(sections).some(([id,label])=>!/^[a-zA-Z0-9_-]{1,95}$/.test(id)||typeof label!=='string'||label.length>60)||
    !['none','text','graphic','names'].includes(selection)||typeof example!=='string'||example.length>700)fail()
+ return ask(store,fail,json,guidance,JSON.stringify({sections,selection,example,request:prompt}))
+}
+async function ask(store,fail,json,system,input,interpret){
  const today=new Date().toISOString().slice(0,10)
  const usage=store.get('internal','ai-limit')
  const count=usage?.day===today?usage.count:0
  if(count>=40||Date.now()-(usage?.at||0)<2500)fail(429)
  store.put('internal',{day:today,count:count+1,at:Date.now()},'ai-limit')
  try{
-  const messages=[{role:'system',content:guidance},{role:'user',content:JSON.stringify({sections,selection,example,request:prompt})}]
+  const messages=[{role:'system',content:system},{role:'user',content:input}]
   const result=await store.env.AI.run('@cf/openai/gpt-oss-20b',{messages,max_tokens:1200,temperature:.25})
-  return json(parsePlan(result))
+  return json(parsePlan(result,interpret))
  }catch{
   return json({unavailable:true})
  }
 }
-export {parsePlan,designHelp}
+export {parsePlan,designHelp,ask}

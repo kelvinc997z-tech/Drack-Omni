@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s)
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=x=>`<i data-lucide="${x}"></i>`
-const logo=`<div class="logo"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="23" r="11"/><circle cx="26" cy="23" r="11"/><path d="M20 12C10 6 17 1 20 6C23 1 30 6 20 12Z" fill="currentColor"/></svg>Satu Hari</div>`
+const logo=`<div class="logo"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="14" cy="23" r="11"/><circle cx="26" cy="23" r="11"/><path d="M20 12C10 6 17 1 20 6C23 1 30 6 20 12Z" fill="currentColor"/></svg>Drack Days</div>`
 const pages={home:['Ringkasan','layout-dashboard'],theme:['Tema & fitur','palette'],studio:['Editor visual','panels-top-left'],editor:['Teks & foto','file-pen-line'],guests:['Daftar tamu','users'],tasks:['Planner','calendar-check'],budget:['Anggaran','wallet'],photos:['Foto & video tamu','camera'],book:['Buku tamu','book-heart'],stream:['Live streaming','video'],album:['Prewedding','images']}
 const scopes={all:'Semua acara',akad:'Akad',ramah:'Ramah tamah'}
 const sections=['Sampul','Halaman utama','Profil pasangan','Rundown & lokasi','Galeri','Cerita cinta','RSVP & ucapan','Hadiah & siaran','Penutup','Sponsor']
@@ -24,7 +24,7 @@ async function api(path,data){
  const r=await fetch('/api/'+path,data?{method:'POST',headers:{'X-Hari':'1',...form?{}:{'Content-Type':'application/json'}},body:form?data:JSON.stringify(data)}:{})
  if(!r.ok){
   if([401,403].includes(r.status)&&path!=='auth'){alert('Sesi admin berakhir. Masuk lagi untuk melanjutkan.');location.reload()}
-  throw Error(({401:'Kunci admin salah.',413:'Ukuran berkas terlalu besar.',429:'Batas tercapai. Coba lagi nanti.',400:'Periksa isian, tautan HTTPS, atau format foto.'})[r.status]||'Gagal menyimpan data. Coba lagi.')
+  throw Error(({401:'Kunci admin salah.',409:'Data telah berubah. Ulangi perintah untuk memeriksa data terbaru.',413:'Ukuran berkas terlalu besar.',429:'Batas tercapai. Coba lagi nanti.',400:'Periksa isian, tautan HTTPS, atau format foto.'})[r.status]||'Gagal menyimpan data. Coba lagi.')
  }
  return r.json()
 }
@@ -59,7 +59,7 @@ function guestAddress(){
 function render(){
  page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home'
  $('aside').innerHTML=logo+Object.entries(pages).map(([k,[t,i]])=>({home:'<small>Menu utama</small>',photos:'<small>Kenangan</small>'}[k]||'')+`<a href="#${k}" class="${page===k?'active':''}">${icon(i)}${t}</a>`).join('')+`<footer>${action('logout','log-out','Keluar','ghost')}</footer>`
- $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><button id="assistant-launch" aria-label="Asisten desain">${icon('sparkles')}<span>Asisten</span></button><a class="btn outline" target="_blank" href="/" aria-label="Lihat undangan">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
+ $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><button id="assistant-launch" aria-label="Asisten pernikahan">${icon('sparkles')}<span>Asisten</span></button><a class="btn outline" target="_blank" href="/" aria-label="Lihat undangan">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
  const {guests,tasks,budget,photos,book,album,config}=D
  const yes=guests.filter(x=>x.rsvp==='yes').length,no=guests.filter(x=>x.rsvp==='no').length,n=guests.length
  const done=tasks.filter(x=>x.done).length
@@ -98,10 +98,10 @@ function render(){
  }
  $('section').innerHTML=s
  lucide.createIcons()
+ $('#assistant-launch').onclick=async()=>{const {showChat}=await import('/admin-chat.js');showChat()}
  if(page==='theme')return mountTheme()
  window.onmessage=null
  if(page==='studio')return mountStudio()
- $('#assistant-launch').onclick=()=>{showDesignHelp=true;location.hash='studio'}
  if($('#host-name'))$('#host-name').oninput=e=>{
   const label=e.target.value.toLowerCase().trim()
   $('#host-result').textContent=!label?'Pratinjau saja. Nama belum disimpan atau diaktifkan di Cloudflare.':

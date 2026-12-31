@@ -46,8 +46,12 @@ function mountStudio(){
   instruction.focus()
   help.scrollIntoView({block:'nearest'})
  }
- if(showDesignHelp){showDesignHelp=false;openHelp()}
- $('#assistant-launch').onclick=openHelp
+ if(showDesignHelp){
+  showDesignHelp=false
+  instruction.value=pendingDesign
+  pendingDesign=''
+  openHelp()
+ }
  for(const btn of help.querySelectorAll('.suggestions button'))btn.onclick=()=>{
   instruction.value=btn.textContent
   instruction.focus()
@@ -805,6 +809,7 @@ function mountStudio(){
   if(t.type==='number'&&t.value)t.value=props()[t.dataset.prop]
  })
  function shortcut(e){
+  if($('#admin-chat')?.open)return
   if(move){
    if(e.key==='Escape')move.cancel()
    return

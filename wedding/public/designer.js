@@ -1,4 +1,4 @@
-let showDesignHelp=false
+let showDesignHelp=false,pendingDesign=''
 function designPanel(){
  return `<details id="design-help" ${showDesignHelp?'open':''}><summary>${icon('sparkles')} Asisten desain ${icon('chevron-down')}</summary>
   <div class="help-content">

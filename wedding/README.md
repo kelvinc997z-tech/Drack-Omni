@@ -1,4 +1,4 @@
-# Satu Hari
+# Drack Days
 
 Worker mandiri untuk wedding.drack.online. Jalankan npm ci dan npm run dev dari direktori wedding. Buka /admin. Masukkan kunci admin acak yang diberikan secara terpisah. Sesi berlaku 24 jam. Untuk mengganti kunci, buat token acak 32 byte, simpan hanya SHA-256 hex dari token di admin-hash.js atau secret ADMIN_HASH. Jangan commit token asli.
 
@@ -57,3 +57,17 @@ Video disimpan dalam blok 1 MiB di SQLite Durable Object undangan. Perhatikan ku
 ## Persiapan domain tamu
 
 Kolom Coba nama subdomain di Daftar tamu hanya menampilkan contoh. Nilai GUEST_SUBDOMAIN tetap kosong sehingga tautan masih memakai domain dashboard. Setelah nama dikonfirmasi, tambahkan rute custom domain baru pada Worker yang sama di wrangler.jsonc tanpa menghapus wedding.drack.online. Atur GUEST_SUBDOMAIN ke label tanpa .drack.online dalam deployment yang sama. Pastikan DNS dan sertifikat aktif lalu uji kedua jenis tautan sebelum dibagikan. Domain baru tidak melayani dashboard atau sesi admin. Tautan lama tetap menuju Worker dan data yang sama.
+
+## Asisten pernikahan
+
+Buka **Asisten** di bilah atas dashboard. Chat dapat dibuka kembali dari menu lain selama halaman belum dimuat ulang. Gunakan tombol percakapan baru untuk menghapus riwayat di layar.
+
+- “Tambah tamu Rina, Dimas grup Teman resepsi” membuat dua undangan terpisah. Periksa nama dan pilihan acara sebelum menyimpan. Maksimal 20 nama sekali tambah.
+- “Rina hadir 2 orang”, “Siapa yang belum RSVP?” dan “Salin link Rina” membantu mengelola konfirmasi. Tautan harus dibagikan sendiri oleh admin.
+- “Tambah tugas Pesan bunga PIC Ayu tenggat besok” menggunakan tanggal WIB. Setelah menyimpan, coba “Tandai selesai”.
+- “Tambah biaya Dekorasi 12,5 juta DP 3 juta” mencatat biaya dan total yang sudah dibayar. “Bayar Dekorasi 500 ribu” menambah pembayaran. “Sisa tagihan” merangkum tagihan yang belum lunas.
+- “Setujui foto dari Rina”, “Ucapan belum disetujui”, “Pakai tema Embun Pagi” dan “Atur siaran https://example.com/live” menampilkan data terkait untuk diperiksa. Perintah desain dapat diteruskan ke kanvas. Berkas prewedding tetap dipilih dari perangkat.
+
+Klik **Simpan perubahan** atau ketik “simpan” setelah memeriksa pratinjau. Pesan baru membatalkan pratinjau sebelumnya. Penghapusan selalu memerlukan tombol **Hapus permanen**. Jika data berubah setelah ditampilkan, ulangi perintah agar pratinjau memakai data terbaru.
+
+Perintah cepat dipahami di browser. Jika opsi AI aktif, pesan bebas yang belum dikenali dapat dikirim ke Cloudflare Workers AI bersama nama menu dan tanggal. Daftar tamu, tugas, dan anggaran tidak disertakan. Hindari menuliskan data sensitif. Kuota bersama asisten desain adalah 40 permintaan AI per hari UTC dengan jeda 2,5 detik. Perintah cepat tetap tersedia tanpa AI.

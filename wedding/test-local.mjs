@@ -24,6 +24,54 @@ const post=(path,d,h=headers)=>fetch(base+path,{headers:h,body:JSON.stringify(d)
 assert.equal((await post('design-help',{prompt:'ubah font'})).status,401)
 const login=await post('auth',{password:readFileSync(process.env.WEDDING_KEY_FILE,'utf8').trim()})
 const admin={...headers,Cookie:login.headers.get('set-cookie').split(';')[0]}
+import {interpretDashboard} from './dashboard-help.js'
+import {localPlan,rupiah} from './public/chat-commands.js'
+import {filterData,propose} from './public/chat-data.js'
+
+assert.deepEqual(interpretDashboard({area:'tasks',action:'edit',id:'secret',done:true,remove:true}),{area:'tasks',action:'edit',done:true})
+assert.equal(localPlan('Berapa sisa tagihan?','home').area,'budget')
+assert.equal(localPlan('Tamu belum jawab','home').filter,'pending')
+assert.equal(localPlan('Ucapan belum disetujui','home').area,'book')
+assert.equal(localPlan('Tambah foto prewedding','home').action,'add')
+assert.equal(rupiah('12,5 juta'),12500000)
+assert.equal(rupiah('Rp 1.200.000'),1200000)
+assert.equal(rupiah('-2 jt'),null)
+const cost=propose(localPlan('Tambah biaya Dekorasi 12,5 juta DP 3 juta'))[0].values
+assert.deepEqual(cost,{name:'Dekorasi',cost:12500000,paid:3000000})
+assert.equal(propose(localPlan('Bayar lagi 500 ribu'),{id:'x',...cost})[0].values.paid,3500000)
+assert.throws(()=>propose(localPlan('Bayar Dekorasi 10 juta'),{id:'x',...cost}))
+assert.throws(()=>propose(localPlan('Tambah tugas Pilih bunga PIC Ayu 31 Februari 2027')))
+const guests=propose(localPlan('Tambah tamu Budi dan Rani grup Teman khusus akad'))
+assert.equal(guests.length,2)
+assert.equal(guests[1].values.scope,'akad')
+assert.equal(guests[1].values.group,'Teman')
+const sameNames=[{name:'Budi',id:'1'},{name:'Budi',id:'2'},{name:'Budi S',id:'3'}]
+assert.equal(filterData(sameNames,localPlan('Budi hadir 2 orang')).length,2)
+assert.equal(filterData(sameNames,localPlan('Ubah grupnya jadi Teman'),{area:'guests',id:'1'}).length,1)
+for(const path of ['chat-apply','dashboard-help']){
+ assert.ok(!guestRoute('/api/'+path))
+ assert.equal((await post(path,{})).status,401)
+}
+const chatPost=(area,items)=>post('chat-apply',{area,items},admin)
+const snapshot=async()=> (await fetch(base+'admin',{headers:admin})).json()
+const start=await snapshot()
+assert.equal((await chatPost('guests',[guests[0],{values:{name:'Bad',scope:'invalid'}}])).status,400)
+assert.equal((await snapshot()).guests.length,start.guests.length)
+assert.equal((await chatPost('budget',[{values:{...cost,paid:cost.cost+1}}])).status,400)
+assert.equal((await post('config',{expected:{stream:'invalid'},stream:''},admin)).status,409)
+const [sample]=await (await chatPost('guests',[guests[0]])).json()
+try{
+ const original=(await snapshot()).guests.find(x=>x.id===sample.id)
+ const change=propose(localPlan('Budi hadir 1 orang'),original,2)
+ assert.equal((await chatPost('guests',change)).status,200)
+ assert.equal((await chatPost('guests',change)).status,409)
+ assert.equal((await post('respond?i='+sample.id,{rsvp:'no'})).status,200)
+ assert.equal((await chatPost('guests',propose(localPlan('Hapus tamu Budi'),original))).status,409)
+ assert.equal((await snapshot()).guests.find(x=>x.id===sample.id).rsvp,'no')
+}finally{
+ assert.equal((await post('items/guests',{...sample,remove:true},admin)).status,200)
+}
+console.log('Chat commands, admin access, rollback and stale previews ok')
 for(const layout of ['paper','embun']){
  const page=await fetch(new URL('/?theme='+layout,base),{headers:admin})
  assert.ok((await page.text()).includes('data-layout="'+layout+'"'))

@@ -12,7 +12,7 @@ button,a.btn,.btn{border:none;border-radius:10px;display:inline-flex;align-items
 button:hover,.btn:hover{filter:brightness(.94)}
 svg{width:18px;height:18px;flex:none;stroke-width:1.8}
 aside{position:fixed;inset:0 auto 0 0;background:#fff;width:239px;border-right:1px solid var(--line);padding:32px 18px 18px;display:flex;flex-direction:column;overflow:auto;z-index:4}
-.logo{font:600 29px Play,serif;color:var(--wine);display:flex;align-items:center;gap:10px;letter-spacing:-1.2px;padding:0 12px 14px}
+.logo{white-space:nowrap;font:600 26px Play,serif;color:var(--wine);display:flex;align-items:center;gap:10px;letter-spacing:-1.2px;padding:0 12px 14px}
 .logo svg{width:37px;height:37px}
 aside small,.eyebrow{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.6px;color:#9e9192}
 aside small{margin:30px 14px 11px}
