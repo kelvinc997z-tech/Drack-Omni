@@ -1,5 +1,6 @@
 import {guestHost,guestRoute} from './guest-domain.js'
 import {remaining,requireUploader,uploadsOn,saveVideo,playVideo} from './guest-media.js'
+import {designHelp} from './design-help.js'
 import {saveArtwork} from './artwork-store.js'
 import {invitationPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
@@ -66,6 +67,11 @@ class Wedding extends DurableObject{
    const r=json({})
    r.headers.set('Set-Cookie',`hari=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t?86400:0}${u.protocol==='https:'?'; Secure':''}`)
    return r
+  }
+  if(p==='/api/design-help'){
+   if(!admin)fail(401)
+   if(!post)fail(405)
+   return designHelp(this,req,fail,json)
   }
   if(p==='/api/guest-link'&&post&&admin){
    const data=await req.json()

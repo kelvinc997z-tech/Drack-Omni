@@ -59,7 +59,7 @@ function guestAddress(){
 function render(){
  page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'home'
  $('aside').innerHTML=logo+Object.entries(pages).map(([k,[t,i]])=>({home:'<small>Menu utama</small>',photos:'<small>Kenangan</small>'}[k]||'')+`<a href="#${k}" class="${page===k?'active':''}">${icon(i)}${t}</a>`).join('')+`<footer>${action('logout','log-out','Keluar','ghost')}</footer>`
- $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><a class="btn outline" target="_blank" href="/" aria-label="Lihat undangan">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
+ $('header').innerHTML=`<div class="row">${action('menu','menu','','mobile ghost')}<h2>${pages[page][0]}</h2></div><div class="row"><button id="assistant-launch" aria-label="Asisten desain">${icon('sparkles')}<span>Asisten</span></button><a class="btn outline" target="_blank" href="/" aria-label="Lihat undangan">${icon('eye')}<span>Lihat undangan</span></a><div class="avatar">${esc(val(2)[0])}${esc(val(3)[0])}</div></div>`
  const {guests,tasks,budget,photos,book,album,config}=D
  const yes=guests.filter(x=>x.rsvp==='yes').length,no=guests.filter(x=>x.rsvp==='no').length,n=guests.length
  const done=tasks.filter(x=>x.done).length
@@ -101,6 +101,7 @@ function render(){
  if(page==='theme')return mountTheme()
  window.onmessage=null
  if(page==='studio')return mountStudio()
+ $('#assistant-launch').onclick=()=>{showDesignHelp=true;location.hash='studio'}
  if($('#host-name'))$('#host-name').oninput=e=>{
   const label=e.target.value.toLowerCase().trim()
   $('#host-result').textContent=!label?'Pratinjau saja. Nama belum disimpan atau diaktifkan di Cloudflare.':

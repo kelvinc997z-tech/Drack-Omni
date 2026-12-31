@@ -82,12 +82,13 @@ function invitationOrder(areas,assets,classic){
   for(const key of groups.keys())if(key.startsWith('extras-'))groups.delete(key)
   const byArea=new Map()
   for(const a of assets.values()){
-   if(a.kind!=='extra')continue
+   const el=a.kind==='extra'?a.el:a.transfer?.id===a.id&&a.transfer.box
+   if(!el)continue
    if(!byArea.has(a.area))byArea.set(a.area,[])
-   byArea.get(a.area).push({key:a.id,id:a.id,el:a.el,z:parseInt(a.el.style.zIndex)||0})
+   byArea.get(a.area).push({key:a.id,id:a.id,el,z:parseInt(el.style.zIndex)||0})
   }
   for(const [area,items] of byArea){
-   register('extras-'+area,names[area]+' · tambahan',area,items.reverse().sort((a,b)=>b.z-a.z),true)
+   register('extras-'+area,names[area]+' · lapisan bebas',area,items.reverse().sort((a,b)=>b.z-a.z),true)
   }
  }
  function move(group,keys){
@@ -108,14 +109,15 @@ function invitationOrder(areas,assets,classic){
   }else if(keys.some((k,i)=>k!==group.keys[i])){
    const slots=group.keys.map(k=>{
     const item=entries.get(k),slot=document.createComment('slot')
-    item.el.before(slot)
+    const position=item.el.artSlot||item.el
+    position.before(slot)
     return slot
    })
    keys.forEach((k,i)=>{
     const {el,after}=entries.get(k)
     if(k===group.keys[i])slots[i].remove()
     else if(after)slots[i].replaceWith(el,after)
-    else slots[i].replaceWith(el)
+    else slots[i].replaceWith(el.artSlot||el)
    })
   }
   group.keys=keys

@@ -11,11 +11,12 @@ function studioPanel(config){
   </div>
   <div class="studio-body">
    <div class="art-desk">
-    <div class="stage-tabs"><button id="cover-tab">Sampul</button><button id="intro-tab" hidden>Intro</button><button id="inside-tab">Isi undangan</button></div>
+    <div class="stage-tabs"><button id="all-tab">Semua</button><button id="cover-tab">Sampul</button><button id="intro-tab" hidden>Intro</button><button id="inside-tab">Isi undangan</button></div>
     <iframe id="canvas" title="Kanvas undangan"></iframe>
-    <small>Klik objek · Klik lagi untuk memilih bagian</small>
+    <small>Seret aset ke bagian lain · Tahan di tepi untuk menggulir</small>
    </div>
    <div class="inspector">
+    ${designPanel()}
     <button id="ornament-library" type="button">${icon('flower-2')} Koleksi pernikahan ${icon('plus')}</button>
     <div class="studio-add">${studioTool('add-text','type','Tambah teks','Teks')}${studioTool('add-photo','image-plus','Tambah foto','Foto')}
      ${studioTool('add-shape','shapes','Tambah bentuk','Bentuk')}
@@ -39,6 +40,123 @@ function mountStudio(){
  const current=()=>board?.assets.get(selected)||board?.vectors.parts.get(selected)
  const ownerId=()=>current()?.scene?.owner.id||selected
  const props=()=>draft.layers[selected]||{}
+ const help=$('#design-help'),instruction=$('#instruction'),applyHelp=$('#run-design'),result=$('#design-result')
+ function openHelp(){
+  help.open=true
+  instruction.focus()
+  help.scrollIntoView({block:'nearest'})
+ }
+ if(showDesignHelp){showDesignHelp=false;openHelp()}
+ $('#assistant-launch').onclick=openHelp
+ for(const btn of help.querySelectorAll('.suggestions button'))btn.onclick=()=>{
+  instruction.value=btn.textContent
+  instruction.focus()
+ }
+ instruction.onkeydown=e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();applyHelp.click()}
+ }
+ function applyPlan(actions,catalog,sections){
+  const base=draft,chosen=current(),original=selected
+  let focus=chosen?.id,destination
+  const keys=[...board.order.groups.get('sections').keys]
+  const checkArea=id=>{
+   if(!Object.hasOwn(sections,id))throw Error('Bagian tidak ditemukan di tema ini.')
+   return id
+  }
+  const percent=n=>Number.isFinite(n)?clamp(n,0,100):50
+  const textValue=op=>{
+   if(typeof op.content!=='string'||!op.content.trim()||op.content.length>1500)throw Error('Teks kosong atau terlalu panjang.')
+   return op.content.trim()
+  }
+  draft=structuredClone(base)
+  try{
+   for(const op of actions){
+    if(op.type==='style'){
+     const style=designStyle(op,catalog)
+     const items=op.target==='selected'||!op.target?[chosen].filter(Boolean):[...board.assets.values()].filter(a=>{
+      if(!a.text)return false
+      if(op.target==='names')return a.kind==='text'&&['2','3','12'].includes(a.key)||a.key==='intro-title'
+      if(op.target==='titles')return a.el.matches('h1,h2,h3')||a.kind==='text'&&['39','58','65','85','91','93','106','121'].includes(a.key)
+      return op.target==='allText'
+     })
+     if(!items.length)throw Error('Pilih elemen di kanvas terlebih dahulu.')
+     if(!Object.keys(style).length)throw Error('Sebutkan font, warna, atau ukuran yang diinginkan.')
+     for(const item of items){
+      if(item.kind==='vector'||item.background||!item.text&&('font' in style||'size' in style||'bold' in style||'italic' in style))throw Error('Pilih teks atau seluruh ilustrasi yang ingin diubah.')
+      draft.layers[item.id]={...draft.layers[item.id],...style}
+     }
+     focus=items.find(a=>a.id===original)?.id||items[0].id
+    }else if(op.type==='text'){
+     if(!chosen?.text)throw Error('Pilih teks di undangan dulu.')
+     const content=textValue(op)
+     if(chosen.kind==='option'&&chosen.key!=='familyList'&&content.length>250)throw Error('Maksimal 250 karakter untuk teks ini.')
+     if(['option','text'].includes(chosen.kind))draft.changes[chosen.kind][chosen.key]=content
+     else draft.layers[chosen.id]={...draft.layers[chosen.id],content}
+     focus=chosen.id
+    }else if(op.type==='move'){
+     if(!chosen?.transfer&&chosen?.kind!=='extra')throw Error('Pilih aset yang bisa dipindah, misalnya foto, judul, atau ornamen.')
+     placeAsset(chosen,checkArea(op.section),percent(op.left),percent(op.top))
+     focus=chosen.id
+    }else if(op.type==='order'){
+     const from=keys.indexOf(op.section)
+     if(from<0||op.before===op.section||op.before!=='end'&&!keys.includes(op.before))throw Error('Pilih dua bagian isi undangan yang berbeda.')
+     keys.splice(from,1)
+     keys.splice(op.before==='end'?keys.length:keys.indexOf(op.before),0,op.section)
+     draft.order.sections=keys
+     draft.mediaBefore=''
+     destination=op.section
+     focus=null
+    }else if(op.type==='add'||op.type==='ornament'){
+     const anchor=checkArea(op.section||areaAtCenter()[0])
+     const layer={anchor,top:percent(op.top),left:percent(op.left),z:12}
+     if(op.type==='add'){
+      Object.assign(layer,{content:textValue(op),size:19,color:layout==='classic'?'#ffffff':'#354332',width:76},designStyle(op,catalog))
+     }else{
+      if(!Object.hasOwn(weddingArt.items,op.ornament))throw Error('Ornamen belum ada dalam koleksi.')
+      Object.assign(layer,{ornament:op.ornament,tone:'rose',width:weddingArt.items[op.ornament].width})
+     }
+     focus='extra-'+crypto.randomUUID()
+     draft.layers[focus]=layer
+    }else throw Error('Perintah belum didukung di editor ini.')
+   }
+   if(JSON.stringify(draft)===JSON.stringify(base)){draft=base;return false}
+   if(JSON.stringify(draft.layers).length>150000)throw Error('Kapasitas desain penuh. Kurangi jumlah perubahan.')
+   renderChanges()
+   const area=board.assets.get(focus)?.area||destination
+   showPage(inside==='all'&&area!=='intro'?'all':pageFor(area),focus)
+   if(focus)choose(focus,true)
+   else board.areas.get(destination)?.scrollIntoView({block:'center',behavior:'instant'})
+   refreshOrder()
+   checkpoint()
+   return true
+  }catch(err){
+   draft=base
+   selected=original
+   renderChanges()
+   throw err
+  }
+ }
+ applyHelp.onclick=async()=>{
+  const prompt=instruction.value.trim()
+  if(!prompt||!board||saving)return instruction.focus()
+  const version=board,start=index,id=selected,a=current()
+  const sections=Object.fromEntries([board.order.cover,...board.order.groups.get('sections').keys].map(k=>[k,board.order.names[k]||k]))
+  const example=a?.text&&$('#include-text input').checked?(a.field||a.el).textContent.slice(0,700):''
+  applyHelp.disabled=true
+  result.textContent='Menyiapkan pratinjau…'
+  try{
+   const catalog=await weddingFonts.catalog()
+   const quick=quickDesign(prompt,sections,catalog)
+   const plan=quick?{actions:quick}:await api('design-help',{prompt,sections,selection:a?.text?'text':a?'graphic':'none',example})
+   if(board!==version||start!==index||selected!==id||saving||move||!help.isConnected||instruction.value.trim()!==prompt)throw Error('Kanvas sudah berubah. Jalankan kembali permintaan.')
+   if(plan.unavailable)throw Error('AI belum tersedia. Coba perintah cepat di atas.')
+   if(!plan.actions?.length){result.textContent=plan.message||'Coba sebutkan bagian dan perubahan yang diinginkan.';return}
+   const changed=applyPlan(plan.actions,catalog,sections)
+   result.textContent=changed?`${quick?'Perintah cepat':'AI'} · ${plan.actions.length} perubahan di kanvas. Periksa lalu simpan, atau tekan Urungkan.`:'Tampilan sudah sesuai.'
+   if(changed)instruction.value=''
+  }catch(err){result.textContent=err.message}
+  finally{applyHelp.disabled=false}
+ }
  function updateStatus(){
   dirty=JSON.stringify(draft)!==initial
   $('#design-state').textContent=dirty?'Belum disimpan':'Tersimpan'
@@ -59,7 +177,7 @@ function mountStudio(){
  function placeHandle(){
   if(!handle)return
   const a=current(),r=a?.el.getBoundingClientRect()
-  handle.hidden=(!r?.width&&!r?.height)||a.background||props().hidden||r.bottom<0||r.top>win.innerHeight||r.left>win.innerWidth||r.right<0
+  handle.hidden=!!move?.ghost||(!r?.width&&!r?.height)||a.background||props().hidden||r.bottom<0||r.top>win.innerHeight||r.left>win.innerWidth||r.right<0
   if(!handle.hidden){
    handle.style.left=Math.min(win.innerWidth-12,r.right+3)+'px'
    handle.style.top=Math.min(win.innerHeight-12,r.bottom+3)+'px'
@@ -73,13 +191,14 @@ function mountStudio(){
   placeHandle()
  }
  function restore(step){
-  if(!history[index+step]||saving)return
+  if(!history[index+step]||saving||move)return
   const state=history[index+=step]
   const ordering=JSON.stringify(draft.order)!==JSON.stringify(state.draft.order)||draft.mediaBefore!==state.draft.mediaBefore
   draft=structuredClone(state.draft)
   lastChange=null
   renderChanges()
   showPage(state.inside,state.selected)
+  if(state.focusPlacement&&current())choose(selected,true)
   if(ordering){
    $('#guest-position').open=true
    reveal(board.order.groups.get(scope)?.entries.get(focusKey))
@@ -90,6 +209,8 @@ function mountStudio(){
  $('#undo').onclick=()=>restore(-1)
  $('#redo').onclick=()=>restore(1)
  function startLayout(){
+  applyHelp.disabled=true
+  result.textContent=''
   layout=layoutSelect.value
   selected=null
   board=null
@@ -111,7 +232,10 @@ function mountStudio(){
  }
  const pageFor=area=>area==='intro'?'intro':area!==board.order.cover
  function listLayers(){
-  const items=[...board.assets.values()].filter(a=>pageFor(a.el.closest('[data-area]')?.dataset.area)===inside)
+  const items=[...board.assets.values()].filter(a=>{
+   const page=pageFor(a.el.closest('[data-area]')?.dataset.area)
+   return inside==='all'?page!=='intro':page===inside
+  })
   items.sort((a,b)=>a.el.compareDocumentPosition(b.el)&4?-1:1)
   const categories=new Map()
   const select=$('#layers')
@@ -123,6 +247,7 @@ function mountStudio(){
    else if(a.scene)name='Vektor · '+(a.shape?studioShapes[a.shape][0]:a.scene.title)
    const area=el.closest('[data-area]')?.dataset.area
    if(a.background)name='Latar bagian'
+   if(a.key==='clock')name='Hitung mundur'
    if(key.startsWith('memory-'))name=el.tagName==='VIDEO'?'Video tamu':'Foto tamu'
    if(!categories.has(area)){
     const group=document.createElement('optgroup')
@@ -137,6 +262,8 @@ function mountStudio(){
  }
  function choose(id,reveal=false){
   selected=id
+  $('#include-text').hidden=!current()?.text
+  $('#include-text input').checked=false
   doc.querySelectorAll('.art-selected').forEach(el=>el.classList.remove('art-selected'))
   const a=current()
   if(a){
@@ -157,8 +284,9 @@ function mountStudio(){
   const classic=layout==='classic'
   const cover=doc.querySelector(classic?'.dl-cover':'article.cover')
   const content=doc.querySelector(classic?'.dl-content':'article.inside')
-  cover.hidden=next!==false
-  content.hidden=next!==true
+  cover.hidden=next!==false&&next!=='all'
+  content.hidden=next!==true&&next!=='all'
+  $('#all-tab').ariaPressed=String(next==='all')
   $('#intro-tab').hidden=!classic
   if(classic)doc.querySelector('#premiere').open=next==='intro'
   $('#intro-tab').ariaPressed=String(next==='intro')
@@ -170,6 +298,10 @@ function mountStudio(){
   listLayers()
   choose(selected)
  }
+ $('#all-tab').onclick=()=>{
+  $('#guest-position').open=false
+  showPage('all')
+ }
  $('#intro-tab').onclick=()=>{
   $('#guest-position').open=false
   showPage('intro')
@@ -180,7 +312,7 @@ function mountStudio(){
  function reveal(item){
   const group=board.order.groups.get(scope)
   if(!group||!item)return
-  const content=pageFor(group.area)
+  const content=pageFor(board.assets.get(item.id)?.area||group.area)
   if(content!==inside)showPage(content)
   if(item.id)choose(item.id,true)
   else{
@@ -312,6 +444,116 @@ function mountStudio(){
  $('#guest-position').ontoggle=e=>{
   if(e.target.open&&board)switchScope(scope)
  }
+ function measure(a){
+  const unit=a.transfer,node=unit?.node||a.el
+  const rect=node.getBoundingClientRect(),zoom=node.currentCSSZoom||1
+  const area=board.areas.get(a.area).getBoundingClientRect()
+  const width=node.offsetWidth*zoom||rect.width,height=node.offsetHeight*zoom||rect.height
+  const size={}
+  if(width&&area.width){
+   size.boxWidth=clamp(100*width/area.width,1,150)
+   if(unit?.framed&&height)size.boxRatio=clamp(width/height,.001,1000)
+  }
+  return {node,rect,size}
+ }
+ function placeAsset(a,anchor,left,top,size){
+  const unit=a.transfer,id=unit?.id||a.id
+  const dimensions=unit&&!unit.box?size||measure(a).size:{}
+  const percent=v=>clamp(Math.round(v*1000)/1000,0,100)
+  draft.layers[id]={...draft.layers[id],...dimensions,anchor,left:percent(left),top:percent(top),x:0,y:0}
+  if(id!==a.id&&draft.layers[a.id])Object.assign(draft.layers[a.id],{x:0,y:0})
+ }
+ function finishPlacement(a,reveal){
+  Object.assign(history[index],{inside,selected:a.id,focusPlacement:true})
+  renderChanges()
+  const target=pageFor(a.area)
+  if(target!==inside&&(inside!=='all'||target==='intro'))showPage(target,selected)
+  listLayers()
+  choose(a.id,reveal)
+  refreshOrder()
+  checkpoint()
+  history[index].focusPlacement=true
+ }
+ // The floating preview stays in viewport coordinates, outside clipped photo
+ // frames. Only the final drop changes the live node and the undo history.
+ function startPreview(d){
+  const {node,rect:r}=d
+  const ghost=doc.createElement('div'),label=doc.createElement('div')
+  ghost.id='drag-asset';label.id='drop-label'
+  ghost.setAttribute('aria-hidden','true')
+  const copy=node.cloneNode(true)
+  const css=win.getComputedStyle(node)
+  for(const k of ['font-family','font-size','line-height','font-style','font-weight','letter-spacing','color','text-align','text-transform','object-fit','border-radius','background-color','object-position']){
+   copy.style.setProperty(k,css.getPropertyValue(k),'important')
+  }
+  const zoom=node.currentCSSZoom||1
+  for(const el of [copy,...copy.querySelectorAll('*')]){
+   el.removeAttribute('id')
+   el.classList.remove('art-selected')
+   el.removeAttribute('data-art')
+  }
+  ghost.style.width=r.width+'px'
+  ghost.style.height=r.height+'px'
+  for(const [k,v] of Object.entries({zoom,position:'relative',inset:'auto',display:css.display==='inline'?'block':css.display,margin:'0',width:r.width/zoom+'px',height:r.height/zoom+'px','max-width':'none','max-height':'none',transform:'none',translate:'none',scale:'none','box-sizing':'border-box'}))copy.style.setProperty(k,v,'important')
+  ghost.append(copy)
+  doc.body.append(ghost,label)
+  node.classList.add('drag-origin')
+  handle.hidden=true
+  Object.assign(d,{ghost,label})
+ }
+ function previewAt(d){
+  const x=d.clientX,y=d.clientY
+  const left=d.rect.left+x-d.x,top=d.rect.top+y-d.y
+  d.ghost.style.left=left+'px'
+  d.ghost.style.top=top+'px'
+  const hit=[...board.areas].find(([id,host])=>{
+   if(id==='intro'||y<0||y>win.innerHeight)return false
+   const b=host.getBoundingClientRect()
+   return b.height&&x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom
+  })
+  if(d.host!==hit?.[1]){
+   d.host?.classList.remove('drop-zone')
+   d.host=hit?.[1]
+   d.host?.classList.add('drop-zone')
+  }
+  d.label.textContent=hit?(hit[0]===d.a.area?'Geser di ':'Pindah ke ')+(board.order.names[hit[0]]||hit[0]):'Lepaskan di dalam bagian'
+ }
+ function scrollDrag(d){
+  if(move!==d||!d.ghost)return
+  const edge=54,y=d.clientY,h=win.innerHeight
+  const speed=y<edge?y-edge:y>h-edge?y-(h-edge):0
+  if(speed){
+   win.scrollBy(0,clamp(speed*.28,-16,16))
+   previewAt(d)
+  }
+  d.raf=win.requestAnimationFrame(()=>scrollDrag(d))
+ }
+ function closePreview(d,commit){
+  win.cancelAnimationFrame(d.raf)
+  d.ghost.remove()
+  d.label.remove()
+  d.node.classList.remove('drag-origin')
+  d.host?.classList.remove('drop-zone')
+  if(!commit||!d.host){
+   win.scrollTo({top:d.scroll,behavior:'instant'})
+   placeHandle()
+   return
+  }
+  const a=d.a,anchor=d.host.dataset.area
+  const dx=d.clientX-d.x,dy=d.clientY-d.y
+  const x=d.rect.left+d.rect.width/2+dx,y=d.rect.top+d.rect.height/2+dy
+  if(anchor===a.area&&!a.transfer?.box&&a.kind!=='extra'){
+   patch({x:clamp(Math.round(d.left+dx/d.zoom),-1500,1500),y:clamp(Math.round(d.top+(dy+win.scrollY-d.scroll)/d.zoom),-2000,2000)})
+  }else{
+   const b=d.host.getBoundingClientRect()
+   placeAsset(a,anchor,100*(x-b.left)/b.width,100*(y-b.top)/b.height,d.size)
+  }
+  finishPlacement(a,false)
+  // Removing a block from normal flow may shorten the section above the drop.
+  const r=d.node.getBoundingClientRect()
+  if(a.transfer?.box)win.scrollBy(0,r.top+r.height/2-y)
+  placeHandle()
+ }
  function areaAtCenter(){
   const y=win.innerHeight/2
   return [...board.areas.entries()].find(([,el])=>{
@@ -371,7 +613,7 @@ function mountStudio(){
  function inspect(){
   const a=current()
   if(!a){
-   panel.innerHTML=`<div class="studio-tip">${icon('mouse-pointer-2')}<b>Pilih teks, foto, atau dekorasi</b><p>Klik ilustrasi untuk memilih objek, lalu pilih bagian yang ingin diedit. Di ponsel, ketuk dulu sebelum menggeser.</p></div>`
+   panel.innerHTML=`<div class="studio-tip">${icon('mouse-pointer-2')}<b>Pilih teks, foto, atau dekorasi</b><p>Pilih Semua untuk menyeret aset dari sampul ke isi undangan. Di ponsel, ketuk aset dulu lalu seret. Ketuk lagi untuk mengedit bagian vektor.</p></div>`
    lucide.createIcons()
    return
   }
@@ -387,12 +629,16 @@ function mountStudio(){
   const photo=!text&&!a.ornament&&!shape&&(kind==='photo'||kind==='album'||(kind==='extra'&&!text)||background||el.tagName==='svg'||el.tagName==='IMG'&&!key.startsWith('memory-'))
   const replaceScope=(kind==='photo'||kind==='album')&&(background||el.tagName==='IMG')
   const src=p.src||draft.changes[kind]?.[key]||el.getAttribute('src')||(kind==='photo'?pic(key):'')
-  const fonts=['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial']
+  const fonts=[...new Set([p.font,...weddingFonts.picks,...weddingFonts.bundled].filter(Boolean))]
   const font=css.fontFamily.split(',')[0].replace(/["']/g,'')
+  const unit=a.transfer
+  const movable=unit||kind==='extra'
+  const position=unit?draft.layers[unit.id]||{}:p
   const protectedButton=!vector&&!!el.closest('#open,.obtn-widget')
   panel.innerHTML=`<div class="spread tools"><b>${vector?esc(a.name):a.scene?'Ilustrasi':text?'Teks':background?'Latar':photo?'Foto':link?'Tautan':'Dekorasi'}</b>
     <div class="row">${studioTool('reset-layer','rotate-ccw','Atur ulang tampilan')}${kind==='extra'||shape?studioTool('delete-layer','trash-2','Hapus lapisan'):protectedButton?'':toggle('hidden',p.hidden?'eye':'eye-off',p.hidden?'Tampilkan':'Sembunyikan',p.hidden)}</div></div>
-    ${kind==='extra'?`<label>Pindah ke bagian<select id="asset-area">${[board.order.cover,...(layout==='classic'?['intro']:[]),...board.order.groups.get('sections').keys].map(k=>`<option value="${esc(k)}" ${k===p.anchor?'selected':''}>${esc(board.order.names[k]||k)}</option>`).join('')}</select></label>`:''}
+    ${movable?`<label>Pindah ke bagian<select id="asset-area">${[board.order.cover,...(layout==='classic'&&!unit?['intro']:[]),...board.order.groups.get('sections').keys].map(k=>`<option value="${esc(k)}" ${k===(position.anchor||unit?.source)?'selected':''}>${esc(board.order.names[k]||k)}</option>`).join('')}</select></label>`:''}
+    ${unit&&position.anchor?`<button id="return-home" class="ghost">${icon('undo-2')} Kembali ke posisi asal</button>`:''}
     ${background?color('fill','Warna latar bagian','#ffffff'):''}
     ${a.ornament?`<label>Palet warna<select data-prop="tone">${Object.entries(weddingArt.tones).map(([id,[label]])=>`<option value="${id}" ${p.tone===id?'selected':''}>${label}</option>`).join('')}</select></label><button id="copy-art" class="ghost">${icon('copy')} Duplikat ornamen</button>`:''}
     ${vectorPicker(a,draft.layers)}
@@ -402,6 +648,7 @@ function mountStudio(){
     ${photo?`<label class="replace">${src?`<img src="${esc(src)}" alt="">`:''}Ganti foto<input type="file" id="replace" accept="image/jpeg,image/png,image/webp"></label>`:''}
     ${text?`<textarea id="content" aria-label="Isi teks" rows="2" maxlength="${kind==='option'?key==='familyList'?1500:250:3000}">${esc((a.field||el).textContent)}</textarea>
      ${key==='6'?'<small>Nama contoh. Tamu melihat nama dari tautan pribadi.</small>':''}
+     <button id="open-fonts" class="ghost">${icon('type')} Jelajahi semua font ${icon('chevron-right')}</button>
      <div class="type-row"><select aria-label="Jenis huruf" data-prop="font"><option value="">Font tema</option>${fonts.map(f=>`<option ${font===f?'selected':''}>${f}</option>`).join('')}</select>
       ${number('size','',6,180,Math.round(parseFloat(css.fontSize)))}</div>
      <div class="text-tools">${toggle('bold','bold','Tebal',parseInt(css.fontWeight)>550)}${toggle('italic','italic','Miring',css.fontStyle==='italic')}
@@ -439,14 +686,19 @@ function mountStudio(){
    if(!points){inspect();$('#points').open=true}
   })
   panel.querySelector('[data-prop=size]')?.setAttribute('aria-label','Ukuran huruf')
+  if($('#open-fonts'))$('#open-fonts').onclick=()=>openFonts((a.field||el).textContent,font,name=>{
+   if(a!==current()||saving)return
+   patch({font:name})
+   renderChanges();inspect();checkpoint()
+  })
   if($('#asset-area'))$('#asset-area').onchange=e=>{
-   const anchor=e.target.value
-   patch({anchor,top:50,x:0,y:0})
-   renderChanges()
-   showPage(pageFor(anchor),selected)
-   choose(selected,true)
-   refreshOrder()
-   checkpoint()
+   placeAsset(a,e.target.value,50,50)
+   finishPlacement(a,true)
+  }
+  if($('#return-home'))$('#return-home').onclick=()=>{
+   for(const k of ['anchor','top','left','boxWidth','boxRatio','x','y'])delete position[k]
+   if(!Object.keys(position).length)delete draft.layers[unit.id]
+   finishPlacement(a,true)
   }
   if($('#copy-art'))$('#copy-art').onclick=()=>{
    const id='extra-'+crypto.randomUUID()
@@ -466,6 +718,7 @@ function mountStudio(){
     if(ornament||shape)clearParts(selected)
     draft.layers[selected]={anchor,top,...(ornament?{ornament,width:weddingArt.items[ornament].width,z:12,tone:'rose'}:shape?{shape,width:25}:src?{src}:{content})}
    }else delete draft.layers[selected]
+   if(unit&&position.anchor&&unit.id===selected){finishPlacement(a,true);return}
    renderChanges();inspect();listLayers();checkpoint()
   }
   if($('#delete-layer'))$('#delete-layer').onclick=()=>{
@@ -539,6 +792,10 @@ function mountStudio(){
   if(t.type==='number'&&t.value)t.value=props()[t.dataset.prop]
  })
  function shortcut(e){
+  if(move){
+   if(e.key==='Escape')move.cancel()
+   return
+  }
   if(page!=='studio'||saving||e.target.closest?.('textarea,input,select'))return
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();restore(e.shiftKey?1:-1)}
   if(!current())return
@@ -555,6 +812,7 @@ function mountStudio(){
   function ready(){
    board=win.artboard
    if(!board||layout!==board.layout)return
+   applyHelp.disabled=false
    handle=doc.createElement('div')
    handle.id='art-resize'
    handle.title='Seret untuk mengubah ukuran'
@@ -570,6 +828,14 @@ function mountStudio(){
     #premiere .cinema-couple{transform:translateX(-50%)}
     .wow,.inside section{animation:none!important;opacity:1!important;visibility:visible!important;transition:none!important}
     [data-art]{cursor:pointer!important}
+    [data-placed]>*,[data-placed] [data-art]{pointer-events:auto!important}
+    .drag-origin{visibility:hidden!important}
+    .drop-zone{outline:2px solid #bf3d64!important;outline-offset:-3px!important}
+    #drop-label{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#692a42;color:white;border-radius:18px;padding:8px 14px;box-shadow:0 3px 10px #34132230;font:600 12px "DM Sans",sans-serif;white-space:nowrap;z-index:1000002;pointer-events:none}
+    #drag-asset{position:fixed;z-index:1000001;pointer-events:none;opacity:.92;outline:2px solid #d54172;outline-offset:2px;filter:drop-shadow(0 6px 10px #42132625)}
+    #drag-asset *{pointer-events:none!important}
+    [data-art] img,img[data-art]{-webkit-user-drag:none}
+    [data-art].art-selected [data-vector],[data-art].art-selected [data-vector] *{touch-action:none!important}
     svg [data-vector]{cursor:pointer;pointer-events:visiblePainted}
     .swallow[data-vector] path,svg.bi [data-vector],svg[data-art^=extra-] path{pointer-events:bounding-box}
     svg [data-vector]:hover:not(:has([data-vector]:hover)){outline:1px solid #d54172}
@@ -591,20 +857,22 @@ function mountStudio(){
    showPage(inside,selected)
    refreshOrder()
    doc.fonts.ready.then(placeHandle)
+   doc.fonts.addEventListener('loadingdone',placeHandle)
    doc.addEventListener('load',placeHandle,true)
    doc.addEventListener('keydown',shortcut)
    doc.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation()},true)
    doc.addEventListener('pointerdown',e=>{
-    if(e.target===handle&&current()&&!saving){
+    if(move||!e.isPrimary||e.button!==0||saving)return
+    if(e.target===handle&&current()){
      e.preventDefault()
      handle.setPointerCapture(e.pointerId)
      const r=current().el.getBoundingClientRect()
-     move={resize:true,x:e.clientX,y:e.clientY,w:r.width,h:r.height,scale:props().scale||100}
+     move={pointer:e.pointerId,cancel:()=>endDrag({pointerId:e.pointerId}),resize:true,x:e.clientX,y:e.clientY,w:r.width,h:r.height,scale:props().scale||100}
      return
     }
     const leaf=board.vectors.parts.get(e.target.closest('[data-vector]')?.dataset.vector)
     let part=leaf?.object,nextPart
-    if(leaf?.scene.owner.ornament&&(!current()?.object||current().scene!==leaf.scene)){
+    if(leaf&&(leaf.scene.owner.transfer||leaf.scene.owner.kind==='extra')&&(!current()?.object||current().scene!==leaf.scene)){
      if(current()===leaf.scene.owner)nextPart=part
      part=null
     }else if(leaf&&part===current()?.object){
@@ -615,7 +883,7 @@ function mountStudio(){
      if(i<0)part=path[1]||leaf
      else{part=current();nextPart=path[i+1]}
     }
-    const el=part?.el||e.target.closest('[data-art^="extra-"]')||e.target.closest('button,a')?.querySelector('[data-art]')||e.target.closest('[data-art]')
+    const el=part?.el||leaf?.scene.owner.el||e.target.closest('[data-art^="extra-"]')||e.target.closest('button,a')?.querySelector('[data-art]')||e.target.closest('[data-art]')
     if(!el||e.button!==0||saving)return
     const id=part?.id||el.dataset.art
     if(!part&&!board.assets.has(id))return
@@ -625,13 +893,25 @@ function mountStudio(){
     e.preventDefault()
     doc.documentElement.setPointerCapture(e.pointerId)
     const inverse=part&&(part.wrapper||el).parentNode.getScreenCTM()?.inverse()
-    move={nextPart,x:e.clientX,y:e.clientY,left:props().x||0,top:props().y||0,zoom:el.currentCSSZoom||1,inverse}
+    const a=current(),canMove=(a.transfer||a.kind==='extra')&&inside!=='intro'
+    move={pointer:e.pointerId,cancel:()=>endDrag({pointerId:e.pointerId}),nextPart,x:e.clientX,y:e.clientY,left:props().x||0,top:props().y||0,zoom:el.currentCSSZoom||1,inverse,
+     a,scroll:win.scrollY,...(canMove?measure(a):{})}
    },true)
    doc.addEventListener('pointermove',e=>{
-    if(!move||!current())return
+    if(!move||move.pointer!==e.pointerId||!current())return
     const dx=e.clientX-move.x,dy=e.clientY-move.y
     if(!move.changed&&Math.abs(dx)+Math.abs(dy)<3)return
     move.changed=true
+    if(move.node){
+     move.clientX=e.clientX
+     move.clientY=e.clientY
+     if(!move.ghost){
+      startPreview(move)
+      move.raf=win.requestAnimationFrame(()=>scrollDrag(move))
+     }
+     previewAt(move)
+     return
+    }
     if(move.resize){
      const {w,h}=move
      const scale=clamp(Math.round(move.scale*(1+2*(w*dx+h*dy)/(w*w+h*h))),10,400)
@@ -649,12 +929,21 @@ function mountStudio(){
     panel.querySelector('[data-prop=y]').value=y
    })
    function endDrag(e){
-    if(move?.changed)checkpoint()
-    else if(move?.nextPart&&e.type==='pointerup')choose(move.nextPart.id)
+    if(!move||move.pointer!==e.pointerId)return
+    const d=move,commit=e.type==='pointerup'
     move=null
+    if(d.ghost){
+     if(commit){d.clientX=e.clientX;d.clientY=e.clientY;previewAt(d)}
+     closePreview(d,commit)
+    }else if(d.changed&&commit)checkpoint()
+    else if(d.changed){
+     draft=structuredClone(history[index].draft)
+     renderChanges()
+     inspect()
+    }else if(d.nextPart&&commit)choose(d.nextPart.id)
    }
-   doc.addEventListener('pointerup',endDrag)
-   doc.addEventListener('pointercancel',endDrag)
+   for(const type of ['pointerup','pointercancel','lostpointercapture'])doc.addEventListener(type,endDrag)
+   win.addEventListener('blur',()=>move?.cancel())
   }
   if(win.artboard)ready()
   else win.addEventListener('artboard-ready',ready,{once:true})

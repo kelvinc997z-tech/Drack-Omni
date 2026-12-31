@@ -36,6 +36,7 @@ function applyArtwork(config,layout){
  for(const [i,el] of find('.db-cd small,.amp,h1 em,.scroll-cue span:last-child').entries())el.dataset.label='detail-'+i
  for(const el of find('.guest-upload>button:first-of-type'))el.dataset.label='upload-button'
  for(const el of find('.colors i'))el.dataset.decor='swatch-'+[...el.parentNode.children].indexOf(el)
+ for(const timer of find('.db-countdown,#count'))timer.dataset.decor='clock'
  const guests=areas.get('guest-photos')
  for(const el of guests?.querySelectorAll('img,video')||[]){
   const key=el.getAttribute('src').split('?')[0].split('/').pop().split('.')[0]
@@ -59,6 +60,7 @@ function applyArtwork(config,layout){
  if(params.has('studio'))vectors.setup()
  else if(Object.keys(layers).some(id=>id.startsWith('vector-')||id.startsWith('decor-')))vectors.setup(layers)
  const order=invitationOrder(areas,assets,classic)
+ const placements=templatePlacements(assets,areas,layers,params.has('studio'))
  function paint(asset,p){
   const {el,background,kind}=asset
   const style=el.style
@@ -103,7 +105,15 @@ function applyArtwork(config,layout){
    }
   }
   if(p.fill)set('background-color',p.fill)
-  if(p.font)set('font-family',`"${p.font}",sans-serif`)
+  if(p.font){
+   weddingFonts.load(p.font)
+   set('font-family',`"${p.font}",sans-serif`)
+   if(weddingFonts.handwriting.includes(p.font)){
+    set('text-transform','none')
+    set('letter-spacing','normal')
+    if(classic&&['2','3'].includes(asset.key))set('font-size','24px')
+   }
+  }
   if(p.size)set('font-size',p.size+'px')
   if('bold' in p)set('font-weight',p.bold?700:400)
   if('italic' in p)set('font-style',p.italic?'italic':'normal')
@@ -144,6 +154,7 @@ function applyArtwork(config,layout){
    }
    asset.dirty=!!layers[id]||value!==undefined
   }
+  placements.apply(layers)
   for(const [id,p] of Object.entries(layers)){
    if(id.startsWith('extra-')){
     const host=areas.get(p.anchor)
@@ -159,7 +170,7 @@ function applyArtwork(config,layout){
     }
     const a=assets.get(id)
     if(a.el.parentElement!==host){host.append(a.el);a.area=p.anchor}
-    a.el.style.cssText=`position:absolute;top:${p.top??50}%;left:50%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
+    a.el.style.cssText=`position:absolute;top:${p.top??50}%;left:${p.left??50}%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
    }
    if(assets.has(id))paint(assets.get(id),p)
   }
@@ -169,4 +180,84 @@ function applyArtwork(config,layout){
  order.apply(config.orders?.[layout],config.mediaBefore?.[layout])
  window.artboard={assets,areas,draw,layout,vectors,order}
  window.dispatchEvent(new Event('artboard-ready'))
+}
+
+// Keep one live element per asset. A marker in its template slot keeps reset,
+// ordering and undo independent of where the element is currently displayed.
+function templatePlacements(assets,areas,layers,studio){
+ const units=new Map()
+ const retained=['font-family','font-size','font-weight','font-style','line-height','color','text-align','text-transform','letter-spacing','text-shadow','white-space','object-fit','object-position','border-radius']
+ const pinned='form,summary,.obtn-widget,#open,#premiere,.guest-upload,.gw,.wf-fields,.scroll-cue,button:not(.zoom,[data-date],#replay),[data-type=wishFields],[data-text="92"]'
+ for(const a of assets.values()){
+  const {el}=a
+  const source=el.closest('[data-area]')
+  if(!source||a.background||el.closest(pinned)||el.matches('[data-type=overlay_gradient]'))continue
+  // A picture travels with its crop frame, and a link with its hit area.
+  const node=el.closest('a,button.zoom,.portrait,.image-block,.db-countdown,#count')||el
+  if(node.matches('a:not([href]),.obtn-widget')||node.contains(source))continue
+  const owner=assets.get(node.dataset.art)||a
+  if(!studio&&!layers[owner.id]?.anchor)continue
+  if(!units.has(node)){
+   let blocked=false
+   for(let parent=node;parent&&parent!==source;parent=parent.parentElement){
+    if(parent.hidden||parent.style.display==='none'||getComputedStyle(parent).display==='none'){blocked=true;break}
+   }
+   // A guest's invitation scope can hide one of the events.
+   if(blocked)continue
+   const css=getComputedStyle(node)
+   const styles=retained.map(k=>[k,css.getPropertyValue(k)])
+   const framed=node.matches('img,video,svg,.portrait,.image-block,.zoom,.arch,[data-type=shape],[data-type=line]')
+   units.set(node,{node,id:owner.id,source:source.dataset.area,styles,framed,
+    original:node.style.cssText,display:css.display,owner,members:[]})
+  }
+  const unit=units.get(node)
+  a.area=unit.source
+  unit.members.push(a)
+  a.transfer=unit
+ }
+ function apply(values){
+  for(const unit of units.values()){
+   const {node,id,source,owner}=unit
+   const p=values[id]
+   const host=p?.anchor&&areas.get(p.anchor)
+   if(!host||p.anchor==='intro'){
+    if(unit.box){
+     unit.marker.replaceWith(node)
+     delete node.artSlot
+     unit.box.remove()
+     unit.box=null
+     for(const a of unit.members)a.area=source
+     if(node!==owner.el)node.style.cssText=unit.original
+    }
+    continue
+   }
+   if(!unit.box){
+    unit.marker=document.createComment('template position')
+    node.artSlot=unit.marker
+    node.before(unit.marker)
+    unit.box=document.createElement('div')
+    unit.box.dataset.placed=id
+    unit.box.append(node)
+   }
+   const {box}=unit
+   if(host!==box.parentElement)host.append(box)
+   for(const a of unit.members)a.area=p.anchor
+   if(getComputedStyle(host).position==='static')host.style.position='relative'
+   box.style.cssText=`position:absolute;top:${p.top??50}%;left:${p.left??50}%;width:${p.boxWidth??50}%;transform:translate(-50%,-50%);z-index:${p.z??12};pointer-events:none;overflow-wrap:anywhere`
+   if(unit.framed&&p.boxRatio)box.style.aspectRatio=String(p.boxRatio)
+   const set=(k,v)=>node.style.setProperty(k,v,'important')
+   for(const [k,v] of unit.styles)set(k,v)
+   set('position','relative')
+   set('inset','auto')
+   set('margin','0')
+   set('width','100%')
+   set('max-width','none')
+   set('max-height','none')
+   set('height',unit.framed&&p.boxRatio?'100%':'auto')
+   set('box-sizing','border-box')
+   set('display',['inline','none'].includes(unit.display)?'block':unit.display)
+   if(node.matches('a,button,video')||node.onclick)set('pointer-events','auto')
+  }
+ }
+ return {apply}
 }

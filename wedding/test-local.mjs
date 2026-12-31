@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import {parsePlan} from './design-help.js'
 import {saveArtwork} from './artwork-store.js'
 import {guestHost,guestRoute} from './guest-domain.js'
+assert.throws(()=>parsePlan({response:'{"actions":[{"type":"publish"}]}'}))
+assert.deepEqual(parsePlan({response:'{"actions":[{"type":"style","size":24,"html":"test"}]}'}).actions,[{type:'style',size:24}])
 const configTest={orders:{paper:{sections:['rsvp','opening']}}}
 const designTest={layout:'embun',layers:{'vector-decor-cover-birds--cover_0':{rank:1}},order:{sections:['guest-photos','morning'],'flow-cover':['option-dear--cover','option-heading--cover']}}
+designTest.layers['photo-19--opening']={anchor:'story-title',left:33.3,top:49,boxWidth:72,boxRatio:.8}
 saveArtwork(configTest,designTest,assert.fail,assert.fail,assert.fail)
+assert.deepEqual(configTest.artwork.embun['photo-19--opening'],designTest.layers['photo-19--opening'])
 assert.deepEqual(configTest.orders.embun,designTest.order)
 assert.deepEqual(configTest.orders.paper.sections,['rsvp','opening'])
 assert.equal(guestHost({}),'')
@@ -16,6 +21,7 @@ import {readFileSync} from 'node:fs'
 const base='http://localhost:'+(Number(process.env.TEST_PORT)||8787)+'/api/'
 const headers={'X-Hari':'1','Content-Type':'application/json'}
 const post=(path,d,h=headers)=>fetch(base+path,{headers:h,body:JSON.stringify(d),method:'POST'})
+assert.equal((await post('design-help',{prompt:'ubah font'})).status,401)
 const login=await post('auth',{password:readFileSync(process.env.WEDDING_KEY_FILE,'utf8').trim()})
 const admin={...headers,Cookie:login.headers.get('set-cookie').split(';')[0]}
 for(const layout of ['paper','embun']){
@@ -49,6 +55,12 @@ for (const scope of ['akad','ramah','all']){
 
 // Reject malformed designs atomically, including attempts to bind remote images.
 for(const layers of [
+ {'text-2':{font:'Fake CSS Font'}},
+ {'text-2':{anchor:'<iframe>'}},
+ {'photo-8':{anchor:'opening',left:-1}},
+ {'photo-8':{anchor:'opening',top:101}},
+ {'photo-8':{anchor:'opening',boxWidth:Infinity}},
+ {'photo-8':{anchor:'opening',boxRatio:0}},
  {'vector-decor-test_1':{rank:-1}},
  {'vector-decor-test_1':{stroke:'url(https://example.org/)'}},
  {'vector-decor-test_2':{points:[[1,'2']]}},

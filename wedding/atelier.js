@@ -3,7 +3,7 @@ export function invitationPage(layout){
  return `<!doctype html><html lang="id" data-layout="${embun?'embun':'paper'}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><title>Undangan Pernikahan</title>
-<link rel="stylesheet" href="/paper.css">${embun?'<link rel="stylesheet" href="/embun.css">':''}<link rel="stylesheet" href="/artwork.css"><script defer src="/ornaments.js"></script><script src="/vectors.js" defer></script><script src="/order.js" defer></script><script src="/artwork.js" defer></script><link rel="stylesheet" href="/guest-media.css"><script src="/guest-media.js" defer></script><script src="/photo.js" defer></script>
+<link rel="stylesheet" href="/paper.css">${embun?'<link rel="stylesheet" href="/embun.css">':''}<link rel="stylesheet" href="/artwork.css"><script defer src="/ornaments.js"></script><script src="/vectors.js" defer></script><script src="/order.js" defer></script><script src="/fonts/load.js" defer></script><script src="/artwork.js" defer></script><link rel="stylesheet" href="/guest-media.css"><script src="/guest-media.js" defer></script><script src="/photo.js" defer></script>
 ${embun?'<script src="/embun.js" defer></script>':'<script src="/garden.js" defer></script>'}<script src="/paper.js" defer></script>
 </head><body><main>Memuat undangan…</main><output role="status"></output></body></html>`
 }

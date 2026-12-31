@@ -1,10 +1,11 @@
+import fontCatalog from './public/fonts/catalog.json' with {type:'json'}
 // Only store bounded design properties. No arbitrary HTML, selectors or CSS.
 const ranges={
  x:[-1500,1500],y:[-2000,2000],scale:[10,400],angle:[-180,180],opacity:[0,100],
- size:[6,180],spacing:[-5,30],leading:[.6,4],z:[0,99],width:[5,100],top:[0,100]
+ size:[6,180],spacing:[-5,30],leading:[.6,4],z:[0,99],width:[5,100],top:[0,100],left:[0,100],boxWidth:[1,150],boxRatio:[.001,1000]
 }
 const choices={
- font:['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial'],
+ font:Object.keys(fontCatalog),
  align:['left','center','right'],bold:[true,false],italic:[true,false],hidden:[true,false]
 }
 function validateVector(props,fail){
@@ -64,7 +65,7 @@ export function saveArtwork(latest,design,publish,discard,fail){
     if(!['rose','forest','blue','wine','gold'].includes(value))fail()
    }else if(key==='shape'&&extra){
     if(!['heart','star','petal','oval','square','line'].includes(value))fail()
-   }else if(key==='anchor'&&extra){
+   }else if(key==='anchor'){
     if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,95}$/.test(value))fail()
    }else if(key==='src'&&(extra||/^(decor|photo|album)-/.test(id))){
     if(typeof value!=='string'||!/^\/media\/[0-9a-f-]{36}\.(jpg|webp)$/.test(value))fail()
