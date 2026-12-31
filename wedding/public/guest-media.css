@@ -1,0 +1,15 @@
+.guest-upload{display:grid;gap:12px;margin:24px 0 12px;justify-items:center;min-width:0}
+.guest-upload [hidden]{display:none!important}
+.guest-upload button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-height:44px;max-width:100%;width:auto;margin:0;padding:12px 21px;border:0;border-radius:999px;background:var(--button,var(--ink,#e50914));font:600 14px/1.3 system-ui,sans-serif;color:#fff;letter-spacing:normal;text-transform:none}
+.guest-upload button:disabled{opacity:.6;cursor:default}
+.guest-upload small,.guest-upload [role=status]{font:500 13px/1.55 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:inherit;margin:0}
+.guest-upload .format-hint{opacity:.85}
+.format-hint:after{content:attr(data-count);display:block;font-weight:650;margin-top:5px}
+.upload-list{display:grid;gap:7px;width:100%;min-width:0}
+.upload-list:empty,.guest-upload [role=status]:empty{display:none}
+.upload-list>div{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #9a8a8540;border-radius:13px;padding:8px;width:100%;min-width:0}
+.upload-list :is(video,img){width:68px;height:68px;object-fit:cover;border-radius:8px;background:#241f20;flex:none}
+.upload-list span{flex:1;font:500 13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0}
+.upload-list small{display:block;opacity:.8}
+.upload-list button{color:inherit;background:transparent;padding:0;width:34px;font-size:23px}
+.tiles video,.wedding-grid video{width:100%;max-width:100%;min-width:0;aspect-ratio:1/1;object-fit:contain;background:#191819;border-radius:10px}

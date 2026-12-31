@@ -102,3 +102,48 @@ function editControlPoints(part,data,p,update){
  }
  $('#points-reset').onclick=()=>update(null,true)
 }
+
+function openOrnaments(insert){
+ const modal=document.createElement('dialog')
+ modal.id='ornaments'
+ const items=Object.entries(weddingArt.items)
+ const categories=['Semua',...new Set(items.map(([,i])=>i.category))]
+ let filter=categories[0],tone='rose'
+ modal.innerHTML=`<div class="spread"><div><h2>Koleksi pernikahan</h2><p>Pilih ornamen untuk ditambahkan ke kanvas.</p></div>
+ <button class="ghost" aria-label="Tutup" id="close-art">${icon('x')}</button></div>
+ <div class="art-filters"><input aria-label="Cari ornamen" placeholder="Cari bunga, cincin, pita…" type="search" id="find-art">
+ <select id="art-palette" aria-label="Palet warna">${Object.entries(weddingArt.tones).map(([id,[title]])=>`<option value="${id}">${title}</option>`).join('')}</select></div>
+ <div class="art-nav">${categories.map(label=>`<button class="ghost" aria-pressed="${filter===label}">${label}</button>`).join('')}</div>
+ <div id="art-grid"></div>`
+ document.body.append(modal)
+ lucide.createIcons()
+ const grid=$('#art-grid'),search=$('#find-art')
+ function display(){
+  const term=search.value.trim().toLowerCase()
+  grid.replaceChildren()
+  for(const [id,item] of items){
+   if(filter!=='Semua'&&filter!==item.category||!(item.title+' '+item.category+' '+id).toLowerCase().includes(term))continue
+   const btn=document.createElement('button')
+   btn.dataset.artwork=id
+   btn.append(weddingArt.make(id,tone),item.title)
+   btn.onclick=()=>{modal.close();insert(id,tone)}
+   grid.append(btn)
+  }
+  if(!grid.childElementCount)grid.innerHTML='<p>Tidak ada hasil. Coba kategori atau kata lain.</p>'
+  grid.scrollTop=0
+ }
+ modal.querySelectorAll('.art-nav button').forEach(btn=>btn.onclick=()=>{
+  filter=btn.textContent
+  modal.querySelectorAll('.art-nav button').forEach(b=>b.ariaPressed=String(b===btn))
+  display()
+ })
+ search.oninput=display
+ $('#art-palette').onchange=e=>{
+  tone=e.target.value
+  grid.querySelectorAll('svg').forEach(el=>weddingArt.palette(el,tone))
+ }
+ $('#close-art').onclick=()=>modal.close()
+ modal.onclose=()=>modal.remove()
+ display()
+ modal.showModal()
+}

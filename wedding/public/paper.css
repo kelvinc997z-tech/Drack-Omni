@@ -37,7 +37,7 @@ button:hover,.pill:hover{filter:brightness(1.1)}
 section{padding:clamp(44px,13vw,66px) 8%;position:relative;isolation:isolate}
 section>:first-child{margin-top:0}
 section>:last-child{margin-bottom:0}
-section:has(>.tiles:empty:last-child){display:none}
+section:has(>.tiles:empty:last-child):not(:has(.guest-upload)){display:none}
 section:nth-child(even){background:color-mix(in srgb,var(--petal) 13%,var(--sheet))}
 section+section:before{content:'✧  ❧  ✧';position:absolute;top:-18px;left:0;right:0;letter-spacing:.25em;font-size:21px;color:var(--line)}
 h2{font-size:clamp(35px,11vw,56px);line-height:1.2;margin:10px 0 22px}

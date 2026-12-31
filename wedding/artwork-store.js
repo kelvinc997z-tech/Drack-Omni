@@ -36,7 +36,7 @@ export function saveArtwork(latest,design,publish,discard,fail){
   }
   if(!/^(text|photo|link|option|label|decor|album|extra)-[A-Za-z0-9_-]{1,90}$/.test(id)||!props||typeof props!=='object'||Array.isArray(props))fail()
   const extra=id.startsWith('extra-')
-  if(extra&&(!props.anchor||['src','shape','content'].filter(k=>k in props).length!==1))fail()
+  if(extra&&(!props.anchor||['src','shape','content','ornament'].filter(k=>k in props).length!==1))fail()
   for(const [key,value] of Object.entries(props)){
    if(Object.hasOwn(ranges,key)){
     const [min,max]=ranges[key]
@@ -47,6 +47,10 @@ export function saveArtwork(latest,design,publish,discard,fail){
     if(typeof value!=='string'||!/^#[a-f0-9]{6}$/i.test(value))fail()
    }else if(key==='content'&&(extra||id.startsWith('label-'))){
     if(typeof value!=='string'||value.length>3000)fail()
+   }else if(key==='ornament'&&extra){
+    if(!['rose','posy','jasmine','olive','wreath','lotus','rings','doves','ribbon','letter','cake','gift','arch','ovalFrame','corner','cascade','diamondFrame','lineRose','goldLine','kawung','songket','moon','lantern','sparkle'].includes(value))fail()
+   }else if(key==='tone'&&extra&&props.ornament){
+    if(!['rose','forest','blue','wine','gold'].includes(value))fail()
    }else if(key==='shape'&&extra){
     if(!['heart','star','petal','oval','square','line'].includes(value))fail()
    }else if(key==='anchor'&&extra){

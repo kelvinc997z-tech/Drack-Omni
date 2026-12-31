@@ -1,3 +1,5 @@
+import {guestHost,guestRoute} from './guest-domain.js'
+import {remaining,requireUploader,uploadsOn,saveVideo,playVideo} from './guest-media.js'
 import {saveArtwork} from './artwork-store.js'
 import {invitationPage,validateTheme,music} from './atelier.js'
 import gift from './gift.js'
@@ -12,6 +14,11 @@ const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-
 const router={
  async fetch(req,env){
   const u=new URL(req.url),p=u.pathname
+  if(u.hostname===guestHost(env)&&!guestRoute(p))return new Response('Tidak ditemukan',{status:404})
+  if(p==='/unggah'){
+   const file=await env.ASSETS.fetch(new URL('/drop.html',u))
+   return new Response(file.body,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','Cache-Control':'private,no-store'}})
+  }
   if(p==='/admin'||p==='/admin/')return env.ASSETS.fetch(new URL('/admin.html',u))
   if(p==='/'||p==='/gift-qr'||p.startsWith('/api/')||p.startsWith('/media/'))return env.WEDDING.getByName('couple').fetch(req)
   return env.ASSETS.fetch(req)
@@ -23,6 +30,7 @@ class Wedding extends DurableObject{
   this.sql=(...args)=>ctx.storage.sql.exec(...args).toArray()
   this.sql('CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY,kind TEXT,body TEXT)')
   this.sql('CREATE TABLE IF NOT EXISTS images (src TEXT PRIMARY KEY, data BLOB, owner TEXT)')
+  this.sql('CREATE TABLE IF NOT EXISTS clips (id TEXT, offset INTEGER, data BLOB, PRIMARY KEY (id,offset))')
   this.sql('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expiry INTEGER)')
   if(!this.get('config','config')){
    this.put('config',{date:'2027-07-02T08:00',values:{},stream:''},'config')
@@ -43,7 +51,8 @@ class Wedding extends DurableObject{
   if(post&&req.headers.get('X-Hari')!=='1')fail(403)
   if(!post&&req.method!=='GET')fail(405)
   const token=req.headers.get('cookie')?.match(/(?:^|; *)hari=([a-f0-9-]+)/)?.[1]||''
-  const admin=this.sql('SELECT 1 FROM sessions WHERE token=? AND expiry>?',token,Date.now()).length>0
+  const guestOnly=u.hostname===guestHost(this.env)
+  const admin=!guestOnly&&this.sql('SELECT 1 FROM sessions WHERE token=? AND expiry>?',token,Date.now()).length>0
   if(p==='/api/auth'){
    if(!post)return json({admin})
    const d=await req.json()
@@ -58,16 +67,38 @@ class Wedding extends DurableObject{
    r.headers.set('Set-Cookie',`hari=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t?86400:0}${u.protocol==='https:'?'; Secure':''}`)
    return r
   }
+  if(p==='/api/guest-link'&&post&&admin){
+   const data=await req.json()
+   const target=this.get('guests',data.id)||fail(404)
+   if(!uploadsOn(this.get('config','config')))fail(403)
+   if(!target.uploadKey){
+    target.uploadKey=crypto.randomUUID()
+    this.put('guests',target,data.id)
+    this.put('upload-keys',{guest:data.id},target.uploadKey)
+   }
+   return json({key:target.uploadKey})
+  }
   let guest=this.get('guests',id)
+  // Resolve a separate capability exclusively for uploads. Never treat it as an invitation.
+  const uploadKey=u.searchParams.get('u')
+  const uploader=uploadKey?this.get('upload-keys',uploadKey)?.guest:(guest&&id)
+  if(p==='/api/drop'){
+   const target=this.get('guests',uploader)
+   if(!target||!uploadsOn(this.get('config','config')))fail(403)
+   return json({name:target.name,remaining:remaining(this,uploader)})
+  }
+  if(post&&p==='/api/video')return saveVideo(req,this,uploader,fail,json)
+  if(uploadKey&&!(post&&p==='/api/upload'&&uploader))fail(403)
   if(p==='/'){
-   const landing='<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
+   const landing=guestOnly?'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><p>Gunakan tautan pribadi dari kedua mempelai.</p></html>':'<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/admin.css"><main class="login"><div class="box"><h1>Satu Hari</h1><p>Gunakan tautan pribadi dari kedua mempelai untuk membuka undangan.</p><br><a class="btn" href="/admin">Masuk sebagai admin</a></div></main></html>'
    const layout=admin&&u.searchParams.has('theme')?u.searchParams.get('theme'):this.get('config','config').theme?.layout
    const view=['paper','embun'].includes(layout)?invitationPage(layout):html
    return new Response(guest||admin?view:landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex','X-Frame-Options':'SAMEORIGIN'}})
   }
-  if(!admin&&!guest)fail(p==='/api/admin'?401:403)
+  if(!admin&&!guest&&!uploadKey)fail(p==='/api/admin'?401:403)
   if(p==='/api/music')return music(req,this,admin,fail,json)
   if(p.startsWith('/media/')){
+   if(/\.(mp4|mov|webm)$/.test(p))return playVideo(req,this,p,admin,fail)
    const r=this.sql('SELECT owner,data FROM images WHERE src=?',p)[0]
    if(!r||(!admin&&r.owner!=='public'))fail(404)
    return new Response(r.data,{headers:{'Content-Type':p.endsWith('.webp')?'image/webp':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private,no-store'}})
@@ -88,24 +119,27 @@ class Wedding extends DurableObject{
    const visitor=guest&&{name:guest.name,scope:guest.scope,rsvp:guest.rsvp,count:guest.count}
    const layout=admin&&!guest&&u.searchParams.has('theme')?u.searchParams.get('theme'):config.theme?.layout||'classic'
    const artwork=admin&&!guest?config.artwork:{[layout]:config.artwork?.[layout]}
-   return json({config:{...config,artwork,values},guest:visitor,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src})=>({name,src})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
+   return json({config:{...config,artwork,values},guest:visitor,remaining:guest?remaining(this,id):0,album:this.list('album'),photos:this.list('photos').filter(x=>x.approved).map(({name,src,kind})=>({name,src,kind})),book:this.list('book').filter(x=>x.approved).map(({name,message})=>({name,message}))})
   }
-  if(p==='/api/admin'&&admin)return json({fields,config,...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
+  if(p==='/api/admin'&&admin)return json({fields,config,guestHost:guestHost(this.env),uploadsEnabled:uploadsOn(config),...Object.fromEntries(types.map(t=>[t,this.list(t)]))})
   if(!post)fail(405)
   if(p==='/api/upload'){
+   if(uploader)requireUploader(this,uploader,fail)
+   if(+req.headers.get('Content-Length')>1900000)fail(413)
    const file=(await req.formData()).get('file')
-   const webp=admin&&!guest&&file?.type==='image/webp'
+   const webp=admin&&!uploader&&file?.type==='image/webp'
    if(!file||(!webp&&file.type!=='image/jpeg')||file.size>1800000||file.size<4)fail(413)
    const bytes=await file.arrayBuffer()
-   if(guest)guest=this.get('guests',id)||fail(403)
+   const sender=uploader&&requireUploader(this,uploader,fail)
    if(webp){
     const header=new DataView(bytes)
     if(bytes.byteLength<16||header.getUint32(0)!==0x52494646||header.getUint32(8)!==0x57454250||header.getUint32(12)>>>8!==0x565038)fail()
    }else if(new Uint8Array(bytes,0,2).join()!=='255,216')fail()
-   if(guest&&this.list('photos').filter(x=>x.guest===id).length>=12)fail(429)
    const src='/media/'+crypto.randomUUID()+(webp?'.webp':'.jpg')
-   this.sql('INSERT INTO images VALUES (?,?,?)',src,bytes,guest?id:'admin')
-   if(guest)this.put('photos',{src,guest:id,name:guest.name,approved:false})
+   this.ctx.storage.transactionSync(()=>{
+    this.sql('INSERT INTO images VALUES (?,?,?)',src,bytes,uploader||'admin')
+    if(sender)this.put('photos',{src,guest:uploader,name:sender.name,approved:false})
+   })
    return json({src})
   }
   const d=await req.json()
@@ -135,7 +169,14 @@ class Wedding extends DurableObject{
   if(p==='/api/config')return this.ctx.storage.transactionSync(()=>{
    const latest=this.get('config','config')
    const discard=src=>this.sql('DELETE FROM images WHERE src=?',src)
-   if(d.design)saveArtwork(latest,d.design,publish,discard,fail)
+   if(d.design){
+    saveArtwork(latest,d.design,publish,discard,fail)
+    const {layout,mediaBefore}=d.design
+    if(mediaBefore!==undefined){
+     if(typeof mediaBefore!=='string'||!/^[a-zA-Z0-9_-]{0,95}$/.test(mediaBefore))fail()
+     latest.mediaBefore={...latest.mediaBefore,[layout]:mediaBefore}
+    }
+   }
    for(const [albumId,src] of Object.entries(d.albumUpdates||{})){
     const photo=this.get('album',albumId)||fail()
     publish(src)
@@ -164,6 +205,8 @@ class Wedding extends DurableObject{
   const x=d.id?this.get(k,d.id)||fail(404):{}
   if(d.remove&&d.id){
    this.sql('DELETE FROM records WHERE id=?',d.id)
+   if(k==='guests'&&x.uploadKey)this.sql("DELETE FROM records WHERE kind='upload-keys' AND id=?",x.uploadKey)
+   if(k==='photos'&&x.kind==='video')this.sql('DELETE FROM clips WHERE id=?',d.id)
    if(x.src)this.sql('DELETE FROM images WHERE src=?',x.src)
    return json({})
   }

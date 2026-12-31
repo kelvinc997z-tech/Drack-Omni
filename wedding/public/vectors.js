@@ -135,9 +135,11 @@ function vectorBoard(root,assets){
    if(part.wrapper)part.wrapper.style.cssText=''
   }
   touched.clear()
-  for(const [id,p] of Object.entries(layers)){
-   const part=parts.get(id)
-   if(!part||!part.el.isConnected)continue
+  // Apply parent colours first, then more specific edits to individual paths.
+  const changes=Object.keys(layers).map(id=>parts.get(id)).filter(p=>p?.el.isConnected)
+  const depth=p=>p.parent?depth(p.parent)+1:0
+  for(const part of changes.sort((a,b)=>depth(a)-depth(b))){
+   const p=layers[part.id]
    const {el}=part
    part.original??=el.style.cssText
    touched.add(part)
@@ -147,6 +149,17 @@ function vectorBoard(root,assets){
    if(p.fill||p.noFill)el.style.fill=p.noFill?'none':p.fill
    if(p.stroke||p.noStroke)el.style.stroke=p.noStroke?'none':p.stroke
    if(p.lineWidth!=null)el.style.strokeWidth=p.lineWidth
+   if(el.localName==='g'&&(p.fill||p.stroke||p.noFill||p.noStroke||p.lineWidth!=null)){
+    for(const node of el.querySelectorAll(tags)){
+     const child=parts.get(node.dataset.vector)
+     if(!child)continue
+     child.original??=node.style.cssText
+     touched.add(child)
+     if(node.getAttribute('fill')!=='none'&&(p.fill||p.noFill))node.style.fill=el.style.fill
+     if(p.stroke||p.noStroke)node.style.stroke=el.style.stroke
+     if(p.lineWidth!=null)node.style.strokeWidth=p.lineWidth
+    }
+   }
    if(p.points){
     const data=geometry(part)
     if(data&&data.points.length===p.points.length)el.setAttribute('d',data.path(p.points))

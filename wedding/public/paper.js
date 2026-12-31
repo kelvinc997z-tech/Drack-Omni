@@ -35,7 +35,7 @@ async function load(){
   clearInterval(interval)
   stopDawn?.()
   $('audio')?.pause()
-  const {guest,config,album,photos,book}=data,v=config.values
+  const {guest,config,album,photos,book,remaining}=data,v=config.values
   const opt={photos:true,gifts:true,family:true,calendar:true,story:true,uploads:true,wishes:true,color:'garden',limit:2,heading:'The Wedding Of',open:'Buka Undangan',dear:'Kepada Yth.\nBapak/Ibu/Saudara/i',...config.theme,...options}
   const field=(i,tag='span',fallback='')=>`<${tag} data-text="${i}">${esc(v[i]||fallback)}</${tag}>`
   const name=esc(guest?.name||v[6]),recipient=field(6)
@@ -54,6 +54,7 @@ async function load(){
   }
   const gallery=album.length?album:[19,34,120,112].map(index=>({index,src:v[index],name:'Prewedding'}))
   const tiles=items=>`<div class="tiles">${items.map(x=>{
+   if(x.kind==='video')return guestVideo(media(x.src),x.name).outerHTML
    const attribute=items===photos?'':items===album?`data-album="${esc(x.id)}"`:`data-photo="${x.index}"`
    return `<button class="zoom" aria-label="Buka foto ${esc(x.name)}">${pic(x.src,x.name,attribute)}</button>`
   }).join('')}</div>`
@@ -89,7 +90,7 @@ async function load(){
     ${opt.gifts?`<section><h2 data-label="gifts-title">${embun?'Tanda Kasih':'Wedding Gift'}</h2>${field(94,'p')}<details><summary data-label="gift-toggle">Lihat hadiah</summary>
      ${[98,101].map(i=>`<div class="event">${field(i,'b')}<p>${field(i+1)}<br>${field(i+2)}</p>${copy(i+1,'Salin nomor')}</div>`).join('')}
      <button id="qr" data-text="104">${esc(v[104])}</button>${field(96,'h3')}${field(105,'p')}${copy(105,'Salin Alamat')}</details></section>`:''}
-    ${opt.photos&&opt.uploads?`<section><h2 data-label="guest-photos">Foto Tamu</h2>${tiles(photos)}${readonly?'':`<label class="pill"><span data-label="upload">Unggah foto</span><input id="upload" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><p data-label="upload-help">Foto tampil setelah disetujui.</p>`}</section>`:''}
+    ${opt.photos&&opt.uploads?`<section><h2 data-label="guest-photos">Foto &amp; Video Tamu</h2><p data-label="upload-help">Kiriman akan ditinjau sebelum ditampilkan kepada tamu.</p><div class="guest-upload"></div>${tiles(photos)}</section>`:''}
     <section id="rsvp">${field(86,'small')}<h2 data-label="rsvp-title">${embun?'Sampaikan Kabar':'RSVP'}</h2>${embun?'':`<h3>${recipient}</h3>`}
      <form>${dawn?.contact||''}<div class="choice">${['yes','no'].map((key,i)=>`<label><input type="radio" name="rsvp" value="${key}" ${guest?.rsvp===key?'checked':''} required><span data-label="rsvp-${key}">${i?'Tidak Hadir':'Hadir'}</span></label>`).join('')}</div>
      <div id="party" hidden><span data-label="party-size">Jumlah tamu</span><div class="step"><button type="button" id="less" aria-label="Kurangi jumlah tamu">−</button><b id="total"></b><button type="button" id="more" aria-label="Tambah jumlah tamu">+</button></div></div>
@@ -182,15 +183,7 @@ async function load(){
    }
    try{await send('respond',d);msg.textContent=d.message&&!wish?'Konfirmasi tersimpan. Ucapan dikirim untuk ditinjau.':wish?'Ucapan terkirim untuk ditinjau.':'Terima kasih, konfirmasi tersimpan.'}catch(err){msg.textContent=err.message}
   }
-  if($('#upload'))$('#upload').onchange=async e=>{
-   if(!e.target.files.length)return
-   try{
-    const form=new FormData()
-    form.append('file',await compress(e.target.files[0]),'foto.jpg')
-    await send('upload',form);notify('Foto terkirim untuk ditinjau.')
-   }catch(err){notify(err.message)}
-   e.target.value=''
-  }
+  if($('.guest-upload'))guestUploader($('.guest-upload'),q,remaining,readonly)
   window.applyArtwork?.(config,embun?'embun':'paper')
  }
  render()

@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict'
+import {guestHost,guestRoute} from './guest-domain.js'
+assert.equal(guestHost({}),'')
+assert.equal(guestHost({GUEST_SUBDOMAIN:'wedding'}),'')
+assert.equal(guestHost({GUEST_SUBDOMAIN:'bad.host'}),'')
+assert.equal(guestHost({GUEST_SUBDOMAIN:'tamu-1'}),'tamu-1.drack.online')
+for(const path of ['/admin','/admin.html','/api/admin','/api/config','/api/auth','/api/guest-link'])assert.ok(!guestRoute(path))
+for(const path of ['/','/unggah','/api/drop','/api/video','/api/respond','/ornaments.js','/guest-media.js'])assert.ok(guestRoute(path))
 import {readFileSync} from 'node:fs'
 const base='http://localhost:'+(Number(process.env.TEST_PORT)||8787)+'/api/'
 const headers={'X-Hari':'1','Content-Type':'application/json'}
@@ -41,6 +48,8 @@ for(const layers of [
  {'vector-decor-test_3':{points:[[5000,0]]}},
  {'vector-decor-test_4':{lineWidth:-1}},
  {'vector-decor-test_5':{d:'M0 0'}},
+ {'extra-art':{anchor:'cover',ornament:'<svg>'}},
+ {'extra-art':{anchor:'cover',ornament:'rose',tone:'url(test)'}},
  {'extra-shape':{anchor:'cover',shape:'image'}},
  {'extra-shape':{anchor:'cover',shape:'heart',content:'x'}},
  {'text-2':{color:'url(https://example.org/)'}},
@@ -52,7 +61,45 @@ for(const layers of [
 ]){
  assert.equal((await post('config',{design:{layout:'classic',layers}},admin)).status,400)
 }
-for(const file of ['artwork.js','vectors.js','vector-editor.js','studio.js','premiere.css','premiere.js']){
+for(const file of ['guest-media.js','drop.js','ornaments.js','artwork.js','vectors.js','vector-editor.js','studio.js','premiere.css','premiere.js']){
  assert.equal((await fetch(new URL('/'+file,base))).status,200)
 }
 console.log('editor validation ok')
+
+// Upload-only URLs share the guest's quota but never act as RSVP credentials.
+if((await (await fetch(base+'admin',{headers:admin})).json()).uploadsEnabled){
+ const {id}=await (await post('items/guests',{name:'QA media',scope:'all'},admin)).json()
+ let record,key
+ try{
+  key=(await (await post('guest-link',{id},admin)).json()).key
+  assert.ok(key&&key!==id)
+  assert.equal((await post('guest-link',{id})).status,403)
+  assert.equal((await fetch(base+'invite?u='+key)).status,403)
+  assert.equal((await post('respond?i='+key,{rsvp:'yes'})).status,403)
+  const upload=data=>fetch(base+'video?u='+key,{method:'POST',headers:{'X-Hari':'1','Content-Type':'video/mp4'},body:data})
+  assert.equal((await upload(Buffer.from('not a movie'))).status,415)
+  // Synthetic MP4 container header for byte-range and moderation tests.
+  const block=1024*1024
+  const clip=Buffer.alloc(block+528)
+  clip.write('ftypisom',4)
+  clip.fill(23,block-3,block+2)
+  assert.equal((await upload(clip)).status,200)
+  record=(await (await fetch(base+'admin',{headers:admin})).json()).photos.find(x=>x.guest===id)
+  assert.equal(record.kind,'video')
+  assert.equal((await (await fetch(base+'drop?u='+key)).json()).remaining,11)
+  const url=new URL(record.src+'?i='+id,base)
+  assert.equal((await fetch(url)).status,404)
+  assert.equal((await post('items/photos',{id:record.id,approved:true},admin)).status,200)
+  const range=await fetch(url,{headers:{Range:'bytes='+(block-8)+'-'+(block+7)}})
+  assert.equal(range.status,206)
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()),clip.subarray(block-8,block+8))
+  assert.equal((await fetch(url,{headers:{Range:'bytes=9999999-'}})).status,416)
+  assert.equal((await post('items/photos',{id:record.id,approved:false},admin)).status,200)
+  assert.equal((await fetch(url)).status,404)
+ }finally{
+  if(record)await post('items/photos',{id:record.id,remove:true},admin)
+  await post('items/guests',{id,remove:true},admin)
+ }
+ assert.equal((await fetch(base+'drop?u='+key)).status,403)
+ console.log('upload links, moderation and video ranges ok')
+}

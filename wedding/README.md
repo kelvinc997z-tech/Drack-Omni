@@ -39,3 +39,21 @@ Di Editor visual, pilih ilustrasi di kanvas atau entri Vektor dari daftar Lapisa
 Pilih jalur lalu buka Edit titik & kurva. Geser titik bulat untuk mengubah bentuk dan kotak untuk mengubah lengkungan. Pulihkan titik untuk kembali ke geometri awal. Tombol Bentuk menambahkan hati, bintang, daun, lingkaran, persegi atau garis. Nama, foto, teks acara dan pilihan tema tetap dikelola seperti sebelumnya.
 
 Mode ini mengedit SVG bawaan undangan dan bentuk yang ditambahkan. Foto, ilustrasi bitmap dan latar cat air Embun Pagi tetap satu gambar. Jika sebuah ilustrasi telah diganti dengan foto, pulihkan ilustrasi untuk mengedit komponennya.
+
+## Koleksi dan posisi album tamu
+
+Di /admin#studio pilih Koleksi pernikahan. Cari salah satu dari 24 ornamen, pilih satu dari lima palet, lalu tambahkan ke kanvas. Ketuk sekali untuk memilih seluruh ornamen, ketuk lagi untuk memilih bagian vektornya. Duplikat juga membawa warna dan perubahan per bagian.
+
+Buka Posisi foto & video tamu di editor visual. Seret baris berwarna atau gunakan panah untuk memilih urutan. Simpan agar urutan berlaku untuk tema tersebut. Posisi awal mengembalikan urutan bawaan. Jika bagian tujuan disembunyikan, album kembali ke posisi bawaannya.
+
+## Tautan tamu dan unggahan
+
+Di /admin#guests, Salin link membuat tautan undangan lengkap dengan RSVP. Salin link unggah memberikan tautan terpisah /unggah?u=… yang hanya dapat mengirim foto dan video atas nama tamu itu. Menghapus tamu mencabut kedua tautan. Hapus kiriman yang sudah diterima secara terpisah di /admin#photos. Jangan bagikan tautan pribadi di ruang publik.
+
+Batas total untuk kedua tautan adalah 12 kiriman yang masih tersimpan per tamu. Pemilih menerima JPG, PNG, WebP, MP4, MOV, dan WebM hingga 20 MB per file. Foto dikompresi sebelum dikirim. Video disimpan tanpa konversi, termasuk audio dan metadata. Pemutaran bergantung pada kodek browser. Pilih MP4 H.264 untuk kompatibilitas yang lebih luas. Unduh file asli video dari dashboard jika pemutaran tidak didukung. Foto dan video harus disetujui oleh admin agar ditampilkan kepada semua tamu.
+
+Video disimpan dalam blok 1 MiB di SQLite Durable Object undangan. Perhatikan kuota penyimpanan Cloudflare untuk acara besar. Arsip kode tidak memuat isi database atau unggahan.
+
+## Persiapan domain tamu
+
+Kolom Coba nama subdomain di Daftar tamu hanya menampilkan contoh. Nilai GUEST_SUBDOMAIN tetap kosong sehingga tautan masih memakai domain dashboard. Setelah nama dikonfirmasi, tambahkan rute custom domain baru pada Worker yang sama di wrangler.jsonc tanpa menghapus wedding.drack.online. Atur GUEST_SUBDOMAIN ke label tanpa .drack.online dalam deployment yang sama. Pastikan DNS dan sertifikat aktif lalu uji kedua jenis tautan sebelum dibagikan. Domain baru tidak melayani dashboard atau sesi admin. Tautan lama tetap menuju Worker dan data yang sama.

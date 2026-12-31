@@ -115,3 +115,14 @@ output:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%
 #atelier audio{max-width:100%}
 @media(max-width:1010px){.theme-grid{grid-template-columns:1fr}.paper-preview{position:static}.paper-preview iframe{height:750px}.theme-grid>div{min-width:0}.swatches span{padding:7px;gap:6px}.swatches label{font-size:11px}.swatches i{height:19px;width:19px}}
 #atelier [hidden]{display:none!important}
+.guest-host{margin:0 0 16px;padding:17px 20px}
+.guest-host summary{cursor:pointer;display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-weight:600}
+.guest-host summary:after{content:'⌄';margin-left:auto}
+.guest-host[open] summary:after{transform:rotate(180deg)}
+.guest-host b{font-size:13px;color:var(--wine);overflow-wrap:anywhere}
+.guest-host p,.guest-host small{display:block;max-width:680px;overflow-wrap:anywhere}
+.domain-test{display:flex;align-items:center;margin-top:3px;gap:6px;max-width:370px}
+.domain-test span{color:var(--muted)}
+.gallery video{background:#19171a;width:100%;height:215px;border-radius:12px;margin-bottom:10px}
+.download-media{display:inline-block;color:var(--wine);text-decoration:underline;font-size:13px;margin:6px 0 12px}
+@media(max-width:1140px){.guest-host~.box .line{flex-wrap:wrap}}

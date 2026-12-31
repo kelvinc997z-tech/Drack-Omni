@@ -7,6 +7,8 @@ function applyArtwork(config,layout){
  const areas=new Map(),assets=new Map()
  if(classic){
   for(const el of find('[data-type=canvas]'))areas.set(el.dataset.blockId,el)
+  const guests=root.querySelector('#guest-media')
+  if(guests)areas.set('guest-photos',guests)
   for(const el of find('[data-type=shape],[data-type=line],[data-type=overlay_gradient]'))el.dataset.decor=el.dataset.blockId
   for(const [i,img] of find('.gb-masonry img').entries()){
    if(img.dataset.album)continue
@@ -30,6 +32,16 @@ function applyArtwork(config,layout){
   }
  }
  for(const [name,area] of areas)area.dataset.area=name
+ const guestArea=areas.get('guest-photos')
+ const defaultNext=guestArea?.nextSibling
+ const sections=[...areas].filter(([key,el])=>key!=='guest-photos'&&el.parentElement===guestArea?.parentElement)
+ function reorder(before){
+  if(!guestArea)return
+  const target=sections.find(([key])=>key===before)?.[1]
+  const next=before==='end'?null:target||defaultNext
+  if(guestArea.nextSibling!==next)guestArea.parentNode.insertBefore(guestArea,next)
+ }
+ reorder(config.mediaBefore?.[layout])
  const types=['text','label','option','photo','album','link','decor']
  for(const el of find(types.map(k=>`[data-${k}]`).join(','))){
   const kind=types.find(k=>el.dataset[k])
@@ -67,7 +79,11 @@ function applyArtwork(config,layout){
    }
    if(p.hidden)set('visibility','hidden')
    if((p.x||p.y||p.scale||p.angle||p.align||p.width||p.z)&&el.tagName==='SPAN')set('display','inline-block')
-   if(p.x||p.y)set('translate',`${p.x||0}px ${p.y||0}px`)
+   if(p.ornament){
+    weddingArt.palette(el,p.tone||'rose')
+    set('transform','none')
+    set('translate',`calc(-50% + ${p.x||0}px) calc(-50% + ${p.y||0}px)`)
+   }else if(p.x||p.y)set('translate',`${p.x||0}px ${p.y||0}px`)
    if(p.angle)set('rotate',p.angle+'deg')
    if(p.scale)set('scale',p.scale/100)
    if('opacity' in p)set('opacity',p.opacity/100)
@@ -121,12 +137,12 @@ function applyArtwork(config,layout){
     if(!host)continue
     if(getComputedStyle(host).position==='static')host.style.position='relative'
     if(!assets.has(id)){
-     const el=p.shape?makeVectorShape(p.shape):document.createElement(p.src?'img':'div')
+     const el=p.ornament?weddingArt.make(p.ornament):p.shape?makeVectorShape(p.shape):document.createElement(p.src?'img':'div')
      el.dataset.art=id
      host.append(el)
-     const asset={el,id,key:id,area:p.anchor,kind:'extra',text:!p.src&&!p.shape,shape:p.shape}
+     const asset={el,id,key:id,area:p.anchor,kind:'extra',text:!p.src&&!p.shape&&!p.ornament,shape:p.shape,ornament:p.ornament}
      assets.set(id,asset)
-     if(p.shape)vectors.register(el,asset)
+     if(p.shape||p.ornament)vectors.register(el,asset)
     }
     assets.get(id).el.style.cssText=`position:absolute;top:${p.top??50}%;left:50%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
    }
@@ -135,6 +151,6 @@ function applyArtwork(config,layout){
   vectors.draw(layers)
  }
  draw(layers)
- window.artboard={assets,areas,draw,layout,vectors}
+ window.artboard={assets,areas,draw,layout,vectors,reorder,sections,guestArea}
  window.dispatchEvent(new Event('artboard-ready'))
 }

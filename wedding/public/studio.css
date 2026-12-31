@@ -65,3 +65,30 @@ section:has(#studio){padding:18px 2.6%}
 #path-preview [data-pin]{cursor:grab}
 #path-preview [data-pin]:hover{fill:#fa9b61}
 #studio #points-reset{font-size:12px;padding-left:0}
+#guest-position{margin:0 0 16px;border-block:1px solid var(--line);font-size:13px}
+#guest-position summary{display:flex;align-items:center;gap:8px;padding:13px 0;cursor:pointer;font-weight:600;color:var(--wine)}
+#guest-position summary:after{content:'⌄';margin-left:auto}
+#guest-position[open] summary:after{transform:rotate(180deg)}
+#order-content p{font-size:12px;margin:0 0 8px}
+.order-row{display:flex;align-items:center;gap:5px;height:34px;border-radius:7px;padding:0 8px;color:#6e6064;font-size:12px}
+#media-row{cursor:grab;touch-action:none;background:var(--pink);color:var(--wine);font-weight:600;user-select:none;position:relative;z-index:1}
+#media-row.moving{cursor:grabbing;box-shadow:0 4px 12px #7d29482b}
+#media-row button{padding:4px;background:none;color:inherit}
+#media-row button:first-of-type{margin-left:auto}
+#media-row svg{width:16px}
+#ornament-library{width:100%;margin-bottom:9px;font-size:13px;justify-content:flex-start;padding:11px 13px}
+#ornament-library svg:last-child{margin-left:auto}
+#ornaments{width:780px;overflow:hidden;max-height:92dvh;padding:24px}
+#ornaments[open]{display:flex;flex-direction:column}
+#ornaments h2{font:600 28px Play,serif;color:var(--wine)}
+#ornaments p{font-size:13px}
+.art-filters{display:grid;grid-template-columns:1fr 150px;gap:10px;margin:18px 0 10px}
+.art-nav{display:flex;gap:4px;padding-bottom:12px;flex-wrap:wrap;flex-shrink:0}
+.art-nav button{padding:8px 13px;font-size:13px}
+.art-nav [aria-pressed=true]{background:var(--pink)}
+#art-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;overflow:auto;min-height:0;align-content:start}
+#art-grid button{background:#fcf8f4;border:1px solid #eee5dc;flex-direction:column;padding:14px 4px;color:#574149;font-size:13px}
+#art-grid button:hover{background:#fff6f8;border-color:var(--wine);filter:none}
+#art-grid svg{width:83%;height:95px;stroke-width:1}
+#art-grid p{grid-column:1/-1;padding:28px;text-align:center}
+@media(max-width:650px){#ornaments{padding:16px}#ornaments h2{font-size:23px}.art-filters{grid-template-columns:1fr 102px}#art-grid{grid-template-columns:1fr 1fr}#art-grid svg{height:81px}.art-nav button{padding:8px}}

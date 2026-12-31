@@ -17,7 +17,7 @@ function themePanel(config){
  <p id="theme-help"></p>
  <div class="swatches">${Object.entries(palettes).map(([k,[name,c]])=>`<label><input type="radio" name="color" value="${k}" ${k===t.color?'checked':''}><span><i style="background:${c}"></i>${name}</span></label>`).join('')}</div>
  <div class="premiere-settings">${checkbox('intro','Tampilkan intro sinematik')}${checkbox('introSound','Efek suara intro')}</div>
- ${checkbox('photos','Tampilkan foto dan galeri')}${checkbox('uploads','Terima foto tamu saat foto aktif')}
+ ${checkbox('photos','Tampilkan foto dan galeri')}<div>${checkbox('uploads','Terima foto dan video tamu')}</div>
  </div>
  <div class="box"><h2>Sampul & acara</h2>${textField('heading','Judul sampul')}<label>Sapaan<textarea name="dear" maxlength="250">${esc(t.dear)}</textarea></label>${textField('open','Teks tombol pembuka')}
  <label>Jumlah maksimal orang per RSVP<input type="number" required min="1" max="20" name="limit" value="${t.limit}"></label>

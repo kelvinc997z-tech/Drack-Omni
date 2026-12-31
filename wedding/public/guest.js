@@ -12,6 +12,7 @@ async function submitGuest(path,body){
 const field=i=>$(`[data-text="${i}"]`)
 function addPhotos(target,items){
  for(const item of items){
+  if(item.kind==='video'){target.append(guestVideo(media(item.src),item.name));continue}
   const img=document.createElement('img')
   img.src=media(item.src);img.alt=item.name;img.onclick=()=>preview(img.src)
   if(item.id)img.dataset.album=item.id
@@ -21,7 +22,7 @@ function addPhotos(target,items){
 async function init(){
  const r=await fetch('/api/invite'+query)
  if(!r.ok)throw Error('Undangan tidak tersedia')
- const {config,guest,album,photos,book}=await r.json()
+ const {config,guest,album,photos,book,remaining}=await r.json()
  window.weddingTime=Date.parse(config.date+'+07:00')
  window.qr=config.values[113].startsWith('/media/')?media(config.values[113]):'/gift-qr'+query
  countdown()
@@ -92,17 +93,12 @@ async function init(){
  })
  const block=document.createElement('div')
  block.className='memories'
- block.innerHTML='<h2>Foto tamu</h2><p>Bagikan momen bersama kedua mempelai. Foto akan ditinjau sebelum ditampilkan.</p><label>Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><div class="wedding-grid"></div>'
- $('.nfs-galeri-seksi').after(block)
- addPhotos(block.querySelector('.wedding-grid'),photos)
- block.querySelector('input').onchange=async e=>{
-  const file=e.target.files[0]
-  if(!file)return
-  const body=new FormData()
-  body.append('file',await compress(file),'foto.jpg')
-  await submitGuest('upload',body)
-  notice('Foto dikirim untuk ditinjau.')
-  e.target.value=''
+ block.id='guest-media'
+ block.innerHTML='<h2>Foto & video tamu</h2><p>Bagikan momen bersama kedua mempelai. Kiriman ditinjau sebelum ditampilkan kepada tamu.</p><div class="guest-upload"></div><div class="wedding-grid"></div>'
+ if(config.theme?.uploads!==false){
+  $('.nfs-galeri-seksi').after(block)
+  addPhotos(block.querySelector('.wedding-grid'),photos)
+  guestUploader(block.querySelector('.guest-upload'),query,remaining,readonly)
  }
  $('form').onsubmit=async e=>{
   e.preventDefault()
@@ -128,7 +124,6 @@ async function init(){
  }
  if(book.length)field(92).closest('[data-type=canvas]').after(wishes)
  if(readonly){
-  block.querySelector('label').remove()
   for(const el of [$('form'),$('.wf-fields')])el.insertAdjacentHTML('beforeend','<small class="local-note">Mode pratinjau · Respons tidak dikirim.</small>')
  }
  setupPremiere(config,openInvitation)
