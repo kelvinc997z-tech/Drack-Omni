@@ -24,6 +24,7 @@ async function api(path,data){
  const r=await fetch('/api/'+path,data?{method:'POST',headers:{'X-Hari':'1',...form?{}:{'Content-Type':'application/json'}},body:form?data:JSON.stringify(data)}:{})
  if(!r.ok){
   if([401,403].includes(r.status)&&path!=='auth'){alert('Sesi admin berakhir. Masuk lagi untuk melanjutkan.');location.reload()}
+  if(r.status===429&&['dashboard-help','design-help'].includes(path))throw Error('Tunggu 2,5 detik sebelum mengirim permintaan AI berikutnya.')
   throw Error(({401:'Kunci admin salah.',409:'Data telah berubah. Ulangi perintah untuk memeriksa data terbaru.',413:'Ukuran berkas terlalu besar.',429:'Batas tercapai. Coba lagi nanti.',400:'Periksa isian, tautan HTTPS, atau format foto.'})[r.status]||'Gagal menyimpan data. Coba lagi.')
  }
  return r.json()

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {parsePlan} from './design-help.js'
+import {parsePlan,ask} from './design-help.js'
 import {saveArtwork} from './artwork-store.js'
 import {guestHost,guestRoute} from './guest-domain.js'
 assert.throws(()=>parsePlan({response:'{"actions":[{"type":"publish"}]}'}))
@@ -28,6 +28,21 @@ import {interpretDashboard} from './dashboard-help.js'
 import {localPlan,rupiah} from './public/chat-commands.js'
 import {filterData,propose} from './public/chat-data.js'
 
+// An existing installation may have already exhausted the former daily allowance.
+{
+ let usage={day:new Date().toISOString().slice(0,10),count:40,at:Date.now()-3000}
+ let calls=0
+ const model={run:async()=>{calls++;return {response:{area:'tasks',action:'list',actions:[]}}}}
+ const store={env:{AI:model},get:()=>usage,put:(_,value)=>{usage=value}}
+ const request=interpret=>ask(store,status=>{throw Error(String(status))},x=>x,'test','test',interpret)
+ assert.deepEqual(await request(interpretDashboard),{area:'tasks',action:'list'})
+ assert.deepEqual(Object.keys(usage),['at'])
+ await assert.rejects(request(),/429/)
+ usage.at-=3000
+ assert.deepEqual((await request()).actions,[])
+ assert.equal(calls,2)
+ console.log('Dashboard and design AI past 40 requests, shared cooldown ok')
+}
 assert.deepEqual(interpretDashboard({area:'tasks',action:'edit',id:'secret',done:true,remove:true}),{area:'tasks',action:'edit',done:true})
 assert.equal(localPlan('Berapa sisa tagihan?','home').area,'budget')
 assert.equal(localPlan('Tamu belum jawab','home').filter,'pending')

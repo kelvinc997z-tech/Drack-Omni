@@ -30,11 +30,10 @@ async function designHelp(store,req,fail,json){
  return ask(store,fail,json,guidance,JSON.stringify({sections,selection,example,request:prompt}))
 }
 async function ask(store,fail,json,system,input,interpret){
- const today=new Date().toISOString().slice(0,10)
- const usage=store.get('internal','ai-limit')
- const count=usage?.day===today?usage.count:0
- if(count>=40||Date.now()-(usage?.at||0)<2500)fail(429)
- store.put('internal',{day:today,count:count+1,at:Date.now()},'ai-limit')
+ const now=Date.now()
+ const last=store.get('internal','ai-limit')?.at
+ if(last!==undefined&&now-last<2500)fail(429)
+ store.put('internal',{at:now},'ai-limit')
  try{
   const messages=[{role:'system',content:system},{role:'user',content:input}]
   const result=await store.env.AI.run('@cf/openai/gpt-oss-20b',{messages,max_tokens:1200,temperature:.25})
