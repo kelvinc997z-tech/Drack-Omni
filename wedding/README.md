@@ -31,3 +31,11 @@ Buka /admin#studio. Pilih tema lalu Sampul atau Isi undangan. Memilih tema di ed
 Tambah teks dan foto menempatkan lapisan baru di bagian yang sedang dilihat. Lapisan tambahan, dekorasi, dan format tersimpan per tema. Nama, foto sumber, tautan, dan teks acara dipakai bersama. Gambar PNG dan WebP yang diunggah admin dikonversi ke WebP dengan transparansi. Simpan untuk menerapkan perubahan. Gunakan /admin#editor untuk daftar semua kolom dan pengaturan waktu, /admin#theme untuk memilih tema aktif, serta Foto tamu dan Buku tamu untuk moderasi.
 
 Premiere menampilkan inisial pasangan dan efek suara saat tombol pembuka ditekan. Tamu dapat melewati atau memutar ulang intro. Jika perangkat mengurangi animasi, undangan langsung terbuka. Di Tema & fitur, intro dan efek suaranya dapat dinonaktifkan terpisah dari MP3 latar.
+
+### Vektor
+
+Di Editor visual, pilih ilustrasi di kanvas atau entri Vektor dari daftar Lapisan. Pilih Objek vektor, lalu Bagian objek untuk rincian seperti kelopak bunga. Ketuk lagi pada bagian yang sama untuk masuk satu tingkat. Saat digeser, objek yang sudah dipilih ikut berpindah. Warna isi, garis, ketebalan, rotasi, skala, posisi, opasitas, pencerminan dan visibilitas berlaku untuk pilihan saat ini. Pulihkan tampilan dengan tombol panah melingkar.
+
+Pilih jalur lalu buka Edit titik & kurva. Geser titik bulat untuk mengubah bentuk dan kotak untuk mengubah lengkungan. Pulihkan titik untuk kembali ke geometri awal. Tombol Bentuk menambahkan hati, bintang, daun, lingkaran, persegi atau garis. Nama, foto, teks acara dan pilihan tema tetap dikelola seperti sebelumnya.
+
+Mode ini mengedit SVG bawaan undangan dan bentuk yang ditambahkan. Foto, ilustrasi bitmap dan latar cat air Embun Pagi tetap satu gambar. Jika sebuah ilustrasi telah diganti dengan foto, pulihkan ilustrasi untuk mengedit komponennya.

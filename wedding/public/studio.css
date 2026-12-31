@@ -47,3 +47,21 @@ section:has(#studio){padding:18px 2.6%}
  .inspector{border:0;padding:18px}
  .art-desk small{font-size:11px}
 }
+#studio .studio-add{gap:6px}
+#studio .studio-add button{padding:9px 4px;font-size:12px;gap:5px}
+#studio .studio-add svg{width:16px;height:16px}
+#shape-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:16px}
+#studio #shape-list button{display:flex;flex-direction:column;gap:5px;font-size:11px;padding:10px 2px;background:#faf6f7}
+#studio #shape-list button:hover{background:var(--pink)}
+#shape-list svg{width:22px;height:22px;color:var(--wine)}
+.vector-picker{display:grid;gap:10px}
+#properties .paints{gap:8px}
+.paint-control{display:flex;align-items:end;gap:3px}
+.paint-control label{flex:1}
+#studio .paint-control .ghost{padding:8px}
+#points{border-block:1px solid var(--line);padding:10px 0}
+#points summary{cursor:pointer;font-size:13px;color:var(--wine);font-weight:600}
+#path-preview{display:block;width:100%;height:auto;aspect-ratio:276/212;margin:12px 0;background:radial-gradient(#e1d7da 1px,transparent 1px) 0 0/12px 12px,#fcf9fa;touch-action:none;border-radius:10px}
+#path-preview [data-pin]{cursor:grab}
+#path-preview [data-pin]:hover{fill:#fa9b61}
+#studio #points-reset{font-size:12px;padding-left:0}

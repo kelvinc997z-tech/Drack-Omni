@@ -42,6 +42,10 @@ function applyArtwork(config,layout){
   el.dataset.art=id
   assets.set(id,base)
  }
+ const vectors=vectorBoard(root,assets)
+ const layers=config.artwork?.[layout]||{}
+ if(params.has('studio'))vectors.setup()
+ else if(Object.keys(layers).some(id=>id.startsWith('vector-')||id.startsWith('decor-')))vectors.setup(layers)
  function paint(asset,p){
   const {el,background,kind}=asset
   const style=el.style
@@ -94,7 +98,7 @@ function applyArtwork(config,layout){
   for(const [id,asset] of assets){
    const {el,kind,key}=asset
    if(kind==='extra'){
-    if(!layers[id]){el.remove();assets.delete(id)}
+    if(!layers[id]){vectors.remove(asset);el.remove();assets.delete(id)}
     continue
    }
    if(asset.dirty){
@@ -117,17 +121,20 @@ function applyArtwork(config,layout){
     if(!host)continue
     if(getComputedStyle(host).position==='static')host.style.position='relative'
     if(!assets.has(id)){
-     const el=document.createElement(p.src?'img':'div')
+     const el=p.shape?makeVectorShape(p.shape):document.createElement(p.src?'img':'div')
      el.dataset.art=id
      host.append(el)
-     assets.set(id,{el,id,key:id,area:p.anchor,kind:'extra',text:!p.src})
+     const asset={el,id,key:id,area:p.anchor,kind:'extra',text:!p.src&&!p.shape,shape:p.shape}
+     assets.set(id,asset)
+     if(p.shape)vectors.register(el,asset)
     }
     assets.get(id).el.style.cssText=`position:absolute;top:${p.top??50}%;left:50%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
    }
    if(assets.has(id))paint(assets.get(id),p)
   }
+  vectors.draw(layers)
  }
- draw(config.artwork?.[layout]||{})
- window.artboard={assets,areas,draw,layout}
+ draw(layers)
+ window.artboard={assets,areas,draw,layout,vectors}
  window.dispatchEvent(new Event('artboard-ready'))
 }

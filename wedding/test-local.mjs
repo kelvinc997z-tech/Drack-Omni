@@ -36,6 +36,13 @@ for (const scope of ['akad','ramah','all']){
 
 // Reject malformed designs atomically, including attempts to bind remote images.
 for(const layers of [
+ {'vector-decor-test_1':{stroke:'url(https://example.org/)'}},
+ {'vector-decor-test_2':{points:[[1,'2']]}},
+ {'vector-decor-test_3':{points:[[5000,0]]}},
+ {'vector-decor-test_4':{lineWidth:-1}},
+ {'vector-decor-test_5':{d:'M0 0'}},
+ {'extra-shape':{anchor:'cover',shape:'image'}},
+ {'extra-shape':{anchor:'cover',shape:'heart',content:'x'}},
  {'text-2':{color:'url(https://example.org/)'}},
  {'text-2':{x:5000}},
  {'text-2':{content:'Teks tidak boleh mengganti nama lewat format'}},
@@ -45,7 +52,7 @@ for(const layers of [
 ]){
  assert.equal((await post('config',{design:{layout:'classic',layers}},admin)).status,400)
 }
-for(const file of ['artwork.js','studio.js','premiere.css','premiere.js']){
+for(const file of ['artwork.js','vectors.js','vector-editor.js','studio.js','premiere.css','premiere.js']){
  assert.equal((await fetch(new URL('/'+file,base))).status,200)
 }
 console.log('editor validation ok')

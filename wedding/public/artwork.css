@@ -5,3 +5,4 @@
 @font-face{font-family:Newsreader;src:url(/fonts/newsreader.woff2);font-weight:300 600}
 @font-face{font-family:"Kaushan Script";src:url(/fonts/kaushan-script.woff2)}
 @font-face{font-family:Quicksand;src:url(/fonts/quicksand.woff2);font-weight:300 700}
+svg[data-art^=extra-]{overflow:visible}

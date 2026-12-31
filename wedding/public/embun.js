@@ -7,8 +7,8 @@ function dawnScene(opt,name,recipient,date,dateField,field){
  const short=calendar?date.slice(0,10).split('-').reverse().join(' . '):null
  const long=calendar?`${format({weekday:'long'})} · ${format({day:'numeric',month:'long',year:'numeric'})}`:null
  const birds=part=>`<svg class="birds" data-decor="${part}-birds" aria-hidden="true" viewBox="0 0 360 94">
- <g class="swallow"><path d="M255 32 Q267 25 278 35 Q288 22 304 23 Q287 29 279 41 Q268 33 255 32" fill="var(--bird,#46593d)"/></g>
- <g class="swallow"><path d="M180 59 Q189 58 195 65 Q201 59 210 60 Q200 63 195 69 Q190 63 180 59" fill="var(--bird,#c97441)"/></g></svg>`
+ <g class="swallow" data-piece="Burung" fill="var(--bird,#46593d)"><path d="M255 32 Q267 25 278 35 Q288 22 304 23 Q287 29 279 41 Q268 33 255 32"/></g>
+ <g class="swallow" data-piece="Burung" fill="var(--bird,#c97441)"><path d="M180 59 Q189 58 195 65 Q201 59 210 60 Q200 63 195 69 Q190 63 180 59"/></g></svg>`
  const names=`<h1>${field(2)}<em>&amp;</em>${field(3)}</h1>`
  return {
   cover:`${birds('cover')}<div class="intro"><small data-option="heading">${text(opt.heading)}</small>${names}

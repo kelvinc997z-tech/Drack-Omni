@@ -7,14 +7,36 @@ const choices={
  font:['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial'],
  align:['left','center','right'],bold:[true,false],italic:[true,false],hidden:[true,false]
 }
+function validateVector(props,fail){
+ for(const [key,value] of Object.entries(props)){
+  if(['x','y','scale','angle','opacity','lineWidth'].includes(key)){
+   const [min,max]=key==='lineWidth'?[0,40]:ranges[key]
+   if(!Number.isFinite(value)||value<min||value>max)fail()
+  }else if(['flipX','flipY','noFill','noStroke','hidden'].includes(key)){
+   if(typeof value!=='boolean')fail()
+  }else if(['fill','stroke'].includes(key)){
+   if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))fail()
+  }else if(key==='points'){
+   if(!Array.isArray(value)||!value.length||value.length>1024)fail()
+   for(const pt of value){
+    if(!Array.isArray(pt)||pt.length!==2||pt.some(n=>!Number.isFinite(n)||Math.abs(n)>4096))fail()
+   }
+  }else fail()
+ }
+}
 export function saveArtwork(latest,design,publish,discard,fail){
  const {layout,layers}=design
- if(!['classic','paper','embun'].includes(layout)||!layers||typeof layers!=='object'||Array.isArray(layers)||Object.keys(layers).length>350||JSON.stringify(layers).length>150000)fail()
+ if(!['classic','paper','embun'].includes(layout)||!layers||typeof layers!=='object'||Array.isArray(layers)||Object.keys(layers).length>5000||JSON.stringify(layers).length>150000)fail()
  const previous=latest.artwork?.[layout]||{}
  for(const [id,props] of Object.entries(layers)){
+  if(/^vector-(decor|extra)-[a-zA-Z0-9_-]{1,90}_\d{1,5}$/.test(id)){
+   if(!props||typeof props!=='object'||Array.isArray(props))fail()
+   validateVector(props,fail)
+   continue
+  }
   if(!/^(text|photo|link|option|label|decor|album|extra)-[A-Za-z0-9_-]{1,90}$/.test(id)||!props||typeof props!=='object'||Array.isArray(props))fail()
   const extra=id.startsWith('extra-')
-  if(extra&&(!props.anchor||(!props.src&&typeof props.content!=='string')))fail()
+  if(extra&&(!props.anchor||['src','shape','content'].filter(k=>k in props).length!==1))fail()
   for(const [key,value] of Object.entries(props)){
    if(Object.hasOwn(ranges,key)){
     const [min,max]=ranges[key]
@@ -25,6 +47,8 @@ export function saveArtwork(latest,design,publish,discard,fail){
     if(typeof value!=='string'||!/^#[a-f0-9]{6}$/i.test(value))fail()
    }else if(key==='content'&&(extra||id.startsWith('label-'))){
     if(typeof value!=='string'||value.length>3000)fail()
+   }else if(key==='shape'&&extra){
+    if(!['heart','star','petal','oval','square','line'].includes(value))fail()
    }else if(key==='anchor'&&extra){
     if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,95}$/.test(value))fail()
    }else if(key==='src'&&(extra||id.startsWith('decor-'))){

@@ -13,12 +13,14 @@ function studioPanel(config){
    <div class="art-desk">
     <div class="stage-tabs"><button id="cover-tab">Sampul</button><button id="inside-tab">Isi undangan</button></div>
     <iframe id="canvas" title="Kanvas undangan"></iframe>
-    <small>Klik untuk memilih · Seret untuk memindahkan</small>
+    <small>Klik objek · Klik lagi untuk memilih bagian</small>
    </div>
    <div class="inspector">
     <div class="studio-add">${studioTool('add-text','type','Tambah teks','Teks')}${studioTool('add-photo','image-plus','Tambah foto','Foto')}
+     ${studioTool('add-shape','shapes','Tambah bentuk','Bentuk')}
      <input hidden id="new-file" type="file" accept="image/jpeg,image/png,image/webp">
     </div>
+    <div id="shape-list" hidden>${Object.entries(studioShapes).map(([key,[name,symbol]])=>`<button class="ghost" data-shape="${key}">${icon(symbol)}${name}</button>`).join('')}</div>
     <label>Lapisan<select id="layers"></select></label>
     <div id="properties"></div>
     <p class="studio-info">Tata letak disimpan per tema. Perubahan pada nama, foto dan isi acara berlaku di semua tema. Pilih tema aktif di <a href="#theme">Tema & fitur</a>.</p>
@@ -32,7 +34,8 @@ function mountStudio(){
  let draft,initial
  const files=new Map()
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
- const current=()=>board?.assets.get(selected)
+ const current=()=>board?.assets.get(selected)||board?.vectors.parts.get(selected)
+ const ownerId=()=>current()?.scene?.owner.id||selected
  const props=()=>draft.layers[selected]||{}
  function updateStatus(){
   dirty=JSON.stringify(draft)!==initial
@@ -54,7 +57,7 @@ function mountStudio(){
  function placeHandle(){
   if(!handle)return
   const a=current(),r=a?.el.getBoundingClientRect()
-  handle.hidden=!r?.width||a.background||props().hidden||r.bottom<0||r.top>win.innerHeight
+  handle.hidden=(!r?.width&&!r?.height)||a.background||props().hidden||r.bottom<0||r.top>win.innerHeight||r.left>win.innerWidth||r.right<0
   if(!handle.hidden){
    handle.style.left=Math.min(win.innerWidth-12,r.right+3)+'px'
    handle.style.top=Math.min(win.innerHeight-12,r.bottom+3)+'px'
@@ -88,7 +91,7 @@ function mountStudio(){
   index=-1
   checkpoint()
   panel.textContent='Memuat kanvas…'
-  frame.src='/?preview=1&theme='+layout
+  frame.src='/?preview=1&studio=1&theme='+layout
  }
  layoutSelect.onchange=()=>{
   if(!discard()){layoutSelect.value=layout;return}
@@ -102,11 +105,12 @@ function mountStudio(){
   for(const a of items){
    const {kind,key,el}=a
    let name=a.text?el.textContent:({extra:'Foto tambahan',decor:'Dekorasi · '+key,album:'Album · '+el.alt,link:'Tautan · '+key,photo:'Foto · '+(D.fields[key]?.label||key)})[kind]
+   if(a.scene)name='Vektor · '+(a.shape?studioShapes[a.shape][0]:a.scene.title)
    if(a.background)name='Latar · '+key
    if(name?.length>42)name=name.slice(0,40)+'…'
    select.add(new Option((draft.layers[a.id]?.hidden?'◌ ':'')+(name||'Teks kosong'),a.id))
   }
-  select.value=selected||''
+  select.value=ownerId()||''
  }
  function choose(id,reveal=false){
   selected=id
@@ -121,7 +125,7 @@ function mountStudio(){
    }
   }
   placeHandle()
-  $('#layers').value=selected||''
+  $('#layers').value=ownerId()||''
   inspect()
  }
  $('#layers').onchange=e=>choose(e.target.value,true)
@@ -149,15 +153,19 @@ function mountStudio(){
    return r.top<=y&&r.bottom>=y
   })||[...board.areas.entries()].find(([,el])=>el.getBoundingClientRect().height>0)
  }
- function add(src){
+ function add(src,shape){
   if(!board)return
   const [anchor,host]=areaAtCenter()
   const r=host.getBoundingClientRect()
   const top=clamp(Math.round(100*(win.innerHeight/2-r.top)/r.height),5,95)
   selected='extra-'+crypto.randomUUID()
-  draft.layers[selected]={anchor,top,width:src?46:70,z:12,...(src?{src}:{content:'Teks baru',size:24,color:layout==='classic'?'#ffffff':'#354332'})}
+  if(shape){
+   draft.layers[selected]={anchor,top,shape,width:25,z:12}
+   renderChanges()
+   selected=current().scene.objects[0].id
+  }else draft.layers[selected]={anchor,top,width:src?46:70,z:12,...(src?{src}:{content:'Teks baru',size:24,color:layout==='classic'?'#ffffff':'#354332'})}
   renderChanges();listLayers();choose(selected);checkpoint()
-  if(!src)$('#content').select()
+  if(!src&&!shape)$('#content').select()
  }
  function localFile(file){
   if(!file)return
@@ -165,6 +173,17 @@ function mountStudio(){
   const src=URL.createObjectURL(file)
   files.set(src,file)
   return src
+ }
+ $('#add-shape').onclick=()=>{
+  const options=$('#shape-list')
+  options.hidden=!options.hidden
+  $('#add-shape').ariaPressed=String(!options.hidden)
+ }
+ $('#shape-list').onclick=e=>{
+  const shape=e.target.closest('[data-shape]')?.dataset.shape
+  if(!shape)return
+  add(null,shape)
+  $('#add-shape').click()
  }
  $('#add-text').onclick=()=>add()
  $('#add-photo').onclick=()=>$('#new-file').click()
@@ -176,7 +195,7 @@ function mountStudio(){
  function inspect(){
   const a=current()
   if(!a){
-   panel.innerHTML=`<div class="studio-tip">${icon('mouse-pointer-2')}<b>Pilih teks, foto, atau dekorasi</b><p>Klik di kanvas atau pilih dari daftar lapisan. Di ponsel, ketuk elemen dulu sebelum menggeser.</p></div>`
+   panel.innerHTML=`<div class="studio-tip">${icon('mouse-pointer-2')}<b>Pilih teks, foto, atau dekorasi</b><p>Klik ilustrasi untuk memilih objek, lalu pilih bagian yang ingin diedit. Di ponsel, ketuk dulu sebelum menggeser.</p></div>`
    lucide.createIcons()
    return
   }
@@ -185,14 +204,18 @@ function mountStudio(){
   const toggle=(field,symbol,name,pressed)=>`<button data-toggle="${field}" title="${name}" aria-label="${name}" aria-pressed="${!!pressed}" class="ghost">${icon(symbol)}</button>`
   const color=(field,label,fallback)=>`<label>${label}<input type="color" data-prop="${field}" value="${p[field]||fallback}"></label>`
   const rgb=css.color.match(/\d+/g)?.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')
-  const link=el.closest('[data-link]')?.dataset.link
-  const photo=kind==='photo'||kind==='album'||(kind==='extra'&&!text)||background||el.tagName==='svg'
+  const vector=kind==='vector',shape=a.scene?.owner.shape
+  const geometry=vector?board.vectors.geometry(a):null
+  const link=!vector&&el.closest('[data-link]')?.dataset.link
+  const photo=!shape&&(kind==='photo'||kind==='album'||(kind==='extra'&&!text)||background||el.tagName==='svg')
   const src=draft.changes[kind]?.[key]||el.getAttribute('src')||p.src||(kind==='photo'?pic(key):'')
   const fonts=['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial']
   const font=css.fontFamily.split(',')[0].replace(/["']/g,'')
-  const protectedButton=!!el.closest('#open,.obtn-widget')
-  panel.innerHTML=`<div class="spread tools"><b>${text?'Teks':background?'Latar':photo?'Foto':link?'Tautan':'Dekorasi'}</b>
-    <div class="row">${studioTool('reset-layer','rotate-ccw','Atur ulang tampilan')}${kind==='extra'?studioTool('delete-layer','trash-2','Hapus lapisan'):protectedButton?'':toggle('hidden',p.hidden?'eye':'eye-off',p.hidden?'Tampilkan':'Sembunyikan',p.hidden)}</div></div>
+  const protectedButton=!vector&&!!el.closest('#open,.obtn-widget')
+  panel.innerHTML=`<div class="spread tools"><b>${vector?esc(a.name):a.scene?'Ilustrasi':text?'Teks':background?'Latar':photo?'Foto':link?'Tautan':'Dekorasi'}</b>
+    <div class="row">${studioTool('reset-layer','rotate-ccw','Atur ulang tampilan')}${kind==='extra'||shape?studioTool('delete-layer','trash-2','Hapus lapisan'):protectedButton?'':toggle('hidden',p.hidden?'eye':'eye-off',p.hidden?'Tampilkan':'Sembunyikan',p.hidden)}</div></div>
+    ${vectorPicker(a,draft.layers)}
+    ${vector?vectorControls(a,p,css,number,toggle,color,geometry):''}
     ${photo?`<label class="replace">${src?`<img src="${esc(src)}" alt="">`:''}Ganti foto<input type="file" id="replace" accept="image/jpeg,image/png,image/webp"></label>`:''}
     ${text?`<textarea id="content" aria-label="Isi teks" rows="2" maxlength="${kind==='option'?key==='familyList'?1500:250:3000}">${esc(el.textContent)}</textarea>
      ${key==='6'?'<small>Nama contoh. Tamu melihat nama dari tautan pribadi.</small>':''}
@@ -203,23 +226,35 @@ function mountStudio(){
      <div class="pair">${color('color','Warna teks','#'+(rgb||'222222'))}${color('fill','Warna latar','#ffffff')}
      ${number('spacing','Jarak huruf',-5,30,parseFloat(css.letterSpacing)||0,.1)}${number('leading','Jarak baris',.6,4,+(parseFloat(css.lineHeight)/parseFloat(css.fontSize)||1.3).toFixed(2),.05)}</div>`:''}
     ${link?`<label>Tautan HTTPS<input id="href" type="url" value="${esc(draft.changes.link[link]??val(link))}"></label>`:''}
-    ${kind==='decor'&&!background?color(el.tagName==='svg'?'color':'fill','Warna dekorasi','#d7a78f'):''}
+    ${kind==='decor'&&!background&&(!a.scene||['sprig','conservatory','birds'].includes(el.classList[0]))?color(el.tagName==='svg'?'color':'fill','Warna dekorasi','#d7a78f'):''}
     <h3>Posisi & ukuran</h3><div class="pair">
     ${number('x','X',-1500,1500,0)}${number('y','Y',-2000,2000,0)}
     ${number('scale','Skala (%)',10,400,100)}${background?'':number('angle','Rotasi (°)',-180,180,0)}
-    ${background?'':number('opacity','Opasitas (%)',0,100,Math.round(css.opacity*100))+number('z','Urutan',0,99,Math.max(0,parseInt(css.zIndex)||0))}
+    ${background?'':number('opacity','Opasitas (%)',0,100,Math.round(css.opacity*100))+(vector?'':number('z','Urutan',0,99,Math.max(0,parseInt(css.zIndex)||0)))}
     ${kind==='extra'?number('width','Lebar (%)',5,100,55):''}</div>`
   lucide.createIcons()
+  for(const select of panel.querySelectorAll('.vector-picker select')){
+   select.onchange=()=>choose(select.value,true)
+  }
+  if(geometry)editControlPoints(a,geometry,p,(points,commit)=>{
+   if(points)patch({points})
+   else delete props().points
+   renderChanges()
+   if(commit)checkpoint()
+   if(!points){inspect();$('#points').open=true}
+  })
   panel.querySelector('[data-prop=size]')?.setAttribute('aria-label','Ukuran huruf')
   $('#reset-layer').onclick=()=>{
    if(kind==='extra'){
-    const {anchor,top,content,src}=props()
-    draft.layers[selected]={anchor,top,...(src?{src}:{content})}
+    const {anchor,top,content,src,shape}=props()
+    draft.layers[selected]={anchor,top,...(shape?{shape,width:25}:src?{src}:{content})}
    }else delete draft.layers[selected]
    renderChanges();inspect();listLayers();checkpoint()
   }
   if($('#delete-layer'))$('#delete-layer').onclick=()=>{
-   delete draft.layers[selected];selected=null
+   const id=ownerId()
+   if(shape)delete draft.layers[a.scene.objects[0].id]
+   delete draft.layers[id];selected=null
    renderChanges();listLayers();inspect();checkpoint()
   }
   if($('#replace'))$('#replace').onchange=e=>{
@@ -244,7 +279,15 @@ function mountStudio(){
   const btn=e.target.closest('[data-toggle]')
   if(!btn)return
   const key=btn.dataset.toggle
-  if(['left','center','right'].includes(key))patch({align:key})
+  if(key==='noFill'||key==='noStroke'){
+   const prop=key==='noFill'?'fill':'stroke'
+   const off=btn.ariaPressed!=='true'
+   patch({[key]:off})
+   if(!off){
+    patch({[prop]:panel.querySelector('[data-prop='+prop+']').value})
+    if(prop==='stroke'&&!parseFloat(win.getComputedStyle(current().el).strokeWidth))patch({lineWidth:1})
+   }
+  }else if(['left','center','right'].includes(key))patch({align:key})
   else patch({[key]:btn.ariaPressed!=='true'})
   renderChanges();inspect();listLayers();checkpoint()
  })
@@ -253,7 +296,23 @@ function mountStudio(){
   if(!k||!selected)return
   if(!t.value)delete props()[k]
   else patch({[k]:t.type==='number'?clamp(+t.value,+t.min,+t.max):t.value})
-  renderChanges();checkpoint(selected+k)
+  if(current().kind==='vector'&&(k==='fill'||k==='stroke')){
+   const none=k==='fill'?'noFill':'noStroke'
+   patch({[none]:false})
+   panel.querySelector('[data-toggle='+none+']').ariaPressed='false'
+   if(k==='stroke'&&!parseFloat(win.getComputedStyle(current().el).strokeWidth)){
+    patch({lineWidth:1})
+    panel.querySelector('[data-prop=lineWidth]').value=1
+   }
+  }
+  renderChanges()
+  if(current().kind==='vector'&&$('#path-preview')){
+   const css=win.getComputedStyle(current().el)
+   const path=$('#path-preview path')
+   path.setAttribute('fill',css.fill)
+   path.setAttribute('stroke',css.stroke==='none'?'#8f465b':css.stroke)
+  }
+  checkpoint(selected+k)
  })
  panel.addEventListener('change',e=>{
   const t=e.target
@@ -289,6 +348,13 @@ function mountStudio(){
     #art-resize:before{content:'';position:absolute;inset:-6px}
     .wow,.inside section{animation:none!important;opacity:1!important;visibility:visible!important;transition:none!important}
     [data-art]{cursor:pointer!important}
+    svg [data-vector]{cursor:pointer;pointer-events:visiblePainted}
+    .swallow[data-vector] path,svg.bi [data-vector],svg[data-art^=extra-] path{pointer-events:bounding-box}
+    svg [data-vector]:hover:not(:has([data-vector]:hover)){outline:1px solid #d54172}
+    [data-vector].art-selected{outline:2px solid #d54172!important;outline-offset:2px;cursor:move!important;touch-action:none}
+    [data-vector].art-selected *{cursor:move!important;touch-action:none}
+    [data-art]:has([data-vector]:hover):not(.art-selected){outline:none!important}
+    svg[data-art^=extra-]{overflow:visible}
     [data-art^=extra-],.art-selected{pointer-events:auto!important}
     [data-art]:hover:not(:has([data-art]:hover)){outline:1px dashed #d06685!important;outline-offset:3px}
     [data-art].art-selected{outline:2px solid #e75c8b!important;outline-offset:3px;cursor:move!important;touch-action:none}
@@ -310,16 +376,27 @@ function mountStudio(){
      move={resize:true,x:e.clientX,y:e.clientY,w:r.width,h:r.height,scale:props().scale||100}
      return
     }
-    const el=e.target.closest('[data-art^="extra-"]')||e.target.closest('button,a')?.querySelector('[data-art]')||e.target.closest('[data-art]')
+    const leaf=board.vectors.parts.get(e.target.closest('[data-vector]')?.dataset.vector)
+    let part=leaf?.object,nextPart
+    if(leaf&&part===current()?.object){
+     const path=[]
+     for(let p=leaf;p;p=p.parent)path.unshift(p)
+     const i=path.indexOf(current())
+     // A tap descends one level. A drag moves the existing selection.
+     if(i<0)part=path[1]||leaf
+     else{part=current();nextPart=path[i+1]}
+    }
+    const el=part?.el||e.target.closest('[data-art^="extra-"]')||e.target.closest('button,a')?.querySelector('[data-art]')||e.target.closest('[data-art]')
     if(!el||e.button!==0||saving)return
-    const id=el.dataset.art
-    if(!board.assets.has(id))return
+    const id=part?.id||el.dataset.art
+    if(!part&&!board.assets.has(id))return
     const drag=e.pointerType!=='touch'||id===selected
     choose(id)
     if(!drag)return
     e.preventDefault()
-    el.setPointerCapture(e.pointerId)
-    move={x:e.clientX,y:e.clientY,left:props().x||0,top:props().y||0,zoom:el.currentCSSZoom||1}
+    doc.documentElement.setPointerCapture(e.pointerId)
+    const inverse=part&&(part.wrapper||el).parentNode.getScreenCTM()?.inverse()
+    move={nextPart,x:e.clientX,y:e.clientY,left:props().x||0,top:props().y||0,zoom:el.currentCSSZoom||1,inverse}
    },true)
    doc.addEventListener('pointermove',e=>{
     if(!move||!current())return
@@ -334,13 +411,19 @@ function mountStudio(){
      panel.querySelector('[data-prop=scale]').value=scale
      return
     }
-    const x=clamp(Math.round(move.left+dx/move.zoom),-1500,1500),y=clamp(Math.round(move.top+dy/move.zoom),-2000,2000)
+    const m=move.inverse
+    const x=clamp(Math.round(move.left+(m?m.a*dx+m.c*dy:dx/move.zoom)),-1500,1500)
+    const y=clamp(Math.round(move.top+(m?m.b*dx+m.d*dy:dy/move.zoom)),-2000,2000)
     patch({x,y})
     renderChanges()
     panel.querySelector('[data-prop=x]').value=x
     panel.querySelector('[data-prop=y]').value=y
    })
-   function endDrag(){if(move?.changed)checkpoint();move=null}
+   function endDrag(e){
+    if(move?.changed)checkpoint()
+    else if(move?.nextPart&&e.type==='pointerup')choose(move.nextPart.id)
+    move=null
+   }
    doc.addEventListener('pointerup',endDrag)
    doc.addEventListener('pointercancel',endDrag)
   }
