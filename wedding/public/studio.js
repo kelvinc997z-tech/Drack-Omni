@@ -11,7 +11,7 @@ function studioPanel(config){
   </div>
   <div class="studio-body">
    <div class="art-desk">
-    <div class="stage-tabs"><button id="cover-tab">Sampul</button><button id="inside-tab">Isi undangan</button></div>
+    <div class="stage-tabs"><button id="cover-tab">Sampul</button><button id="intro-tab" hidden>Intro</button><button id="inside-tab">Isi undangan</button></div>
     <iframe id="canvas" title="Kanvas undangan"></iframe>
     <small>Klik objek · Klik lagi untuk memilih bagian</small>
    </div>
@@ -22,10 +22,10 @@ function studioPanel(config){
      <input hidden id="new-file" type="file" accept="image/jpeg,image/png,image/webp">
     </div>
     <div id="shape-list" hidden>${Object.entries(studioShapes).map(([key,[name,symbol]])=>`<button class="ghost" data-shape="${key}">${icon(symbol)}${name}</button>`).join('')}</div>
-    <details id="guest-position"><summary>${icon('list-ordered')} Posisi foto & video tamu</summary><div id="order-content"></div></details>
+    <details id="guest-position"><summary>${icon('list-ordered')} Urutan bagian & elemen</summary><div id="order-content"></div></details>
     <label>Lapisan<select id="layers"></select></label>
     <div id="properties"></div>
-    <p class="studio-info">Tata letak disimpan per tema. Perubahan pada nama, foto dan isi acara berlaku di semua tema. Pilih tema aktif di <a href="#theme">Tema & fitur</a>.</p>
+    <p class="studio-info">Tata letak disimpan per tema. Nama dan data acara dipakai bersama di semua tema. Saat mengganti foto, pilih satu elemen atau semua pemakaian foto tersebut. Pilih tema aktif di <a href="#theme">Tema & fitur</a>.</p>
    </div>
   </div></div>`
 }
@@ -67,7 +67,7 @@ function mountStudio(){
  }
  function renderChanges(){
   board.draw(draft.layers,draft.changes)
-  board.reorder(draft.mediaBefore)
+  board.order.apply(draft.order,draft.mediaBefore)
   doc.querySelectorAll('.art-selected').forEach(el=>el.classList.remove('art-selected'))
   current()?.el.classList.add('art-selected')
   placeHandle()
@@ -75,14 +75,14 @@ function mountStudio(){
  function restore(step){
   if(!history[index+step]||saving)return
   const state=history[index+=step]
-  const ordering=draft.mediaBefore!==state.draft.mediaBefore
+  const ordering=JSON.stringify(draft.order)!==JSON.stringify(state.draft.order)||draft.mediaBefore!==state.draft.mediaBefore
   draft=structuredClone(state.draft)
   lastChange=null
   renderChanges()
-  showPage(ordering||state.inside,ordering?null:state.selected)
+  showPage(state.inside,state.selected)
   if(ordering){
    $('#guest-position').open=true
-   board.guestArea?.scrollIntoView({block:'center',behavior:'instant'})
+   reveal(board.order.groups.get(scope)?.entries.get(focusKey))
   }
   refreshOrder()
   updateStatus()
@@ -94,31 +94,44 @@ function mountStudio(){
   selected=null
   board=null
   inside=false
-  draft={mediaBefore:D.config.mediaBefore?.[layout]||'',layers:structuredClone(D.config.artwork?.[layout]||{}),changes:{text:{},photo:{},album:{},link:{},option:{}}}
+  draft={order:structuredClone(D.config.orders?.[layout]||{}),mediaBefore:D.config.mediaBefore?.[layout]||'',layers:structuredClone(D.config.artwork?.[layout]||{}),changes:{text:{},photo:{},album:{},link:{},option:{}}}
   initial=JSON.stringify(draft)
   history=[]
   index=-1
   checkpoint()
   panel.textContent='Memuat kanvas…'
+  $('#order-content').replaceChildren()
   frame.src='/?preview=1&studio=1&theme='+layout
  }
  layoutSelect.onchange=()=>{
   if(!discard()){layoutSelect.value=layout;return}
+  scope='sections'
+  focusKey=null
   startLayout()
  }
- const isCover=asset=>!!asset.el.closest(layout==='classic'?'.dl-cover':'article.cover')
+ const pageFor=area=>area==='intro'?'intro':area!==board.order.cover
  function listLayers(){
-  const items=[...board.assets.values()].filter(a=>isCover(a)!==inside)
+  const items=[...board.assets.values()].filter(a=>pageFor(a.el.closest('[data-area]')?.dataset.area)===inside)
+  items.sort((a,b)=>a.el.compareDocumentPosition(b.el)&4?-1:1)
+  const categories=new Map()
   const select=$('#layers')
   select.replaceChildren(new Option('Pilih elemen…',''))
   for(const a of items){
    const {kind,key,el}=a
-   let name=a.text?el.textContent:({extra:'Foto tambahan',decor:'Dekorasi · '+key,album:'Album · '+el.alt,link:'Tautan · '+key,photo:'Foto · '+(D.fields[key]?.label||key)})[kind]
+   let name=a.text?(a.field||el).textContent:({extra:'Foto tambahan',decor:'Dekorasi · '+key,album:'Album · '+el.alt,link:'Tautan · '+key,photo:'Foto · '+(D.fields[key]?.label||key)})[kind]
    if(a.ornament)name='Aset · '+weddingArt.items[a.ornament].title
    else if(a.scene)name='Vektor · '+(a.shape?studioShapes[a.shape][0]:a.scene.title)
-   if(a.background)name='Latar · '+key
+   const area=el.closest('[data-area]')?.dataset.area
+   if(a.background)name='Latar bagian'
+   if(key.startsWith('memory-'))name=el.tagName==='VIDEO'?'Video tamu':'Foto tamu'
+   if(!categories.has(area)){
+    const group=document.createElement('optgroup')
+    group.label=board.order.names[area]||'Lainnya'
+    categories.set(area,group)
+    select.append(group)
+   }
    if(name?.length>42)name=name.slice(0,40)+'…'
-   select.add(new Option((draft.layers[a.id]?.hidden?'◌ ':'')+(name||'Teks kosong'),a.id))
+   categories.get(area).append(new Option((draft.layers[a.id]?.hidden?'◌ ':'')+(name||'Teks kosong'),a.id))
   }
   select.value=ownerId()||''
  }
@@ -144,67 +157,160 @@ function mountStudio(){
   const classic=layout==='classic'
   const cover=doc.querySelector(classic?'.dl-cover':'article.cover')
   const content=doc.querySelector(classic?'.dl-content':'article.inside')
-  cover.hidden=next
-  content.hidden=!next
+  cover.hidden=next!==false
+  content.hidden=next!==true
+  $('#intro-tab').hidden=!classic
+  if(classic)doc.querySelector('#premiere').open=next==='intro'
+  $('#intro-tab').ariaPressed=String(next==='intro')
   if(next!==inside||!id)win.scrollTo({top:0,behavior:'instant'})
   inside=next
-  if(!inside)$('#guest-position').open=false
-  $('#inside-tab').ariaPressed=String(next)
+  $('#inside-tab').ariaPressed=String(next===true)
   $('#cover-tab').ariaPressed=String(!next)
   selected=id||null
   listLayers()
   choose(selected)
  }
- $('#inside-tab').onclick=()=>showPage(true)
- $('#cover-tab').onclick=()=>showPage(false)
+ $('#intro-tab').onclick=()=>{
+  $('#guest-position').open=false
+  showPage('intro')
+ }
+ $('#inside-tab').onclick=()=>board&&$('#guest-position').open?switchScope('sections'):showPage(true)
+ $('#cover-tab').onclick=()=>board&&$('#guest-position').open?switchScope('flow-'+board.order.cover):showPage(false)
+ let scope='sections',focusKey
+ function reveal(item){
+  const group=board.order.groups.get(scope)
+  if(!group||!item)return
+  const content=pageFor(group.area)
+  if(content!==inside)showPage(content)
+  if(item.id)choose(item.id,true)
+  else{
+   choose(null)
+   item.el.scrollIntoView({block:'center',behavior:'instant'})
+  }
+  focusKey=item.key
+  placeHandle()
+ }
  function refreshOrder(){
+  if(!board)return
   const container=$('#order-content')
-  const area=board.guestArea
-  if(!area){container.innerHTML='<p>Aktifkan unggahan tamu di <a href="#theme">Tema & fitur</a> untuk mengatur posisinya.</p>';return}
-  const sections=board.sections
-  const labels={opening:'Pembuka',morning:'Sampul dalam','couple-caption':'Mempelai',events:'Acara',stream:'Siaran langsung','gallery-title':'Galeri','story-title':'Cerita cinta','family-caption':'Keluarga','gifts-title':'Hadiah',rsvp:'RSVP & ucapan',closing:'Penutup'}
-  const classic=['Pembuka','Mempelai','Acara','Galeri','Cerita cinta','RSVP & ucapan','Hadiah & siaran','Penutup','Sponsor']
-  const rows=sections.map(([key],i)=>`<div class="order-row">${esc(layout==='classic'?classic[i]:labels[key]||key)}</div>`)
-  let index=sections.filter(([,el])=>el.compareDocumentPosition(area)&4).length
-  rows.splice(index,0,`<div id="media-row" class="order-row">${icon('grip-vertical')} Foto & video tamu
-    <button title="Naik" aria-label="Naik" ${index===0?'disabled':''}>${icon('arrow-up')}</button>
-    <button title="Turun" aria-label="Turun" ${index===sections.length?'disabled':''}>${icon('arrow-down')}</button></div>`)
-  container.innerHTML='<p>Seret baris berwarna atau gunakan panah.</p><div class="sequence">'+rows.join('')+'</div><button class="ghost" id="reset-order">Posisi awal</button>'
+  const {groups,names}=board.order
+  if(!groups.has(scope))scope='sections'
+  const group=groups.get(scope),keys=group.keys
+  const scroll=container.querySelector('.sequence')?.scrollTop||0
+  const title=group.title
+  const more=key=>scope==='sections'&&[...groups.values()].find(g=>g.area===key)
+  const rows=keys.map((key,i)=>{
+   const item=group.entries.get(key)
+   const a=board.assets.get(item.id)
+   const text=item.name||(a?.ornament?weddingArt.items[a.ornament].title:a?.shape?studioShapes[a.shape][0]:a?.text?(a.field||a.el).textContent:item.el.textContent.trim().replace(/\s+/g,' '))||'Elemen '+(i+1)
+   const thumb=item.el.matches('img')?item.el:item.el.querySelector('img')
+   const sub=more(key)
+   return `<div class="order-row${key===focusKey?' active':''}" data-key="${esc(key)}">
+     <span class="grip">${icon('grip-vertical')}</span>
+     <button class="name" title="${esc(text.slice(0,100))}">${thumb&&scope!=='sections'?`<img src="${esc(thumb.src)}" alt="">`:''}<span>${esc(text.slice(0,65))}</span></button>
+     ${sub?`<button data-scope="${esc(sub.id)}" title="Atur isi" aria-label="Atur isi ${esc(text)}">${icon('layers')}</button>`:''}
+     <button title="Naik" aria-label="Naik" data-step="-1" ${i===0?'disabled':''}>${icon('arrow-up')}</button>
+     <button title="Turun" aria-label="Turun" data-step="1" ${i===keys.length-1?'disabled':''}>${icon('arrow-down')}</button></div>`
+  })
+  container.innerHTML=`<select id="sort-group" aria-label="Urutan yang diatur"></select>
+    <p>${group.stack?'Lapisan teratas tampil di depan. Geser posisi di kanvas.':'Seret pegangan atau tekan panah. Ketuk nama untuk melihatnya.'}</p>
+    <div class="sequence" role="group" aria-label="${esc(title)}">${rows.join('')}</div>
+    <div class="spread">${scope==='sections'?'':`<button id="all-parts" class="ghost">Semua bagian</button>`}<button class="ghost" id="reset-order">${icon('rotate-ccw')} Urutan awal</button></div>`
+  const select=$('#sort-group')
+  select.add(new Option('Semua bagian','sections'))
+  for(const area of [board.order.cover,...(layout==='classic'?['intro']:[]),...groups.get('sections').keys]){
+   const options=document.createElement('optgroup')
+   options.label=names[area]||area
+   for(const g of groups.values())if(g.area===area)options.append(new Option(g.title,g.id))
+   if(options.children.length)select.append(options)
+  }
+  select.value=scope
+  select.onchange=()=>switchScope(select.value)
+  if($('#all-parts'))$('#all-parts').onclick=()=>switchScope('sections')
   lucide.createIcons()
-  const row=$('#media-row')
-  function position(next,reset=false){
-   if(next===index&&!reset)return
-   draft.mediaBefore=reset?'':sections[next]?.[0]||'end'
-   board.reorder(draft.mediaBefore)
+  const list=container.querySelector('.sequence'),nodes=[...list.children]
+  list.scrollTop=scroll
+  function position(from,to,reset=false){
+   const key=keys[from]
+   if(reset)delete draft.order[scope]
+   else{
+    const sorted=[...keys]
+    sorted.splice(from,1)
+    sorted.splice(to,0,key)
+    draft.order[scope]=sorted
+   }
+   if(scope==='sections')draft.mediaBefore=''
+   renderChanges()
+   listLayers()
+   reveal(group.entries.get(key))
    checkpoint()
-   area.scrollIntoView({block:'center',behavior:'instant'})
+   refreshOrder()
+   const active=container.querySelector('.active')
+   if(active){
+    const view=active.parentElement,box=active.getBoundingClientRect(),bounds=view.getBoundingClientRect()
+    if(box.top<bounds.top)view.scrollTop-=bounds.top-box.top
+    if(box.bottom>bounds.bottom)view.scrollTop+=box.bottom-bounds.bottom
+   }
+  }
+  $('#reset-order').onclick=()=>position(Math.max(0,keys.indexOf(focusKey)),0,true)
+  nodes.forEach((row,i)=>{
+   row.querySelector('.name').onclick=()=>{
+    reveal(group.entries.get(keys[i]))
+    nodes.forEach(n=>n.classList.toggle('active',n===row))
+   }
+   const sub=row.querySelector('[data-scope]')
+   if(sub)sub.onclick=()=>switchScope(sub.dataset.scope)
+   for(const btn of row.querySelectorAll('[data-step]'))btn.onclick=()=>position(i,i+Number(btn.dataset.step))
+   const grip=row.querySelector('.grip')
+   grip.onpointerdown=e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    grip.setPointerCapture(e.pointerId)
+    const y=e.clientY,top=list.scrollTop,height=row.getBoundingClientRect().height
+    let next=i,clientY=y,raf
+    row.classList.add('moving')
+    const update=()=>{
+     if(!row.isConnected)return
+     const bounds=list.getBoundingClientRect()
+     if(clientY<bounds.top+16)list.scrollTop-=5
+     if(clientY>bounds.bottom-16)list.scrollTop+=5
+     const dy=clientY-y+list.scrollTop-top
+     next=clamp(i+Math.round(dy/height),0,keys.length-1)
+     nodes.forEach((el,j)=>{
+      const distance=i===j?clamp(dy,-i*height,(keys.length-1-i)*height):j>=next&&j<i?height:j>i&&j<=next?-height:0
+      el.style.translate='0 '+distance+'px'
+     })
+     raf=requestAnimationFrame(update)
+    }
+    grip.onpointermove=event=>clientY=event.clientY
+    grip.onpointercancel=()=>{cancelAnimationFrame(raf);refreshOrder()}
+    grip.onlostpointercapture=()=>{cancelAnimationFrame(raf);if(row.isConnected)refreshOrder()}
+    grip.onpointerup=event=>{
+     cancelAnimationFrame(raf)
+     clientY=event.clientY
+     update()
+     cancelAnimationFrame(raf)
+     if(next===i)refreshOrder()
+     else position(i,next)
+    }
+    raf=requestAnimationFrame(update)
+   }
+  })
+ }
+ function switchScope(id){
+  const changed=scope!==id
+  scope=id
+  if(changed||!$('#sort-group')){
+   focusKey=null
    refreshOrder()
   }
-  $('#reset-order').onclick=()=>position(0,true)
-  row.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>position(index+(i?1:-1)))
-  row.onpointerdown=e=>{
-   if(e.target.closest('button')||e.button!==0)return
-   e.preventDefault()
-   row.setPointerCapture(e.pointerId)
-   const siblings=[...container.querySelectorAll('.order-row')].filter(item=>item!==row)
-   const y=e.clientY
-   let next=index
-   row.classList.add('moving')
-   row.onpointermove=event=>{
-    const dy=event.clientY-y
-    const height=row.getBoundingClientRect().height
-    next=clamp(index+Math.round(dy/height),0,sections.length)
-    row.style.translate='0 '+clamp(dy,-index*height,(sections.length-index)*height)+'px'
-    siblings.forEach((el,i)=>el.style.translate='0 '+(i>=next&&i<index?height:i>=index&&i<next?-height:0)+'px')
-   }
-   row.onpointercancel=refreshOrder
-   row.onpointerup=()=>next===index?refreshOrder():position(next)
-  }
+  const group=board.order.groups.get(scope)
+  $('#order-content .sequence').scrollTop=0
+  showPage(pageFor(group.area))
+  if(group.area)board.areas.get(group.area).scrollIntoView({block:'center',behavior:'instant'})
  }
  $('#guest-position').ontoggle=e=>{
-  if(!e.target.open||!board)return
-  showPage(true)
-  board.guestArea?.scrollIntoView({block:'center',behavior:'instant'})
+  if(e.target.open&&board)switchScope(scope)
  }
  function areaAtCenter(){
   const y=win.innerHeight/2
@@ -215,6 +321,7 @@ function mountStudio(){
  }
  function add(src,shape,ornament,tone){
   if(!board)return
+  $('#guest-position').open=false
   const [anchor,host]=areaAtCenter()
   const r=host.getBoundingClientRect()
   const top=clamp(Math.round(100*(win.innerHeight/2-r.top)/r.height),5,95)
@@ -226,7 +333,7 @@ function mountStudio(){
    renderChanges()
    selected=current().scene.objects[0].id
   }else draft.layers[selected]={anchor,top,width:src?46:70,z:12,...(src?{src}:{content:'Teks baru',size:24,color:layout==='classic'?'#ffffff':'#354332'})}
-  renderChanges();listLayers();choose(selected);checkpoint()
+  renderChanges();listLayers();choose(selected);refreshOrder();checkpoint()
   if(!src&&!shape&&!ornament)$('#content').select()
  }
  $('#ornament-library').onclick=()=>{
@@ -268,26 +375,32 @@ function mountStudio(){
    lucide.createIcons()
    return
   }
-  const {el,kind,key,text,background}=a,p=props(),css=win.getComputedStyle(el)
+  const {el,kind,key,text,background}=a,p=props(),css=win.getComputedStyle(a.field||el)
   const number=(field,label,min,max,fallback,step=1)=>`<label>${label}<input type="number" data-prop="${field}" min="${min}" max="${max}" step="${step}" value="${p[field]??fallback}"></label>`
   const toggle=(field,symbol,name,pressed)=>`<button data-toggle="${field}" title="${name}" aria-label="${name}" aria-pressed="${!!pressed}" class="ghost">${icon(symbol)}</button>`
   const color=(field,label,fallback)=>`<label>${label}<input type="color" data-prop="${field}" value="${p[field]||fallback}"></label>`
   const rgb=css.color.match(/\d+/g)?.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('')
   const vector=kind==='vector',shape=a.scene?.owner.shape
+  const peers=vector?board.vectors.ordered(a,draft.layers):[]
   const geometry=vector?board.vectors.geometry(a):null
   const link=!vector&&el.closest('[data-link]')?.dataset.link
-  const photo=!a.ornament&&!shape&&(kind==='photo'||kind==='album'||(kind==='extra'&&!text)||background||el.tagName==='svg')
-  const src=draft.changes[kind]?.[key]||el.getAttribute('src')||p.src||(kind==='photo'?pic(key):'')
+  const photo=!text&&!a.ornament&&!shape&&(kind==='photo'||kind==='album'||(kind==='extra'&&!text)||background||el.tagName==='svg'||el.tagName==='IMG'&&!key.startsWith('memory-'))
+  const replaceScope=(kind==='photo'||kind==='album')&&(background||el.tagName==='IMG')
+  const src=p.src||draft.changes[kind]?.[key]||el.getAttribute('src')||(kind==='photo'?pic(key):'')
   const fonts=['DM Sans','Anton','Pinyon Script','Kaushan Script','Newsreader','Quicksand','Georgia','Arial']
   const font=css.fontFamily.split(',')[0].replace(/["']/g,'')
   const protectedButton=!vector&&!!el.closest('#open,.obtn-widget')
   panel.innerHTML=`<div class="spread tools"><b>${vector?esc(a.name):a.scene?'Ilustrasi':text?'Teks':background?'Latar':photo?'Foto':link?'Tautan':'Dekorasi'}</b>
     <div class="row">${studioTool('reset-layer','rotate-ccw','Atur ulang tampilan')}${kind==='extra'||shape?studioTool('delete-layer','trash-2','Hapus lapisan'):protectedButton?'':toggle('hidden',p.hidden?'eye':'eye-off',p.hidden?'Tampilkan':'Sembunyikan',p.hidden)}</div></div>
+    ${kind==='extra'?`<label>Pindah ke bagian<select id="asset-area">${[board.order.cover,...(layout==='classic'?['intro']:[]),...board.order.groups.get('sections').keys].map(k=>`<option value="${esc(k)}" ${k===p.anchor?'selected':''}>${esc(board.order.names[k]||k)}</option>`).join('')}</select></label>`:''}
+    ${background?color('fill','Warna latar bagian','#ffffff'):''}
     ${a.ornament?`<label>Palet warna<select data-prop="tone">${Object.entries(weddingArt.tones).map(([id,[label]])=>`<option value="${id}" ${p.tone===id?'selected':''}>${label}</option>`).join('')}</select></label><button id="copy-art" class="ghost">${icon('copy')} Duplikat ornamen</button>`:''}
     ${vectorPicker(a,draft.layers)}
+    ${peers.length>1?`<div class="pair"><button data-depth="-1" class="ghost" ${peers[0]===a?'disabled':''}>${icon('chevron-down')} Mundur</button><button data-depth="1" class="ghost" ${peers.at(-1)===a?'disabled':''}>${icon('chevron-up')} Maju</button></div>`:''}
     ${vector?vectorControls(a,p,css,number,toggle,color,geometry):''}
+    ${replaceScope?`<label>Ganti foto untuk<select id="photo-scope"><option value="one">Elemen ini saja</option><option value="all">Semua pemakaian foto ini</option></select></label>`:''}
     ${photo?`<label class="replace">${src?`<img src="${esc(src)}" alt="">`:''}Ganti foto<input type="file" id="replace" accept="image/jpeg,image/png,image/webp"></label>`:''}
-    ${text?`<textarea id="content" aria-label="Isi teks" rows="2" maxlength="${kind==='option'?key==='familyList'?1500:250:3000}">${esc(el.textContent)}</textarea>
+    ${text?`<textarea id="content" aria-label="Isi teks" rows="2" maxlength="${kind==='option'?key==='familyList'?1500:250:3000}">${esc((a.field||el).textContent)}</textarea>
      ${key==='6'?'<small>Nama contoh. Tamu melihat nama dari tautan pribadi.</small>':''}
      <div class="type-row"><select aria-label="Jenis huruf" data-prop="font"><option value="">Font tema</option>${fonts.map(f=>`<option ${font===f?'selected':''}>${f}</option>`).join('')}</select>
       ${number('size','',6,180,Math.round(parseFloat(css.fontSize)))}</div>
@@ -300,11 +413,23 @@ function mountStudio(){
     <h3>Posisi & ukuran</h3><div class="pair">
     ${number('x','X',-1500,1500,0)}${number('y','Y',-2000,2000,0)}
     ${number('scale','Skala (%)',10,400,100)}${background?'':number('angle','Rotasi (°)',-180,180,0)}
-    ${background?'':number('opacity','Opasitas (%)',0,100,Math.round(css.opacity*100))+(vector?'':number('z','Urutan',0,99,Math.max(0,parseInt(css.zIndex)||0)))}
+    ${background?'':number('opacity','Opasitas (%)',0,100,Math.round(css.opacity*100))+(vector?'':number('z','Kedalaman',0,99,Math.max(0,parseInt(css.zIndex)||0)))}
     ${kind==='extra'?number('width','Lebar (%)',5,100,55):''}</div>`
   lucide.createIcons()
   for(const select of panel.querySelectorAll('.vector-picker select')){
    select.onchange=()=>choose(select.value,true)
+  }
+  for(const btn of panel.querySelectorAll('[data-depth]'))btn.onclick=()=>{
+   const i=peers.indexOf(a),j=i+Number(btn.dataset.depth)
+   const other=peers[j]
+   if(!other)return
+   for(const [part,rank] of [[a,j],[other,i]]){
+    const p=draft.layers[part.id]??={}
+    if(rank===part.rank)delete p.rank
+    else p.rank=rank
+    if(!Object.keys(p).length)delete draft.layers[part.id]
+   }
+   renderChanges();inspect();checkpoint()
   }
   if(geometry)editControlPoints(a,geometry,p,(points,commit)=>{
    if(points)patch({points})
@@ -314,6 +439,15 @@ function mountStudio(){
    if(!points){inspect();$('#points').open=true}
   })
   panel.querySelector('[data-prop=size]')?.setAttribute('aria-label','Ukuran huruf')
+  if($('#asset-area'))$('#asset-area').onchange=e=>{
+   const anchor=e.target.value
+   patch({anchor,top:50,x:0,y:0})
+   renderChanges()
+   showPage(pageFor(anchor),selected)
+   choose(selected,true)
+   refreshOrder()
+   checkpoint()
+  }
   if($('#copy-art'))$('#copy-art').onclick=()=>{
    const id='extra-'+crypto.randomUUID()
    draft.layers[id]={...props(),x:clamp((p.x||0)+14,-1500,1500),y:clamp((p.y||0)+14,-2000,2000)}
@@ -321,7 +455,7 @@ function mountStudio(){
     if(name.startsWith('vector-'+selected+'_'))draft.layers[name.replace(selected,id)]=structuredClone(values)
    }
    selected=id
-   renderChanges();listLayers();choose(id);checkpoint()
+   renderChanges();listLayers();choose(id);refreshOrder();checkpoint()
   }
   function clearParts(id){
    for(const key of Object.keys(draft.layers))if(key.startsWith('vector-'+id+'_'))delete draft.layers[key]
@@ -338,15 +472,18 @@ function mountStudio(){
    const id=ownerId()
    clearParts(id)
    delete draft.layers[id];selected=null
-   renderChanges();listLayers();inspect();checkpoint()
+   renderChanges();listLayers();inspect();refreshOrder();checkpoint()
   }
   if($('#replace'))$('#replace').onchange=e=>{
    const url=localFile(e.target.files[0])
    if(!url)return
-   if(kind==='photo'||kind==='album')draft.changes[kind][key]=url
-   else patch({src:url})
-   renderChanges();inspect();checkpoint()
+   if((kind==='photo'||kind==='album')&&$('#photo-scope')?.value!=='one'){
+    delete props().src
+    draft.changes[kind][key]=url
+   }else patch({src:url})
+   renderChanges();inspect();refreshOrder();checkpoint()
   }
+  if($('#content'))$('#content').onchange=refreshOrder
   if($('#content'))$('#content').oninput=e=>{
    if(kind==='option'||kind==='text')draft.changes[kind][key]=e.target.value
    else patch({content:e.target.value})
@@ -429,6 +566,8 @@ function mountStudio(){
     *{user-select:none!important;scroll-behavior:auto!important;animation:none!important;transition:none!important}
     #art-resize{position:fixed;z-index:999999;width:16px;height:16px;transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;border:2px solid #d54172;background:white;box-shadow:0 1px 4px #42071c52;cursor:nwse-resize;touch-action:none}
     #art-resize:before{content:'';position:absolute;inset:-6px}
+    #premiere .cinema-lights,#premiere .shimmer{display:none}
+    #premiere .cinema-couple{transform:translateX(-50%)}
     .wow,.inside section{animation:none!important;opacity:1!important;visibility:visible!important;transition:none!important}
     [data-art]{cursor:pointer!important}
     svg [data-vector]{cursor:pointer;pointer-events:visiblePainted}
@@ -441,6 +580,7 @@ function mountStudio(){
     svg[data-art^=extra-]:not(.art-selected){pointer-events:none!important}
     svg[data-art^=extra-] [data-vector]{pointer-events:visiblePainted}
     [data-art^=extra-],.art-selected{pointer-events:auto!important}
+    [data-area][data-art].art-selected{touch-action:pan-y!important}
     [data-art]:hover:not(:has([data-art]:hover)){outline:1px dashed #d06685!important;outline-offset:3px}
     [data-art].art-selected{outline:2px solid #e75c8b!important;outline-offset:3px;cursor:move!important;touch-action:none}
     iframe{pointer-events:none}
@@ -479,7 +619,7 @@ function mountStudio(){
     if(!el||e.button!==0||saving)return
     const id=part?.id||el.dataset.art
     if(!part&&!board.assets.has(id))return
-    const drag=e.pointerType!=='touch'||id===selected
+    const drag=e.pointerType!=='touch'||id===selected&&!board.assets.get(id)?.background
     choose(id)
     if(!drag)return
     e.preventDefault()
@@ -536,7 +676,7 @@ function mountStudio(){
   $('#design-state').textContent='Menyimpan…'
   try{
    const layers=structuredClone(draft.layers)
-   const data={design:{layout,layers,mediaBefore:draft.mediaBefore},values:{...changes.text,...changes.link},albumUpdates:{}}
+   const data={design:{layout,layers,order:draft.order,mediaBefore:draft.mediaBefore},values:{...changes.text,...changes.link},albumUpdates:{}}
    if(Object.keys(changes.option).length)data.theme={...defaults,...D.config.theme,...changes.option}
    for(const [key,url] of Object.entries(changes.photo))data.values[key]=await upload(files.get(url))
    for(const [key,url] of Object.entries(changes.album))data.albumUpdates[key]=await upload(files.get(url))

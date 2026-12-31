@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
+import {saveArtwork} from './artwork-store.js'
 import {guestHost,guestRoute} from './guest-domain.js'
+const configTest={orders:{paper:{sections:['rsvp','opening']}}}
+const designTest={layout:'embun',layers:{'vector-decor-cover-birds--cover_0':{rank:1}},order:{sections:['guest-photos','morning'],'flow-cover':['option-dear--cover','option-heading--cover']}}
+saveArtwork(configTest,designTest,assert.fail,assert.fail,assert.fail)
+assert.deepEqual(configTest.orders.embun,designTest.order)
+assert.deepEqual(configTest.orders.paper.sections,['rsvp','opening'])
 assert.equal(guestHost({}),'')
 assert.equal(guestHost({GUEST_SUBDOMAIN:'wedding'}),'')
 assert.equal(guestHost({GUEST_SUBDOMAIN:'bad.host'}),'')
 assert.equal(guestHost({GUEST_SUBDOMAIN:'tamu-1'}),'tamu-1.drack.online')
 for(const path of ['/admin','/admin.html','/api/admin','/api/config','/api/auth','/api/guest-link'])assert.ok(!guestRoute(path))
-for(const path of ['/','/unggah','/api/drop','/api/video','/api/respond','/ornaments.js','/guest-media.js'])assert.ok(guestRoute(path))
+for(const path of ['/','/unggah','/api/drop','/api/video','/api/respond','/ornaments.js','/order.js','/guest-media.js'])assert.ok(guestRoute(path))
 import {readFileSync} from 'node:fs'
 const base='http://localhost:'+(Number(process.env.TEST_PORT)||8787)+'/api/'
 const headers={'X-Hari':'1','Content-Type':'application/json'}
@@ -43,6 +49,7 @@ for (const scope of ['akad','ramah','all']){
 
 // Reject malformed designs atomically, including attempts to bind remote images.
 for(const layers of [
+ {'vector-decor-test_1':{rank:-1}},
  {'vector-decor-test_1':{stroke:'url(https://example.org/)'}},
  {'vector-decor-test_2':{points:[[1,'2']]}},
  {'vector-decor-test_3':{points:[[5000,0]]}},
@@ -61,7 +68,10 @@ for(const layers of [
 ]){
  assert.equal((await post('config',{design:{layout:'classic',layers}},admin)).status,400)
 }
-for(const file of ['guest-media.js','drop.js','ornaments.js','artwork.js','vectors.js','vector-editor.js','studio.js','premiere.css','premiere.js']){
+for(const order of [[],{sections:['same','same']},{sections:[1]},{sections:['<script>']},{unknown:['a']},{'flow-cover':'invalid'}]){
+ assert.equal((await post('config',{design:{layout:'classic',layers:{},order}},admin)).status,400)
+}
+for(const file of ['order.js','guest-media.js','drop.js','ornaments.js','artwork.js','vectors.js','vector-editor.js','studio.js','premiere.css','premiere.js']){
  assert.equal((await fetch(new URL('/'+file,base))).status,200)
 }
 console.log('editor validation ok')

@@ -3,10 +3,12 @@
 function applyArtwork(config,layout){
  const classic=layout==='classic'
  const root=document.querySelector(classic?'#main-wrap':'main')
- const find=s=>[...root.querySelectorAll(s)]
+ const intro=classic&&document.querySelector('#premiere')
+ const find=s=>[...root.querySelectorAll(s),...(intro?intro.querySelectorAll(s):[])]
  const areas=new Map(),assets=new Map()
  if(classic){
   for(const el of find('[data-type=canvas]'))areas.set(el.dataset.blockId,el)
+  if(intro)areas.set('intro',intro)
   const guests=root.querySelector('#guest-media')
   if(guests)areas.set('guest-photos',guests)
   for(const el of find('[data-type=shape],[data-type=line],[data-type=overlay_gradient]'))el.dataset.decor=el.dataset.blockId
@@ -26,22 +28,19 @@ function applyArtwork(config,layout){
    const id=el.id||el.classList[0]||el.querySelector('[data-label]')?.dataset.label
    if(id)areas.set(id,el)
   }
-  for(const name of ['cover','morning','closing']){
-   const area=areas.get(name)
-   if(area)area.dataset.decor=name+'-backdrop'
-  }
  }
- for(const [name,area] of areas)area.dataset.area=name
- const guestArea=areas.get('guest-photos')
- const defaultNext=guestArea?.nextSibling
- const sections=[...areas].filter(([key,el])=>key!=='guest-photos'&&el.parentElement===guestArea?.parentElement)
- function reorder(before){
-  if(!guestArea)return
-  const target=sections.find(([key])=>key===before)?.[1]
-  const next=before==='end'?null:target||defaultNext
-  if(guestArea.nextSibling!==next)guestArea.parentNode.insertBefore(guestArea,next)
+ for(const [name,area] of areas){
+  area.dataset.area=name
+  if(!area.dataset.photo)area.dataset.decor=name+'-backdrop'
  }
- reorder(config.mediaBefore?.[layout])
+ for(const [i,el] of find('.db-cd small,.amp,h1 em,.scroll-cue span:last-child').entries())el.dataset.label='detail-'+i
+ for(const el of find('.guest-upload>button:first-of-type'))el.dataset.label='upload-button'
+ for(const el of find('.colors i'))el.dataset.decor='swatch-'+[...el.parentNode.children].indexOf(el)
+ const guests=areas.get('guest-photos')
+ for(const el of guests?.querySelectorAll('img,video')||[]){
+  const key=el.getAttribute('src').split('?')[0].split('/').pop().split('.')[0]
+  if(/^[a-z0-9-]{1,48}$/i.test(key))el.dataset.decor='memory-'+key
+ }
  const types=['text','label','option','photo','album','link','decor']
  for(const el of find(types.map(k=>`[data-${k}]`).join(','))){
   const kind=types.find(k=>el.dataset[k])
@@ -49,8 +48,9 @@ function applyArtwork(config,layout){
   const key=el.dataset[kind],area=el.closest('[data-area]')?.dataset.area
   const id=kind+'-'+key+(!classic&&area?'--'+area:classic&&el.closest('.gb-masonry')?'--grid':'')
   const background=(kind==='photo'&&el.dataset.type==='canvas')||(kind==='decor'&&key.endsWith('-backdrop'))
-  const text=['text','label','option'].includes(kind)
-  const base={el,kind,key,id,text,background,area,original:el.style.cssText,value:text?el.textContent:null,source:el.getAttribute('src')}
+  const text=['text','label','option'].includes(kind)||kind==='decor'&&/^(cover-monogram|opening-monogram|date)$/.test(key)
+  const field=key==='intro-initials'?el.querySelector('#letters'):el
+  const base={el,field,kind,key,id,text,background,area,original:el.style.cssText,value:text?field.textContent:null,source:el.getAttribute('src')}
   el.dataset.art=id
   assets.set(id,base)
  }
@@ -58,6 +58,7 @@ function applyArtwork(config,layout){
  const layers=config.artwork?.[layout]||{}
  if(params.has('studio'))vectors.setup()
  else if(Object.keys(layers).some(id=>id.startsWith('vector-')||id.startsWith('decor-')))vectors.setup(layers)
+ const order=invitationOrder(areas,assets,classic)
  function paint(asset,p){
   const {el,background,kind}=asset
   const style=el.style
@@ -68,8 +69,8 @@ function applyArtwork(config,layout){
    if(p.x||p.y)set('background-position',`calc(50% + ${p.x||0}px) calc(50% + ${p.y||0}px)`)
    if(p.hidden)set('background-image','none')
   }else{
-   if(p.src&&kind==='extra'&&el.getAttribute('src')!==media(p.src))el.src=media(p.src)
-   if(p.src&&el.tagName==='svg'){
+   if(p.src&&el.tagName==='IMG'&&el.getAttribute('src')!==media(p.src))el.src=media(p.src)
+   if(p.src&&el.tagName==='svg'&&!asset.text){
     const replacement=document.createElementNS('http://www.w3.org/2000/svg','image')
     replacement.setAttribute('href',media(p.src))
     replacement.setAttribute('width','100%')
@@ -108,7 +109,18 @@ function applyArtwork(config,layout){
   if('italic' in p)set('font-style',p.italic?'italic':'normal')
   if('spacing' in p)set('letter-spacing',p.spacing+'px')
   if(p.leading)set('line-height',p.leading)
-  if('content' in p){el.textContent=p.content;set('white-space','pre-wrap')}
+  if('content' in p){
+   const field=asset.field||el
+   field.textContent=p.content
+   if(asset.key==='upload-button')el.dataset.caption=p.content
+   set('white-space','pre-wrap')
+  }
+  if(asset.key==='intro-initials'){
+   if(p.color)asset.field.style.fill=p.color
+   if(p.font)asset.field.style.fontFamily=style.fontFamily
+   if(p.size)asset.field.style.fontSize=style.fontSize
+   if('spacing' in p)asset.field.style.letterSpacing=style.letterSpacing
+  }
  }
  function draw(layers,changes={}){
   for(const [id,asset] of assets){
@@ -120,7 +132,8 @@ function applyArtwork(config,layout){
    if(asset.dirty){
     el.style.cssText=asset.original
     if(asset.children)el.replaceChildren(...asset.children)
-    if(asset.text)el.textContent=asset.value
+    if(asset.text)asset.field.textContent=asset.value
+    if(key==='intro-initials')asset.field.style.cssText=''
     if(asset.source&&el.tagName==='IMG'&&!changes[kind]?.[key])el.setAttribute('src',asset.source)
    }
    const value=changes[kind]?.[key]
@@ -144,13 +157,16 @@ function applyArtwork(config,layout){
      assets.set(id,asset)
      if(p.shape||p.ornament)vectors.register(el,asset)
     }
-    assets.get(id).el.style.cssText=`position:absolute;top:${p.top??50}%;left:50%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
+    const a=assets.get(id)
+    if(a.el.parentElement!==host){host.append(a.el);a.area=p.anchor}
+    a.el.style.cssText=`position:absolute;top:${p.top??50}%;left:50%;transform:translate(-50%,-50%);width:55%;height:auto;z-index:10;pointer-events:none;overflow-wrap:anywhere;text-align:center;font:22px "DM Sans",sans-serif`
    }
    if(assets.has(id))paint(assets.get(id),p)
   }
   vectors.draw(layers)
  }
  draw(layers)
- window.artboard={assets,areas,draw,layout,vectors,reorder,sections,guestArea}
+ order.apply(config.orders?.[layout],config.mediaBefore?.[layout])
+ window.artboard={assets,areas,draw,layout,vectors,order}
  window.dispatchEvent(new Event('artboard-ready'))
 }

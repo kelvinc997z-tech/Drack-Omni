@@ -117,7 +117,7 @@ async function init(){
   notice('Ucapan dikirim untuk ditinjau.')
  }
  const wishes=document.createElement('div')
- wishes.className='memories'
+ wishes.className='memories guest-wishes'
  for(const entry of book){
   const b=document.createElement('b'),p=document.createElement('p')
   b.textContent=entry.name;p.textContent=entry.message;wishes.append(b,p)

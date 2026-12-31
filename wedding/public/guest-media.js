@@ -30,7 +30,7 @@ function guestUploader(target,query,remaining,preview=false){
   send.hidden=!queue.length
   send.disabled=busy
   send.textContent=busy?'Mengirim…':`Kirim ${queue.length} file`
-  pick.textContent=remaining?queue.length?'Tambah file':'Pilih foto atau video':'Batas unggahan tercapai'
+  pick.textContent=remaining?queue.length?'Tambah file':pick.dataset.caption||'Pilih foto atau video':'Batas unggahan tercapai'
   target.querySelector('.format-hint').dataset.count=`Sisa ${remaining} dari 12 file`
   for(const item of queue)item.remove.disabled=busy
  }

@@ -70,7 +70,7 @@ function vectorBoard(root,assets){
   const scene={owner,svg,objects:[],title:titles[svg.classList[0]]||owner.name||'Bentuk'}
   owner.scene=scene
   scenes.set(key,scene)
-  const counts={}
+  const counts={},groups=new Map()
   let index=0
   for(const el of svg.querySelectorAll(tags+',g[data-piece]')){
    const id='vector-'+key+'_'+index++
@@ -79,6 +79,11 @@ function vectorBoard(root,assets){
    const siblings=parent?parent.counts:counts
    const n=siblings[label]=(siblings[label]||0)+1
    const part={id,kind:'vector',key:id,scene,el,parent,counts:{},children:[],name:label+' '+n}
+   const container=el.parentElement
+   if(!groups.has(container))groups.set(container,[])
+   part.peers=groups.get(container)
+   part.rank=part.peers.length
+   part.peers.push(part)
    part.object=parent?.object||part
    if(parent)parent.children.push(part)
    else scene.objects.push(part)
@@ -127,7 +132,13 @@ function vectorBoard(root,assets){
   const scale=(p.scale||100)/100
   style.scale=`${p.flipX?-scale:scale} ${p.flipY?-scale:scale}`
  }
- const touched=new Set()
+ // SVG paints siblings from back to front. Never move paths between
+ // groups, since they can inherit different transforms and clip paths.
+ function ordered(part,layers){
+  const rank=p=>layers[p.id]?.rank??p.rank
+  return [...part.peers].sort((a,b)=>rank(a)-rank(b))
+ }
+ const touched=new Set(),changedOrder=new Set()
  function draw(layers){
   for(const part of touched){
    part.el.style.cssText=part.original
@@ -137,6 +148,21 @@ function vectorBoard(root,assets){
   touched.clear()
   // Apply parent colours first, then more specific edits to individual paths.
   const changes=Object.keys(layers).map(id=>parts.get(id)).filter(p=>p?.el.isConnected)
+  for(const p of changes)if(layers[p.id].rank!==undefined)changedOrder.add(p.peers)
+  for(const peers of changedOrder){
+   const desired=ordered(peers[0],layers)
+   const node=p=>p.wrapper||p.el
+   const current=[...peers].sort((a,b)=>node(a).compareDocumentPosition(node(b))&4?-1:1)
+   if(desired.every((p,i)=>p===current[i]))continue
+   const slots=current.map(p=>{
+    const marker=document.createComment('part')
+    node(p).before(marker)
+    return marker
+   })
+   desired.forEach((p,i)=>slots[i].replaceWith(node(p)))
+  }
+  changedOrder.clear()
+  for(const p of changes)if(layers[p.id].rank!==undefined)changedOrder.add(p.peers)
   const depth=p=>p.parent?depth(p.parent)+1:0
   for(const part of changes.sort((a,b)=>depth(a)-depth(b))){
    const p=layers[part.id]
@@ -171,5 +197,5 @@ function vectorBoard(root,assets){
   part.d??=part.el.getAttribute('d')
   return part.geometry??=vectorPath(part.d)
  }
- return {parts,scenes,setup,register,remove,draw,geometry}
+ return {parts,scenes,setup,register,remove,draw,geometry,ordered}
 }

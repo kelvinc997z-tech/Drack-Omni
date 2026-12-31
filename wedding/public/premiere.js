@@ -39,7 +39,7 @@ function setupPremiere(config,openInvitation){
  overlay.innerHTML=`
   <div class="cinema-halo"></div>
   <div class="cinema-emblem" aria-hidden="true">
-   <svg viewBox="0 0 300 240">
+   <svg data-label="intro-initials" viewBox="0 0 300 240">
     <defs>
      <linearGradient id="silk" x2="1" y2=".17">
       <stop stop-color="#84000c"/><stop offset=".16" stop-color="#ff1a2e"/>
@@ -59,10 +59,10 @@ function setupPremiere(config,openInvitation){
     <use href="#letters" fill="url(#fibers)"/>
     <g clip-path="url(#strip)"><path class="shimmer" d="M0 0h42l-80 240h-42Z" fill="#ffa18e" opacity=".45"/></g>
    </svg>
-   <div class="cinema-couple"></div>
+   <div class="cinema-couple" data-label="intro-title"></div>
   </div>
   <div class="cinema-lights" aria-hidden="true"></div>
-  <button type="button" class="skip-intro">Lewati <span aria-hidden="true">›</span></button>`
+  <button type="button" class="skip-intro"><b data-label="intro-skip" style="font-weight:inherit">Lewati</b> <span aria-hidden="true">›</span></button>`
  overlay.querySelector('#letters').textContent=initials||'♥'
  overlay.querySelector('.cinema-couple').textContent=title.join('  &  ')
  // Narrow, uneven bundles of light cross the camera at different depths.

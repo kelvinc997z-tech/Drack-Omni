@@ -7,5 +7,5 @@ export function guestHost(env){
 export function guestRoute(path){
  return ['/', '/unggah','/gift-qr','/api/drop','/api/upload','/api/video','/api/invite','/api/music','/api/respond'].includes(path)||
   path.startsWith('/media/')||path.startsWith('/fonts/')||path.startsWith('/assets/')||
-  /^\/(?:artwork|embun|garden|guest|app|paper|photo|premiere|style|theme|vectors|ornaments|guest-media|drop)\.(?:css|js)$/.test(path)
+  /^\/(?:order|artwork|embun|garden|guest|app|paper|photo|premiere|style|theme|vectors|ornaments|guest-media|drop)\.(?:css|js)$/.test(path)
 }

@@ -81,7 +81,7 @@ async function load(){
     ${date?'<div id="count"></div>':''}
     ${events.map(({n,map,date},i)=>`<div class="event">${field(n,'h3')}<p>${field(n+1)}<br>${field(n+2)}</p>${field(n+3,'p')}
      ${link(map,n+4,'Lihat Lokasi')}
-     ${opt.calendar&&date?`<button data-date="${i}" class="outline" data-label="calendar">Simpan ke Kalender</button>`:''}</div>`).join('')}
+     ${opt.calendar&&date?`<button data-date="${i}" class="outline" data-label="${n===40?'calendar':'calendar-'+n}">Simpan ke Kalender</button>`:''}</div>`).join('')}
     ${opt.dress?`<h3 data-label="dress-code">Dress Code</h3><p data-option="attire">${esc(opt.attire)}</p><div class="colors">${(opt.colors||'').split(',').filter(x=>/^#[a-f0-9]{6}$/i.test(x)).map(c=>`<i style="background:${c}" title="${c}"></i>`).join('')}</div>`:''}</section>
     ${config.stream?`<section><h2 data-label="stream">Live Streaming</h2><p>${[107,108,109,110].map(i=>field(i)).join(' ')}</p>${link(null,111)}</section>`:''}
     ${opt.photos?`<section>${field(58,'small')}<h2 data-label="gallery-title">${embun?'Jejak Kebersamaan':'Our Gallery'}</h2>${tiles(gallery)}</section>`:''}

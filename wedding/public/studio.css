@@ -69,13 +69,23 @@ section:has(#studio){padding:18px 2.6%}
 #guest-position summary{display:flex;align-items:center;gap:8px;padding:13px 0;cursor:pointer;font-weight:600;color:var(--wine)}
 #guest-position summary:after{content:'⌄';margin-left:auto}
 #guest-position[open] summary:after{transform:rotate(180deg)}
-#order-content p{font-size:12px;margin:0 0 8px}
-.order-row{display:flex;align-items:center;gap:5px;height:34px;border-radius:7px;padding:0 8px;color:#6e6064;font-size:12px}
-#media-row{cursor:grab;touch-action:none;background:var(--pink);color:var(--wine);font-weight:600;user-select:none;position:relative;z-index:1}
-#media-row.moving{cursor:grabbing;box-shadow:0 4px 12px #7d29482b}
-#media-row button{padding:4px;background:none;color:inherit}
-#media-row button:first-of-type{margin-left:auto}
-#media-row svg{width:16px}
+#order-content p{font-size:12px;margin:8px 0 10px;line-height:1.45}
+#order-content .sequence{max-height:340px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
+#order-content .spread{padding:5px 0}
+#order-content #reset-order,#order-content #all-parts{font-size:12px;color:var(--wine);padding-inline:4px}
+#order-content #reset-order{margin-left:auto}
+#order-content svg{width:16px;height:16px}
+.order-row{display:flex;align-items:center;height:40px;border-radius:7px;color:#59494f;font-size:13px;border-bottom:1px solid #f5edef;background:white}
+.order-row:is(.active,:hover,.moving){background:var(--pink);color:var(--wine)}
+.order-row.moving{box-shadow:0 4px 12px #7d29482b;position:relative;z-index:1}
+.order-row .grip{cursor:grab;touch-action:none;display:grid;place-items:center;width:28px;height:100%;color:#9c858e;user-select:none}
+.order-row.moving .grip{cursor:grabbing}
+#studio .order-row button{padding:6px;flex:none;background:none;color:inherit;font-size:inherit;min-width:0;border-radius:6px}
+#studio .order-row button:hover:enabled{background:#882a5010}
+#studio .order-row .name{flex:1;justify-content:flex-start;font-weight:500;padding-inline:2px}
+.order-row .name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.order-row img{width:28px;height:28px;object-fit:cover;border-radius:5px}
+@media(max-width:650px){.order-row{height:46px}#studio .order-row button{padding:9px}.order-row .grip{width:35px}}
 #ornament-library{width:100%;margin-bottom:9px;font-size:13px;justify-content:flex-start;padding:11px 13px}
 #ornament-library svg:last-child{margin-left:auto}
 #ornaments{width:780px;overflow:hidden;max-height:92dvh;padding:24px}

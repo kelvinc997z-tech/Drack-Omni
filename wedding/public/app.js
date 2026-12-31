@@ -38,7 +38,7 @@ all('.gb-mimg').forEach(img=>img.onclick=()=>preview(img.src))
 $('.gw__qrbtn').onclick=()=>preview(window.qr)
 all('.gw__tab').forEach((tab,i)=>tab.onclick=()=>{
   all('.gw__panel').forEach((panel,j)=>panel.hidden=i!==j)
-  all('.gw__tab').forEach((t,j)=>t.classList.toggle('is-active',i===j))
+  all('.gw__tab').forEach(t=>t.classList.toggle('is-active',t===tab))
 })
 all('.gw__copy').forEach(btn=>btn.onclick=async()=>{
   const number=btn.parentElement.querySelector('span').textContent

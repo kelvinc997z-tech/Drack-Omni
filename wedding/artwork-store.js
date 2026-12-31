@@ -16,6 +16,8 @@ function validateVector(props,fail){
    if(typeof value!=='boolean')fail()
   }else if(['fill','stroke'].includes(key)){
    if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))fail()
+  }else if(key==='rank'){
+   if(!Number.isInteger(value)||value<0||value>9999)fail()
   }else if(key==='points'){
    if(!Array.isArray(value)||!value.length||value.length>1024)fail()
    for(const pt of value){
@@ -27,6 +29,15 @@ function validateVector(props,fail){
 export function saveArtwork(latest,design,publish,discard,fail){
  const {layout,layers}=design
  if(!['classic','paper','embun'].includes(layout)||!layers||typeof layers!=='object'||Array.isArray(layers)||Object.keys(layers).length>5000||JSON.stringify(layers).length>150000)fail()
+ const {order}=design
+ if(order!==undefined){
+  if(!order||typeof order!=='object'||Array.isArray(order)||JSON.stringify(order).length>64000||Object.keys(order).length>180)fail()
+  for(const [scope,keys] of Object.entries(order)){
+   if(!/^(sections|(?:flow|list|stack|extras)-[a-zA-Z0-9_-]{1,130})$/.test(scope)||!Array.isArray(keys)||keys.length>1000||new Set(keys).size!==keys.length)fail()
+   if(keys.some(key=>typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,115}$/.test(key)))fail()
+  }
+  latest.orders={...latest.orders,[layout]:order}
+ }
  const previous=latest.artwork?.[layout]||{}
  for(const [id,props] of Object.entries(layers)){
   if(/^vector-(decor|extra)-[a-zA-Z0-9_-]{1,90}_\d{1,5}$/.test(id)){
@@ -45,7 +56,7 @@ export function saveArtwork(latest,design,publish,discard,fail){
     if(!choices[key].includes(value))fail()
    }else if(key==='color'||key==='fill'){
     if(typeof value!=='string'||!/^#[a-f0-9]{6}$/i.test(value))fail()
-   }else if(key==='content'&&(extra||id.startsWith('label-'))){
+   }else if(key==='content'&&(extra||id.startsWith('label-')||/^decor-(cover-monogram|opening-monogram|date)--/.test(id))){
     if(typeof value!=='string'||value.length>3000)fail()
    }else if(key==='ornament'&&extra){
     if(!['rose','posy','jasmine','olive','wreath','lotus','rings','doves','ribbon','letter','cake','gift','arch','ovalFrame','corner','cascade','diamondFrame','lineRose','goldLine','kawung','songket','moon','lantern','sparkle'].includes(value))fail()
@@ -55,7 +66,7 @@ export function saveArtwork(latest,design,publish,discard,fail){
     if(!['heart','star','petal','oval','square','line'].includes(value))fail()
    }else if(key==='anchor'&&extra){
     if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,95}$/.test(value))fail()
-   }else if(key==='src'&&(extra||id.startsWith('decor-'))){
+   }else if(key==='src'&&(extra||/^(decor|photo|album)-/.test(id))){
     if(typeof value!=='string'||!/^\/media\/[0-9a-f-]{36}\.(jpg|webp)$/.test(value))fail()
     if(previous[id]?.src!==value)publish(value)
    }else fail()
