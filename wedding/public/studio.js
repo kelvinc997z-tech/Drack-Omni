@@ -74,7 +74,7 @@ function mountStudio(){
     if(op.type==='style'){
      const style=designStyle(op,catalog)
      const items=op.target==='selected'||!op.target?[chosen].filter(Boolean):[...board.assets.values()].filter(a=>{
-      if(!a.text)return false
+      if(!a.text||op.section&&a.area!==checkArea(op.section))return false
       if(op.target==='names')return a.kind==='text'&&['2','3','12'].includes(a.key)||a.key==='intro-title'
       if(op.target==='titles')return a.el.matches('h1,h2,h3')||a.kind==='text'&&['39','58','65','85','91','93','106','121'].includes(a.key)
       return op.target==='allText'
@@ -147,13 +147,26 @@ function mountStudio(){
   try{
    const catalog=await weddingFonts.catalog()
    const quick=quickDesign(prompt,sections,catalog)
-   const plan=quick?{actions:quick}:await api('design-help',{prompt,sections,selection:a?.text?'text':a?'graphic':'none',example})
+   const names=/\b(?:kedua )?nama (?:kedua )?(?:mempelai|pengantin|pasangan)\b/i.test(prompt)&&!/\b(?:pria|wanita|perempuan|laki-laki)\b/i.test(prompt)
+   const selection=names?'names':a?.text?'text':a?'graphic':'none'
+   const plan=quick?{actions:quick}:await api('design-help',{prompt,sections,selection,example})
+   // Explicit group requests take precedence over a single focused layer.
+   if(names)for(const op of plan.actions||[]){
+    if(op.type!=='style')continue
+    if(!op.target||op.target==='selected')op.target='names'
+    if(op.target==='names'&&/\b(?:di |pada |bagian )(?:sampul|cover)\b/i.test(prompt)&&!/\bsampul dalam\b/i.test(prompt))op.section=board.order.cover
+   }
    if(board!==version||start!==index||selected!==id||saving||move||!help.isConnected||instruction.value.trim()!==prompt)throw Error('Kanvas sudah berubah. Jalankan kembali permintaan.')
    if(plan.unavailable)throw Error('AI belum tersedia. Coba perintah cepat di atas.')
    if(!plan.actions?.length){result.textContent=plan.message||'Coba sebutkan bagian dan perubahan yang diinginkan.';return}
    const changed=applyPlan(plan.actions,catalog,sections)
    result.textContent=changed?`${quick?'Perintah cepat':'AI'} · ${plan.actions.length} perubahan di kanvas. Periksa lalu simpan, atau tekan Urungkan.`:'Tampilan sudah sesuai.'
-   if(changed)instruction.value=''
+   if(changed){
+    const first=document.createElement('strong')
+    first.textContent=prompt.length>104?prompt.slice(0,101)+'…':prompt
+    result.prepend(first)
+    instruction.value=''
+   }
   }catch(err){result.textContent=err.message}
   finally{applyHelp.disabled=false}
  }

@@ -137,3 +137,4 @@ section:has(#studio){padding:18px 2.6%}
 #studio .suggestions button:hover{background:#ffedf2}
 #run-design{font-size:13px}
 @media(max-width:820px){#assistant-launch{padding:9px}#assistant-launch span{display:none}}
+#design-result strong{display:block;color:var(--wine);font-size:12px;font-weight:600;margin-bottom:5px;overflow-wrap:anywhere}

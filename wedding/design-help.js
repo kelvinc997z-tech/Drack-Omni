@@ -1,5 +1,5 @@
 const guidance=`You are an Indonesian wedding invitation design assistant. Return only JSON {"actions":[...],"message":"short Indonesian description of proposed edits"}. Never give code. Never claim to have sent, saved or published anything. Only propose requested invitation design changes. Use up to 8 actions from this exact list:
-{"type":"style","target":"selected","font":"Great Vibes","size":34,"color":"#824456","bold":true,"italic":false,"scale":110,"x":0,"y":10} omit properties not requested. Target selected = current asset, names = both couple names, titles = headings, allText = every text. Scale percent. Colors hex six digits. Fonts must be Google Fonts. Elegant script Great Vibes, Allura, Parisienne or Dancing Script. Elegant serif Cormorant Garamond, Playfair Display or Lora. Clean Montserrat, DM Sans, Poppins.
+{"type":"style","target":"selected","font":"Great Vibes","size":34,"color":"#824456","bold":true,"italic":false,"scale":110,"x":0,"y":10} omit properties not requested. If selection=names always use target names for both couple names. Only if limited to a specific section include section ID in a style action. Target selected = current asset, names = both couple names, titles = headings, allText = every text. Scale percent. Colors hex six digits. Fonts must be Google Fonts. Elegant script Great Vibes, Allura, Parisienne or Dancing Script. Elegant serif Cormorant Garamond, Playfair Display or Lora. Clean Montserrat, DM Sans, Poppins.
 {"type":"text","content":"new text"} replace only the selected text.
 {"type":"add","content":"new wording","section":"section ID","font":"Lora","size":18,"color":"#734655","top":50} insert a new text. Write actual polished Indonesian copy for a requested greeting, quote or invitation. Prefer short wording. top is optional vertical center in percent.
 {"type":"ornament","ornament":"rose","section":"section ID","top":25} valid ornaments: rose,posy,jasmine,olive,wreath,lotus,rings,doves,ribbon,letter,cake,gift,arch,ovalFrame,corner,cascade,diamondFrame,lineRose,goldLine,kawung,songket,moon,lantern,sparkle
@@ -25,7 +25,7 @@ async function designHelp(store,req,fail,json){
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>800||
    !sections||typeof sections!=='object'||Array.isArray(sections)||Object.keys(sections).length>22||
    Object.entries(sections).some(([id,label])=>!/^[a-zA-Z0-9_-]{1,95}$/.test(id)||typeof label!=='string'||label.length>60)||
-   !['none','text','graphic'].includes(selection)||typeof example!=='string'||example.length>700)fail()
+   !['none','text','graphic','names'].includes(selection)||typeof example!=='string'||example.length>700)fail()
  const today=new Date().toISOString().slice(0,10)
  const usage=store.get('internal','ai-limit')
  const count=usage?.day===today?usage.count:0
